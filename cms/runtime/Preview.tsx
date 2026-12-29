@@ -17,10 +17,12 @@ import { localize } from '../core/i18n.ts'
 import { SEEN, type View, deviceAt } from '../core/view.ts'
 import { listGrid, slotsIn } from './measure.ts'
 import { startOverlay, VIEW_CSS } from './overlay.ts'
+import { startHeat, type Heat } from './heat.ts'
+import { BannerView } from './Banner.tsx'
 import { RenderNode } from './Render.tsx'
 
 /** Il canvas dell'editor: il sito vero, con i suoi CSS e i suoi componenti, comandato dallo studio via postMessage. */
-interface State { doc: CmsDoc; /** lingua mostrata; vuoto = la principale */ locale?: string; view: { kind: 'page' | 'component'; id: string }; sel: string | null; /** testo preciso dentro la sezione o il componente selezionato */ inner?: string | null; path?: string | null; mode: 'edit' | 'play'; lock?: boolean; readonly?: boolean; /** confronto: niente riquadro al passaggio */ quiet?: boolean; /** tema dello studio, per la barra del testo */ light?: boolean; /** voce che riempie la pagina modello */ item?: ItemRef; canvas?: View; /** stato mostrato sull'elemento selezionato */ state?: StateKey | null; peers?: Mate[] }
+interface State { /** mappa di clic e attenzione */ heat?: Heat | null; /** il banner da stilizzare */ banner?: { stats: boolean; marketing: boolean; others: boolean } | null; doc: CmsDoc; /** lingua mostrata; vuoto = la principale */ locale?: string; view: { kind: 'page' | 'component'; id: string }; sel: string | null; /** testo preciso dentro la sezione o il componente selezionato */ inner?: string | null; path?: string | null; mode: 'edit' | 'play'; lock?: boolean; readonly?: boolean; /** confronto: niente riquadro al passaggio */ quiet?: boolean; /** tema dello studio, per la barra del testo */ light?: boolean; /** voce che riempie la pagina modello */ item?: ItemRef; canvas?: View; /** stato mostrato sull'elemento selezionato */ state?: StateKey | null; peers?: Mate[] }
 interface Mate { name: string; color: string; sel: string; inner: string; path: string; writing: boolean }
 let to = '*'
 const send = (m: Record<string, any>) => window.parent.postMessage({ cms: true, ...m }, to)
@@ -144,6 +146,8 @@ export function CmsPreview({ cms, anyOrigin = false }: { cms: Cms; anyOrigin?: b
   }, [edit, label, cms])
 
   useEffect(() => edit ? startOverlay(() => ({ view: stRef.current?.canvas, zoom: zoom.current, own: stRef.current?.doc.site.grid?.[deviceAt(innerWidth)], el: stRef.current?.sel ? sub(stRef.current.sel, stRef.current.inner, stRef.current.path) : null }), grid => send({ t: 'grid', grid })) : undefined, [edit])
+
+  const heat = !!st?.heat; useEffect(() => heat ? startHeat(() => ({ heat: stRef.current?.heat, zoom: zoom.current })) : undefined, [heat])
 
   // una pagina nuova si apre dall'inizio, non dal punto in cui eri nell'altra
   const shown = st && `${st.view.id}/${st.item?.item.id ?? ''}`
@@ -332,6 +336,7 @@ export function CmsPreview({ cms, anyOrigin = false }: { cms: Cms; anyOrigin?: b
     <Boundary reset={st.doc} fallback={e => <div style={{ padding: 40, font: '15px/1.5 system-ui' }}><strong>Una sezione di questa pagina va in errore.</strong><br />Annulla l'ultima modifica, oppure controlla il componente nel codice.<br /><small>{e.message.slice(0, 200)}</small></div>}><RenderNode key={st.mode} node={root} ctx={{ doc: st.doc, cms, edit, drafts: true, item: st.item, page: st.view.id }} /></Boundary>
     {items.length > 0 && <MotionRunner items={items} split={on('split')} />}
     {Object.entries(cms.effects).map(([id, E]) => on(id) && (!edit || cms.inEditor.includes(id)) ? <E key={id} {...st.doc.plugins[id].options} /> : null)}
+    {st.banner && !st.heat && <BannerView still b={st.doc.site.banner} lang={st.locale || st.doc.site.lang} privacy="#" legacy={st.locale ? '' : st.doc.site.track?.text} {...st.banner} />}
     {edit && <>
       <style>{EDIT_CSS}{VIEW_CSS}{`.cms-o{border:calc(1.5px*var(--cms-z,1)) solid #2f6bff}.cms-o i{background:#2f6bff}.cms-o[data-c]{border-color:#12805c}.cms-o[data-c] i{background:#12805c}`}</style>
       <div ref={mates} />

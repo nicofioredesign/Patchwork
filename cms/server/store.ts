@@ -1,3 +1,4 @@
+import type { Day, Row, Totals, Visit } from '../core/stats.ts'
 import type { CmsDoc } from '../core/types.ts'
 import { apply, type Plan } from '../core/publish.ts'
 import { bindings, building, hosting } from './hosting.ts'
@@ -54,6 +55,15 @@ export interface Store {
   /** Registra un tentativo e dice quanti ce ne sono stati nella finestra di tempo. */
   attempts(key: string, windowMs: number): Promise<number>
   clearAttempts(key: string): Promise<void>
+  /** Statistiche: contatori che crescono, mai righe per persona. */
+  count(day: string, rows: Row[]): Promise<void>
+  counted(from: string, to: string): Promise<Totals>
+  /** Visite di chi ha dato il consenso, con una scadenza. */
+  addVisit(v: Visit): Promise<void>
+  visits(since: number, until: number, max: number): Promise<Visit[]>
+  /** Chi ritira il consenso porta via anche ciò che è già arrivato. */
+  forgetVisitor(v: string): Promise<void>
+  sweepStats(beforeDay: string, before: number): Promise<void>
 }
 
 /** L'archivio si sceglie da solo in base a dove gira il sito:
@@ -106,6 +116,11 @@ function fileStore(): Store {
   const keep = async (f: string, v: unknown) => { const { fs, path } = await io(), d = path.join(/* turbopackIgnore: true */ process.cwd(), '.cms'); await fs.mkdir(d, { recursive: true, mode: 0o700 }); await fs.writeFile(path.join(d, `${f}.tmp`), JSON.stringify(v, null, 2), { mode: 0o600 }); await fs.rename(path.join(d, `${f}.tmp`), path.join(d, f)) }
   let line: Promise<unknown> = Promise.resolve()
   const turn = <T,>(f: () => Promise<T>) => { const p = line.then(f, f); line = p.catch(() => {}); return p }
+  // ciò che arriva si tiene da parte e una volta al secondo si somma al file del mese: il file resta la sola verità
+  const extra = new Map<string, Map<string, [number, number]>>(), month = async (ym: string) => { const m = new Map(Object.entries(await priv<Record<string, [number, number]>>(`stats-${ym}.json`, {}))); for (const [k, v] of extra.get(ym) ?? []) { const o = m.get(k) ?? [0, 0]; m.set(k, [o[0] + v[0], o[1] + v[1]]) } return m }
+  const later = (ym: string) => { setTimeout(() => void turn(async () => { const m = await month(ym); extra.delete(ym); await keep(`stats-${ym}.json`, Object.fromEntries(m)) }).catch(e => console.error('[cms] statistiche', e)), 1000) }
+  const diary = async (): Promise<Visit[]> => { const { fs, path } = await io(), t = await fs.readFile(path.join(/* turbopackIgnore: true */ process.cwd(), '.cms', 'visits.jsonl'), 'utf8').catch(() => ''); return t.split('\n').flatMap(l => { try { return l ? [JSON.parse(l) as Visit] : [] } catch { return [] } }) }
+  const rewrite = async (l: Visit[]) => { const { fs, path } = await io(), f = path.join(/* turbopackIgnore: true */ process.cwd(), '.cms', 'visits.jsonl'); if (!l.length) return void await fs.rm(f, { force: true }); await fs.writeFile(`${f}.tmp`, l.map(v => JSON.stringify(v) + '\n').join(''), { mode: 0o600 }); await fs.rename(`${f}.tmp`, f) }
   const tries = new Map<string, number[]>(), live = new Map<string, Presence>()
   const add = <T extends { id: string }>(f: string, x: T, clash: (o: T) => boolean) => turn(async () => { const l = await priv<T[]>(f, []); if (l.some(clash)) throw new Error('Esiste già.'); await keep(f, [...l, x]) })
   const update = <T extends { id: string; v?: number }>(f: string, id: string, fn: (x: T) => T | null) => turn(async () => { const l = await priv<T[]>(f, []), i = l.findIndex(x => x.id === id), n = i < 0 ? null : fn(l[i]); if (!n) return null; l[i] = { ...n, v: (l[i].v ?? 0) + 1 }; await keep(f, l); return l[i] })
@@ -123,6 +138,20 @@ function fileStore(): Store {
     logs: () => priv<LogEntry[]>('log.json', []),
     async attempts(key, ms) { if (tries.size > 5000) for (const [k, t] of tries) if (t.at(-1)! < Date.now() - 36e5) tries.delete(k); const l = [...(tries.get(key) ?? []).filter(t => t > Date.now() - ms), Date.now()]; tries.set(key, l); return l.length },
     async clearAttempts(key) { tries.delete(key) },
+    // un file al mese
+    count: async (day, rows) => { const ym = day.slice(0, 7); let m = extra.get(ym); if (!m) { extra.set(ym, m = new Map()); later(ym) } for (const r of rows) { const k = [day, r.p, r.k, r.e, r.d].join(' '), o = m.get(k) ?? [0, 0]; m.set(k, [o[0] + r.n, o[1] + r.s]) } },
+    counted: (from, to) => turn(async () => {
+      const rows = new Map<string, Row>(), days = new Map<string, Day>(), up = <T extends { n: number; s: number }>(m: Map<string, T>, k: string, o: T) => { const x = m.get(k); if (x) { x.n += o.n; x.s += o.s } else m.set(k, o) }
+      for (let ym = from.slice(0, 7); ym <= to.slice(0, 7); ym = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5), 1)).toISOString().slice(0, 7)) for (const [key, [n, s]] of await month(ym)) {
+        const [day, p, k, e, d] = key.split(' ') as [string, string, Row['k'], string, Row['d']]; if (day < from || day > to) continue
+        up(rows, `${p} ${k} ${e} ${d}`, { p, k, e, d, n, s }); if (k === 'view' || k === 'arr' || k === 'fo') up(days, `${day} ${k} ${d}`, { day, k, d, n, s })
+      }
+      return { rows: [...rows.values()], days: [...days.values()] }
+    }),
+    addVisit: v => turn(async () => { const { fs, path } = await io(), d = path.join(/* turbopackIgnore: true */ process.cwd(), '.cms'); await fs.mkdir(d, { recursive: true, mode: 0o700 }); await fs.appendFile(path.join(d, 'visits.jsonl'), JSON.stringify(v) + '\n', { mode: 0o600 }) }),
+    visits: async (since, until, max) => (await diary()).filter(v => v.at >= since && v.at < until).slice(-max),
+    forgetVisitor: v => turn(async () => rewrite((await diary()).filter(x => x.v !== v))),
+    sweepStats: (day, before) => turn(async () => { await rewrite((await diary()).filter(v => v.at >= before)); const { fs, path } = await io(), d = path.join(/* turbopackIgnore: true */ process.cwd(), '.cms'); for (const f of await fs.readdir(d).catch(() => [] as string[])) { const ym = f.match(/^stats-(\d{4}-\d\d)\.json$/)?.[1]; if (ym && ym < day.slice(0, 7)) await fs.unlink(path.join(d, f)) } }),
     plans: async () => (await priv<{ plan: Plan }[]>('plans.json', [])).map(x => x.plan),
     planned: async id => (await priv<{ plan: Plan; doc: CmsDoc }[]>('plans.json', [])).find(x => x.plan.id === id)?.doc ?? null,
     putPlan: (plan, doc) => turn(async () => { const l = await priv<{ plan: Plan; doc: CmsDoc }[]>('plans.json', []), i = l.findIndex(x => x.plan.id === plan.id); if (i >= 0) l[i] = { plan, doc: doc ?? l[i].doc }; else if (doc) l.push({ plan, doc }); await keep('plans.json', l) }),
@@ -209,6 +238,13 @@ function supabaseStore(url: string, key: string, site: string): Store {
       return (await rest(`cms_attempts?site=eq.${s}&key=eq.${k}&at=gt.${new Date(Date.now() - ms).toISOString()}&select=at`)).length
     },
     clearAttempts: key => rest(`cms_attempts?site=eq.${s}&key=eq.${encodeURIComponent(key)}`, { method: 'DELETE' }),
+    count: async (day, rows) => { await rest('rpc/cms_stats_add', { method: 'POST', body: JSON.stringify({ p_site: site, p_day: day, p_rows: rows }) }) },
+    counted: (from, to) => rest('rpc/cms_stats_read', { method: 'POST', body: JSON.stringify({ p_site: site, p_from: from, p_to: to }) }),
+    addVisit: v => rest('cms_visits', { method: 'POST', body: JSON.stringify({ site, at: v.at, visitor: v.v, data: v }) }),
+    // PostgREST dà mille righe alla volta
+    async visits(since, until, max) { const out: Visit[] = []; for (let i = 0; i < max; i += 1000) { const l = await rest(`cms_visits?site=eq.${s}&at=gte.${since}&at=lt.${until}&select=data&order=at.desc,id.desc&offset=${i}&limit=${Math.min(1000, max - i)}`); out.push(...l.map((r: any) => r.data)); if (l.length < 1000) break } return out.reverse() },
+    forgetVisitor: v => rest(`cms_visits?site=eq.${s}&visitor=eq.${encodeURIComponent(v)}`, { method: 'DELETE' }),
+    async sweepStats(day, before) { await rest(`cms_stats?site=eq.${s}&day=lt.${day}`, { method: 'DELETE' }); await rest(`cms_visits?site=eq.${s}&at=lt.${before}`, { method: 'DELETE' }) },
     async uploadUrl(name) {
       const path = `${s}/${encodeURIComponent(name)}`, r = await fetch(`${url}/storage/v1/object/upload/sign/cms/${path}`, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: '{}' })
       if (!r.ok) throw new Error(`Supabase storage ${r.status}`)

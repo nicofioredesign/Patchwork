@@ -8,8 +8,10 @@ import { firstFonts, fontLink } from '../core/fonts.ts'
 import { fillText, itemUrl, matchItem, templateOf, type ItemRef } from '../core/collections.ts'
 import { visitable } from '../core/pages.ts'
 import { cleanSlug, resolveHref } from '../core/ops.ts'
-import { tracks } from '../core/track.ts'
-import { Tracking } from './Tracking.tsx'
+import { asks } from '../core/track.ts'
+import { Tracking } from './Consent.tsx'
+import { Stats } from './Stats.tsx'
+import { sectionsOf } from '../core/stats.ts'
 import { seoTitle } from '../core/audit.ts'
 import { alternates, codeOf, localize, original, publicLangs, unready } from '../core/i18n.ts'
 import { jsonLd, ldText } from '../core/visibility.ts'
@@ -72,11 +74,12 @@ export async function CmsNotFound({ cms }: { cms: Cms }) {
   return page ? l.length < 2 ? show('') : <ByLanguage main={show('')} others={Object.fromEntries(l.slice(1).map(c => [c, show(c)]))} /> : <main style={{ padding: '15vh 24px', textAlign: 'center' }}><h1>Pagina non trovata</h1><p><a href="/">Torna alla home</a></p></main>
 }
 function trackProps(doc: CmsDoc, page: PageT) {
-  const { ga, gtm, ads, pixel, tiktok, consent, text, privacy } = doc.site.track!
-  return { ga, gtm, ads, pixel, tiktok, ask: consent !== false, text, privacy: privacy ? resolveHref(doc, privacy) : '', lang: doc.site.lang, event: page.seo.event || '' }
+  const { ga, gtm, ads, pixel, tiktok, consent, text, privacy } = doc.site.track ?? {}
+  return { ga, gtm, ads, pixel, tiktok, ask: consent !== false, ...asks(doc)!, banner: doc.site.banner, text: original(doc) === doc ? text : '', privacy: privacy ? resolveHref(doc, privacy) : '', lang: doc.site.lang, event: page.seo.event || '' }
 }
 function Body({ cms, doc, page, item }: { cms: Cms; doc: CmsDoc; page: PageT; item?: ItemRef }) {
   const on = (id: string) => !!doc.plugins[id]?.on
+  const st = doc.site.stats ?? {}
   const items: MotionItem[] = on('gsap') ? motionItems(reachable(doc, page.root)) : []
   const hide = hiddenBefore(items), ld = jsonLd(doc, cms.schema, page, item)
   for (const u of firstFonts(doc)) preload(u, { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' })
@@ -90,6 +93,7 @@ function Body({ cms, doc, page, item }: { cms: Cms; doc: CmsDoc; page: PageT; it
     <RenderNode node={page.root} ctx={{ doc, cms, item, page: page.id }} />
     {items.length > 0 && <MotionRunner items={items} split={on('split')} />}
     {Object.entries(cms.effects).map(([id, Effect]) => on(id) ? <Effect key={id} {...doc.plugins[id].options} /> : null)}
-    {tracks(doc.site.track) && <Tracking {...trackProps(doc, page)} />}
+    {asks(doc) && <Tracking {...trackProps(doc, page)} />}
+    {(st.base !== 'off' || st.detail) && <Stats page={item ? `${item.collection.id}/${item.item.id}` : page.id} secs={sectionsOf(doc, cms.schema, page).map(x => x.id)} always={!st.base} detail={!!st.detail} />}
   </>
 }

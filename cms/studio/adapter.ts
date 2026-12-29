@@ -1,6 +1,7 @@
 import type { Asset, CmsDoc } from '../core/types.ts'
 import type { Op } from '../core/ops.ts'
 import type { Role } from '../core/guard.ts'
+import type { Report } from '../core/stats.ts'
 import type { Result } from '../core/translate.ts'
 
 export interface Me { id: string; email: string; name: string; role: 'full' | 'content' | 'view'; owner: boolean; twoFactor: boolean; lastLogin?: string }
@@ -26,6 +27,9 @@ export interface Adapter {
   assist?(o: { system: string; turns: { who: 'you' | 'ai'; text: string }[]; exec: (name: string, input: any) => Promise<{ content: string; is_error?: boolean }>; signal: AbortSignal }): Promise<string>
   /** pick = solo queste parti (vedi core/publish.ts); at = programma per dopo */
   publish(o?: { pick?: string[]; at?: number }): Promise<{ rev?: number; part?: boolean; plan?: string }>
+  /** statistiche: chi ha il ruolo Contenuti riceve solo { brief } */
+  stats?(days: number, dev: string): Promise<Report>
+  statsMap?(days: number, dev: string, page: string): Promise<{ views: number; pts: [string, number, number, 0 | 1][] }>
   online?(): Promise<CmsDoc>
   plans?(): Promise<PlanInfo[]>
   unplan?(id: string): Promise<unknown>
@@ -75,7 +79,7 @@ export function httpAdapter(base = '/api/cms'): Adapter {
       }
       throw new Error('Mi sono fermato dopo 40 passi. Dimmi se devo continuare.')
     },
-    publish: (o = {}) => call('publish', o), online: () => call('online'), plans: () => call('plans'), unplan: id => call('unplan', { id }), backupDone: () => call('backup-done', {}),
+    publish: (o = {}) => call('publish', o), online: () => call('online'), stats: (days, dev) => call(`stats?days=${days}&device=${dev}`), statsMap: (days, dev, page) => call(`stats-map?days=${days}&device=${dev}&page=${encodeURIComponent(page)}`), plans: () => call('plans'), unplan: id => call('unplan', { id }), backupDone: () => call('backup-done', {}),
     forgot: email => call('login-forgot', { email }), reset: (code, password) => call('login-reset', { code, password }), restore: id => call('restore', { id }),
     login: (email, password) => call('login', { email, password }), code: (ticket, code) => call('login-code', { ticket, code }),
     account: (action, data) => call('account', { action, ...data }), users: () => call('users'), links: () => call('links'), enter: code => call('login-link', { code }), log: () => call('log'), logout: () => call('logout', {}),

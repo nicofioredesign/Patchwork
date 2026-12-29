@@ -302,6 +302,7 @@ for (const f of pages) {
   if (route.includes('[')) { row.avvisi.push('ha un indirizzo variabile: meglio una collezione, con /cms-adatta'); continue }
   const m = mod(f), list = sectionsOf(m).filter(s => { const t = JSON.stringify(s.node ?? '', (k, v) => SKIP.test(k) ? undefined : v); return /JSXText|JSXElement/.test(t) }), nodes = [], miss = []; done[route] = { mancano: miss }
   if (m.main?.async) row.avvisi.push('legge dati sul server')
+  row.moduli = list.flatMap(s => formsIn(s).map(x => ({ ...x, sezione: labelOf(s) })))
   for (const s of list) bring(s, row, nodes, miss)
   /* i contenitori della pagina, con le loro classi, tornano intorno alle sezioni */
   const lap = new Set(nodes.flatMap(n => n.s.wraps.filter(w => w.giro).map(w => w.tag))); for (const t of lap) row.avvisi.push(`<${t}> avvolge la pagina: se serve, spostalo in app/layout.tsx`)
@@ -319,6 +320,14 @@ for (const f of pages) {
   if (old) Object.assign(old, page); else site.pages.push(page); row.creata = true
 }
 
+/** I moduli dentro una sezione, per le statistiche: nome, e se dicono quando l'invio è riuscito. Quelli di un servizio esterno si contano solo come visti. */
+function formsIn(s) {
+  const out = [], done = /data-cms-done/.test(JSON.stringify(s.node, (k, v) => SKIP.test(k) ? undefined : v))
+  each(s.node, n => { if (n.type !== 'JSXElement') return; const t = tag(n)
+    if (t === 'form') { const f = []; each(n.children, c => { if (c.type === 'JSXElement' && /^(input|textarea|select)$/i.test(tag(c)) && !/^(submit|hidden|button)$/.test(attr(c, 'type'))) f.push(attr(c, 'name') || attr(c, 'type') || tag(c)) }); out.push({ nome: attr(n, 'data-cms-form') || attr(n, 'aria-label') || '', campi: f, riuscita: done }) }
+    if (t === 'iframe' && /typeform|tally\.so|jotform|docs\.google\.com\/forms/.test(attr(n, 'src'))) out.push({ nome: '', esterno: true, campi: [], riuscita: false }) })
+  return out
+}
 /** Il nome che leggerai nello studio: quello del componente, l'id, il titolo, e solo alla fine la classe. */
 function labelOf(s) {
   if (s.comp) return human(s.comp.split('#')[1])
@@ -388,6 +397,7 @@ const made = report.reduce((n, r) => n + (r.fatte?.length ?? 0), 0)
 if (quiet) console.log(JSON.stringify({ pagine: report, contatti: doc.contacts ?? [] }, null, 1))
 else {
   for (const r of report) { if (!r.pagina) { r.avvisi.forEach(a => console.log(`  ! ${a}`)); continue } console.log(`\n${r.pagina}  (${r.file})`); for (const x of r.fatte) console.log(`  ✓ ${x.nome.padEnd(24)} ${x.campi === 1 ? '1 campo ' : `${x.campi} campi`}${x.resta.length ? `; resta nel codice: ${x.resta.join(', ')}` : ''}`); for (const x of r.saltate) console.log(`  ○ ${x.nome.padEnd(24)} da fare a mano: ${x.perche}  ${x.dove}`); for (const a of r.avvisi) console.log(`  ! ${a}`) }
+  const mods = report.flatMap(r => (r.moduli ?? []).map(m => ({ ...m, pagina: r.pagina }))); if (mods.length) { console.log('\nModuli, per le statistiche:'); for (const m of mods) console.log(`  ${m.pagina}, ${m.sezione}: ${m.esterno ? 'servizio esterno, si conta solo quante volte si vede' : `${m.campi.length} ${m.campi.length === 1 ? 'campo' : 'campi'}${m.nome ? `, "${m.nome}"` : ', senza nome'}${m.riuscita ? '' : ', non dice quando l\'invio riesce'}`}`); if (mods.some(m => !m.esterno && !(m.nome && m.riuscita))) console.log('  Nome e segno di invio riuscito li aggiunge /cms-adatta.') }
   if (shelved) console.log(`\nFile: ${shelved} da public/${doc.folders?.length ? `, in ${doc.folders.length} cartelle` : ''}`)
   if (doc.contacts?.length) console.log(`\nContatti: ${doc.contacts.map(c => c.value).join(', ')}`)
   console.log(made ? `\n${made} sezioni nello studio. Le tue pagine sono ancora online come prima.\nQuando ti convincono: npm run cms:importa -- --attiva` : '\nNessuna sezione nuova.')

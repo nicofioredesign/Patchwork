@@ -476,3 +476,45 @@ test('foto: che misure ci vogliono in un posto, senza mai rifiutare', () => {
   const free = advise({ ...s, free: true }, a(1200, 3000)); assert.deepEqual([free.h, free.ratio, free.state], [null, '', 'ok']); assert.equal(advise(s, a(30, 20, '/x.svg')).state, 'ok')
   const big = advise({ w: 1920, h: 1080 }); assert.deepEqual([big.ratio, big.w, big.h], ['16:9', 2560, 1440]); assert.equal(advise({ w: 1920, h: 1080 }, a(2560, 1440)).state, 'ok'); assert.deepEqual([ratioName(381, 458), ratioName(1000, 750), ratioName(1000, 770), ratioName(1000, 371)], ['5:6', '4:3', 'circa 4:3', ''])
 })
+
+/* ---------- Statistiche ---------- */
+import { attention, badBanner, badStats, brief, contacts, detail, digest, forms, goalCount, keyName, knownIn, only, readHit, sectionsOf, siteName, sum, type Row, type Totals, type Visit } from './stats.ts'
+import { asks } from './track.ts'
+const hitDoc = () => { const d = base(); d.pages[0].root.children!.push({ id: 'modulo', type: 'container', name: 'Contattaci', props: {} }); return d }
+const tot = (rows: Row[]): Totals => ({ rows, days: [] }), row = (k: Row['k'], e: string, n: number, s = 0, d: Row['d'] = 'd', p = 'home'): Row => ({ p, k, e, d, n, s })
+test('statistiche: dal messaggio passa solo ciò che esiste nel sito', () => {
+  const d = hitDoc(), known = knownIn(d), home = d.pages[0].id, ok = { p: home, d: 'm', n: 1, t: 12, r: 'www.google.com', x: 1, s: [['h', 5, 1]], c: [['clk', 'b', 2], ['out', 'wa', 1], ['fs', 'modulo|form:1', 1]] }
+  const r = readHit(ok, known)!; assert.deepEqual(r.rows.map(x => [x.k, x.e, x.n, x.s]), [['view', '', 1, 12], ['arr', 'google.com', 1, 0], ['exit', '', 1, 0], ['sec', 'h', 1, 5], ['clk', 'b', 2, 0], ['out', 'wa', 1, 0], ['fs', 'modulo|form:1', 1, 0]]); assert.equal(r.visit, null)
+  for (const bad of [null, 1, [], {}, { ...ok, p: 'nessuna' }, { ...ok, p: '__proto__' }, { ...ok, d: 'x' }, { ...ok, p: home + ' x' }]) assert.equal(readHit(bad, known), null, JSON.stringify(bad))
+  const evil = readHit({ ...ok, t: 1e9, r: '<script>alert(1)</script>', s: [['inventato', 9, 1], ['h', -5, 1], 'x', ['h"><img', 1, 1]], c: [['clk', 'b', 1e9], ['clk', 'b|<b>', 1], ['boh', 'b', 1], ['out', 'javascript:alert(1)', 1], ['clk', { a: 1 }, 1]] }, known)!
+  assert.ok(!/script|img|javascript|inventato/.test(JSON.stringify(evil))); assert.equal(evil.rows.find(x => x.k === 'clk')!.n, 50); assert.equal(evil.rows.find(x => x.k === 'view')!.s, 3600); assert.equal(evil.rows.find(x => x.k === 'arr')!.e, 'diretto')
+  assert.ok(readHit({ ...ok, s: Array(5000).fill(['h', 1, 1]), c: Array(5000).fill(['clk', 'b', 1]) }, known)!.rows.length < 200)
+  const v = { n: 1, v: 'a'.repeat(16), s: 'b'.repeat(16), p: home, o: ['h', 'finta'], k: [['b', 50, 400, 1]], f: [['modulo|form:1', 'email'], ['modulo|form:1', 'ciao mondo <b>']] }
+  assert.deepEqual((({ ord, pts, stop }) => [ord, pts, stop])(readHit({ ...ok, v }, known)!.visit!), [['h'], [['b', 50, 100, 1]], [['modulo|form:1', 'email']]]); assert.equal(readHit({ ...ok, v: { ...v, v: 'mario@rossi.it' } }, known)!.visit, null)
+})
+test('statistiche: somme, moduli, obiettivi, attenzione e nomi', () => {
+  const d = hitDoc(), home = d.pages[0].id, R = (k: Row['k'], e: string, n: number, s = 0, dv: Row['d'] = 'd') => row(k, e, n, s, dv, home)
+  const rows = [R('view', '', 80, 800), R('view', '', 20, 100, 'm'), R('arr', 'google.it', 60), R('sec', 'h', 50, 500), R('clk', 'b', 9), R('out', 'wa', 3), R('out', 'example.org', 4), R('fs', 'modulo|form:1', 30), R('fi', 'modulo|form:1', 10), R('fo', 'modulo|form:1', 6)]
+  assert.deepEqual(forms(rows)[0], { key: 'modulo|form:1', seen: 30, started: 10, sent: 6, sure: false, outside: false }); const sure = forms([...rows, R('fk', 'modulo|form:1', 4)])[0]; assert.deepEqual([sure.sent, sure.sure], [4, true])
+  const g = (on: any, target: string) => goalCount(rows, { id: 'g', name: 'x', on, target }); assert.deepEqual([g('click', 'b'), g('out', 'any'), g('out', 'example.org'), g('page', home), g('form', 'any'), g('section', 'h'), g('click', 'nessuno')], [9, 3, 4, 100, 6, 50, 0])
+  assert.equal(contacts(rows), 9); assert.equal(sum(only(tot(rows), 'm').rows, 'view'), 20); const a = attention(d, schema, home, rows).find(x => x.id === 'h'); if (a) assert.deepEqual([a.reach, a.secs], [.5, 10]); assert.ok(sectionsOf(d, schema, d.pages[0]).length)
+  assert.equal(keyName(d, schema, 'sparito').gone, true); assert.equal(keyName(d, schema, 'modulo|form:preventivo').name, 'Preventivo'); assert.equal(siteName('l.instagram.com'), 'Instagram'); assert.equal(siteName('google.it'), 'Google')
+  const b = brief(d, schema, tot(rows), tot([R('arr', 'diretto', 30)]), 30); assert.equal(b.arrivals, 60); assert.match(b.words, /60 visite.*100% in più.*9 volte/); assert.deepEqual(Object.keys(b).sort(), ['arrivals', 'before', 'click', 'contacts', 'device', 'page', 'words']); assert.match(brief(d, schema, tot([]), tot([]), 7).words, /nessuna visita/)
+})
+test('statistiche con consenso: escono solo somme, mai i codici', () => {
+  const v = (at: number, who: string, s: string, p: string, prev = '', n: 0 | 1 = 1): Visit => ({ at, n, v: who.repeat(16), s: s.repeat(16), p, d: 'd', prev, ref: prev ? '' : 'google.com', ord: ['h', 'b'], pts: [['b', 1, 2, 0]], stop: [['m|form:1', 'email']] })
+  const l = [v(1, 'a', '1', 'home'), v(2, 'a', '1', 'chi', 'home'), v(3, 'a', '2', 'home'), v(4, 'c', '3', 'home'), v(5, 'c', '3', 'home', '', 0)], r = detail(l, [{ id: 'g', name: 'Chi', on: 'page', target: 'chi' }], 100)
+  assert.deepEqual([r.views, r.people, r.back, r.visits], [4, 2, 1, 3]); assert.deepEqual(r.paths, [{ from: 'home', to: 'chi', n: 1 }]); assert.deepEqual(r.goals.g, [{ ref: 'google.com', n: 1 }]); assert.deepEqual(r.stops, [{ form: 'm|form:1', field: 'email', n: 5 }])
+  const out = JSON.stringify([r, digest(hitDoc(), schema, { days: ['2026-01-01'], now: tot([]), before: tot([]), detail: r })]); assert.ok(!/a{16}|c{16}|1{16}|3{16}/.test(out))
+})
+test('statistiche: impostazioni, banner, permessi e pubblicazione', () => {
+  const goal = { id: 'g', name: 'WhatsApp', on: 'out' as const, target: 'wa' }, d = applyOps(base(), [{ op: 'goal.set', goal }], schema); assert.equal(problem(d, schema), null); assert.deepEqual(d.site.stats, { goals: [goal] })
+  assert.equal(applyOps(d, [{ op: 'goal.delete', id: 'g' }], schema).site.stats, undefined); assert.equal(asks(d), null)
+  for (const s of [{ base: 'x' }, { detail: 'si' }, { days: 7 }, { goals: [{ ...goal, target: 'javascript:1' }] }, { goals: [{ ...goal, name: '' }] }, { boh: 1 }, []]) assert.ok(badStats(s as any), JSON.stringify(s))
+  for (const b of [{ bg: 'red;}</style>' }, { font: 'url(x)' }, { place: 'top' }, { size: 900 }, { texts: { it: { text: 1 } } }, { texts: { it: { boh: 'x' } } }, { onclick: 'x' }]) assert.ok(badBanner(b as any), JSON.stringify(b)); assert.equal(badBanner({ bg: 'var(--carta)', accent: '#ff5a5a', button: 'round', texts: { it: { yes: 'Va bene' } } }), null)
+  // l'AI gestisce gli obiettivi, non cosa si raccoglie; chi ha solo i contenuti non tocca niente
+  assert.equal(guard(base(), d, 'ai'), null); for (const site of [{ stats: { detail: true } }, { stats: { base: 'off' as const } }, { banner: { place: 'bar' as const } }]) { const x = applyOps(base(), [{ op: 'site.update', site }], schema); assert.ok(guard(base(), x, 'ai'), JSON.stringify(site)); assert.ok(guard(base(), x, 'content')); assert.equal(changes(base(), x).length, 1) } assert.ok(guard(base(), d, 'content'))
+  assert.equal(changes(base(), d).length, 0); assert.deepEqual(compose(base(), d, []).site.stats?.goals, [goal])
+  const more = applyOps(d, [{ op: 'site.update', site: { stats: { ...d.site.stats, detail: true } } }], schema); assert.deepEqual(asks(more), { stats: true, marketing: false, others: false }); assert.equal(compose(d, more, []).site.stats?.detail, undefined)
+  const k = new Draft(hitDoc(), schema); use('set_goal', { name: 'Home', on: 'page', target: '/' }, k); assert.equal(k.doc.site.stats!.goals![0].target, k.doc.pages[0].id); assert.throws(() => use('set_goal', { name: 'x', on: 'click', target: 'mai' }, k), /non trovato/); use('delete_goal', { id: k.doc.site.stats!.goals![0].id }, k); assert.equal(k.doc.site.stats, undefined)
+})

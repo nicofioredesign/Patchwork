@@ -1,3 +1,4 @@
+import type { Day, Row, Visit } from '../core/stats.ts'
 import type { CmsDoc } from '../core/types.ts'
 import type { Plan } from '../core/publish.ts'
 import type { Bindings } from './hosting.ts'
@@ -13,8 +14,16 @@ const TABLES = [
   `create table if not exists cms_log (id integer primary key autoincrement, at text not null, who text not null, what text not null)`,
   `create table if not exists cms_attempts (key text not null, at integer not null)`,
   `create index if not exists cms_attempts_key on cms_attempts (key, at)`,
+  `create table if not exists cms_stats (day text not null, p text not null, k text not null, e text not null, d text not null, n integer not null, s integer not null, primary key (day, p, k, e, d)) without rowid`,
+  `create table if not exists cms_visits (id integer primary key autoincrement, at integer not null, visitor text not null, data text not null)`,
+  `create index if not exists cms_visits_at on cms_visits (at)`,
+  `create index if not exists cms_visits_who on cms_visits (visitor)`,
 ]
 const FILE = { httpMetadata: (type: string) => ({ httpMetadata: { contentType: type, cacheControl: 'public, max-age=31536000, immutable' } }) }
+
+/** Quanti contatori al giorno al massimo. 0 = nessun limite, per chi ha il piano a pagamento. */
+const statsMax = () => { const n = Number(process.env.CMS_STATS_MAX || NaN); return n === 0 ? Number.MAX_SAFE_INTEGER : n > 0 ? n : 70_000 }
+let written = { day: '', at: 0, n: 0 }
 
 /** D1 per contenuti, utenti e registro; R2 per i file. Le tabelle si creano da sole al primo avvio. */
 export function cloudflareStore({ CMS_DB: db, CMS_FILES: files }: Bindings): Store {
@@ -98,5 +107,21 @@ export function cloudflareStore({ CMS_DB: db, CMS_FILES: files }: Bindings): Sto
       return (await (await q('select count(*) as n from cms_attempts where key = ? and at > ?', key, Date.now() - ms)).first<{ n: number }>())!.n
     },
     clearAttempts: async key => { await (await q('delete from cms_attempts where key = ?', key)).run() },
+    // un'istruzione sola per tutta la pagina vista
+    async count(day, rows) {
+      // il piano gratuito di D1 ha un tetto di scritture al giorno, e oltre si ferma tutto il CMS: le statistiche si fanno da parte prima
+      if (written.day !== day || Date.now() - written.at > 3e5) written = { day, at: Date.now(), n: (await (await q('select sum(n) as n from cms_stats where day = ?', day)).first<{ n: number | null }>())?.n ?? 0 }
+      if (written.n >= statsMax()) return; written.n += rows.length
+      await (await q(`insert into cms_stats (day, p, k, e, d, n, s) select ?1, value->>'p', value->>'k', value->>'e', value->>'d', value->>'n', value->>'s' from json_each(?2) where true on conflict (day, p, k, e, d) do update set n = n + excluded.n, s = s + excluded.s`, day, JSON.stringify(rows))).run()
+    },
+    async counted(from, to) {
+      const rows = (await (await q('select p, k, e, d, sum(n) as n, sum(s) as s from cms_stats where day >= ? and day <= ? group by p, k, e, d order by n desc limit 20000', from, to)).all<Row>()).results
+      const full = !!(await (await q('select 1 as x from cms_stats where day >= ? and day <= ? group by day having sum(n) >= ? limit 1', from, to, statsMax())).first())
+      return { full, rows, days: (await (await q("select day, k, d, sum(n) as n, sum(s) as s from cms_stats where day >= ? and day <= ? and k in ('view', 'arr', 'fo') group by day, k, d", from, to)).all<Day>()).results }
+    },
+    addVisit: async v => { await (await q('insert into cms_visits (at, visitor, data) values (?, ?, ?)', v.at, v.v, JSON.stringify(v))).run() },
+    visits: async (since, until, max) => (await (await q('select data from cms_visits where at >= ? and at < ? order by at desc, id desc limit ?', since, until, max)).all<{ data: string }>()).results.map(r => JSON.parse(r.data) as Visit).reverse(),
+    forgetVisitor: async v => { await (await q('delete from cms_visits where visitor = ?', v)).run() },
+    sweepStats: async (day, before) => { await db.batch([await q('delete from cms_stats where day < ?', day), await q('delete from cms_visits where at < ?', before)]) },
   }
 }

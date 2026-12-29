@@ -19,6 +19,10 @@ export function readId(key: Id, text: string): string | null {
 }
 /** Ciò che traccia le persone. Le verifiche del dominio no: quelle non chiedono consenso. */
 export const tracks = (t?: Track) => !!t && !!(t.ga || t.gtm || t.ads || t.pixel || t.tiktok)
+/** Cosa c'è da chiedere a chi visita: niente, e il banner non esiste. */
+export function asks(doc: CmsDoc): { stats: boolean; marketing: boolean; others: boolean } | null {
+  const t = doc.site.track ?? {}, s = doc.site.stats ?? {}, marketing = !!(t.gtm || t.ads || t.pixel || t.tiktok), stats = !!(t.ga || s.detail || s.base === 'consent'); return stats || marketing ? { stats, marketing, others: !!t.ga || marketing } : null
+}
 export const badTrack = (t: Track): string | null => {
   for (const [k, v] of Object.entries(t)) {
     if (v === undefined || v === null || v === '') continue

@@ -108,12 +108,18 @@ export interface Bots { search?: boolean; user?: boolean; training?: boolean }
 
 /** Google e Pixel. Gli id sono pubblici: finiscono nel codice della pagina. */
 export interface Track { /** Search Console */ google?: string; /** verifica del dominio di Meta */ meta?: string; /** Analytics, G-… */ ga?: string; /** Tag Manager, GTM-… */ gtm?: string; /** Google Ads, AW-… */ ads?: string; /** Pixel di Meta */ pixel?: string; /** TikTok */ tiktok?: string; /** false = lo chiede già un altro servizio */ consent?: boolean; /** testo dell'avviso, vuoto = quello pronto */ text?: string; /** pagina con l'informativa: page:id o indirizzo */ privacy?: string }
+/** Cosa conta per te: un clic su un elemento, un contatto toccato, una pagina aperta, un modulo inviato, una sezione raggiunta. */
+export interface Goal { id: string; name: string; on: 'click' | 'out' | 'page' | 'form' | 'section'; target: string }
+/** Statistiche del sito. base: assente = sempre attive, 'consent' = anche quelle solo con il consenso, 'off' = spente. detail = quelle con il consenso. days = quanto si conservano le visite. */
+export interface SiteStats { base?: 'consent' | 'off'; detail?: boolean; days?: 30 | 90 | 180; goals?: Goal[] }
+/** Aspetto del banner. I testi vuoti usano quelli pronti, nella lingua della pagina. */
+export interface Banner { place?: 'left' | 'center' | 'right' | 'bar' | 'window'; bg?: string; ink?: string; accent?: string; font?: string; size?: number; radius?: number; pad?: number; flat?: boolean; line?: boolean; button?: 'full' | 'line' | 'round'; texts?: Record<string, { title?: string; text?: string; yes?: string; no?: string; pick?: string; save?: string }> }
 export const EVENTS = { ViewContent: 'Ha visto un prodotto o un servizio', Lead: 'Ha chiesto un preventivo', Contact: 'Ti ha contattato', CompleteRegistration: 'Si è iscritto', Purchase: 'Ha comprato' } as const
 
 export interface CmsDoc {
   version: 1
   rev: number
-  site: { /** colonne guida scelte a mano nello studio; senza, si leggono dalla pagina */ grid?: Partial<Record<Device, { cols?: number; gap?: number; side?: number }>>; /** parti dello studio da mostrare, vedi core/modules.ts */ modules?: Record<string, boolean> | null; name: string; url: string; lang: string; titleTemplate: string; description: string; image?: string; favicon?: string; media?: MediaSettings; /** tutto il sito mostra la pagina di manutenzione */ closed?: boolean; locales?: Locale[]; /** parole da rendere sempre così, e tono: valgono per ogni traduzione */ glossary?: string; entity?: Entity; bots?: Bots; /** percorsi vietati a tutti i robot */ disallow?: string[]; track?: Track }
+  site: { /** colonne guida scelte a mano nello studio; senza, si leggono dalla pagina */ grid?: Partial<Record<Device, { cols?: number; gap?: number; side?: number }>>; /** parti dello studio da mostrare, vedi core/modules.ts */ modules?: Record<string, boolean> | null; name: string; url: string; lang: string; titleTemplate: string; description: string; image?: string; favicon?: string; media?: MediaSettings; /** tutto il sito mostra la pagina di manutenzione */ closed?: boolean; locales?: Locale[]; /** parole da rendere sempre così, e tono: valgono per ogni traduzione */ glossary?: string; entity?: Entity; bots?: Bots; /** percorsi vietati a tutti i robot */ disallow?: string[]; track?: Track; stats?: SiteStats; banner?: Banner }
   tokens: Token[]
   type?: TypeStyle[]
   classes?: SharedStyle[]

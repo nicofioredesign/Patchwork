@@ -14,7 +14,8 @@ Leggi CMS.md, poi adatta il sito al CMS. Ambito: $ARGUMENTS (se vuoto, tutta la 
 7. Componi le pagine con i tool MCP del CMS (o in `content/site.json`), rendendo componenti la navigazione e il piè di pagina. Telefono, email e social vanno nei contatti (`set_contact`) e i link li usano con `contact:id`.
 8. Gli elenchi che crescono nel tempo (articoli, progetti, prodotti) diventano collezioni: `create_collection`, poi una `save_item` per voce, e `bind` con `lists` per riempire la sezione che li mostra. Mantieni gli indirizzi delle pagine di dettaglio.
 9. Se il sito ha già Google, Pixel o un avviso dei cookie nel codice, non toccarli: dimmi quali ID hai trovato, li metto io in Impostazioni, Google e Pixel. Font: quelli caricati dal codice restano; se sono file nel progetto dimmelo, così li carico da Tipografia.
-10. Rilancia `npm run cms:sezioni`: hai finito solo quando risponde che tutte le sezioni sono nel CMS. Se resta qualcosa, spiegami perché.
-11. Confronta con uno screenshot prima e dopo, a 1280 e 390 px. Poi `npm run build`.
+10. Moduli di contatto: per ognuno metti `data-cms-form="nome-breve"` sul `<form>` (es. `preventivo`, solo lettere, numeri e trattini) e un `name` su ogni campo. Sul messaggio che compare quando l'invio è andato a buon fine metti `data-cms-done`: deve essere nella pagina solo dopo la riuscita, oppure nascosto fino ad allora. Se dopo l'invio si passa a una pagina di ringraziamento, non serve il segno: dimmelo, la imposto come obiettivo. Non cambiare come il modulo invia i dati. Le statistiche contano il modulo visto, iniziato e inviato, mai cosa c'è scritto.
+11. Rilancia `npm run cms:sezioni`: hai finito solo quando risponde che tutte le sezioni sono nel CMS. Se resta qualcosa, spiegami perché.
+12. Confronta con uno screenshot prima e dopo, a 1280 e 390 px. Poi `npm run build`.
 
 Non pubblicare: lo faccio io dallo studio.

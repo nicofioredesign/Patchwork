@@ -1,5 +1,6 @@
 import { FOLDER_NAME } from './folders.ts'
 import { badTrack } from './track.ts'
+import { badBanner, badStats } from './stats.ts'
 import { EVENTS } from './types.ts'
 import type { CField, CmsDoc, CmsNode, Field, Motion, Schema, Styles } from './types.ts'
 import { ANIMATABLE } from './motion.ts'
@@ -80,6 +81,8 @@ export function problem(doc: CmsDoc, schema?: Schema): string | null {
     if (doc.site.modules !== undefined && (!plainObject(doc.site.modules) || Object.entries(doc.site.modules).some(([k, v]) => !/^[a-z]{1,30}$/.test(k) || typeof v !== 'boolean'))) no('Moduli dello studio non validi.')
     const en = doc.site.entity; if (en !== undefined) { if (!plainObject(en)) no('Chi siete: dati non validi.'); for (const [k, v] of Object.entries(en)) { if (k === 'sameAs') { if (!Array.isArray(v) || v.length > 30) no('Chi siete: profili non validi.'); for (const u of v) if (!/^https?:\/\//.test(u) || !okUrl(u)) no('Chi siete: i profili sono indirizzi che iniziano con https://.') } else str(v, 'Chi siete', 2000) } if (en.type && !['Organization', 'LocalBusiness', 'ProfessionalService', 'Restaurant', 'Store', 'Person'].includes(en.type)) no('Chi siete: tipo non valido.'); web(en.logo, 'Logo') }
     if (doc.site.track !== undefined) { const e = plainObject(doc.site.track) ? badTrack(doc.site.track) : 'Google e Pixel: impostazioni non valide.'; if (e) no(e) }
+    if (doc.site.stats !== undefined) { const e = badStats(doc.site.stats); if (e) no(e) }
+    if (doc.site.banner !== undefined) { const e = badBanner(doc.site.banner); if (e) no(e) }
     if (doc.site.bots !== undefined && !plainObject(doc.site.bots)) no('Robot non validi.')
     if (doc.site.disallow !== undefined && (!Array.isArray(doc.site.disallow) || doc.site.disallow.length > 100 || doc.site.disallow.some(p => typeof p !== 'string' || !/^\/[^\s#]{0,300}$/.test(p)))) no('robots.txt: ogni percorso inizia con / e non ha spazi.')
     if (doc.i18n !== undefined && !plainObject(doc.i18n)) no('Traduzioni non valide.')

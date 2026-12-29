@@ -26,7 +26,8 @@ function translated(d: CmsDoc, langs: Set<string>) {
   for (const code of langs) for (const [k, e] of Object.entries(d.i18n?.[code] ?? {})) { const u = own(k); if (u) out.set(u, [...(out.get(u) ?? []), [`${code} ${k}`, e.t]]) }
   return (u: string) => (out.get(u) ?? []).sort((a, b) => a[0] < b[0] ? -1 : 1)
 }
-const bare = ({ locales: _l, glossary: _g, modules: _m, grid: _r, ...s }: CmsDoc['site']) => s
+// gli obiettivi si leggono solo nello studio: cambiarli non è una modifica al sito
+const bare = ({ locales: _l, glossary: _g, modules: _m, grid: _r, stats, ...s }: CmsDoc['site']): Omit<CmsDoc['site'], 'locales' | 'glossary' | 'modules' | 'grid'> => { const { goals: _o, ...rest } = stats ?? {}; return Object.keys(rest).length ? { ...s, stats: rest } : s }
 const look = (d: CmsDoc) => [d.tokens, d.type ?? [], d.classes ?? [], d.fonts ?? []]
 const shape = (c: Collection, shared: Set<string>) => [c.name, c.singular, c.slug, c.fields, c.items.map(i => i.id).filter(i => shared.has(i))]
 
@@ -95,7 +96,7 @@ export function compose(online: CmsDoc, draft: CmsDoc, wanted: Iterable<string> 
   const style = on('style'), langs = on('langs')
   const out: CmsDoc = structuredClone({
     ...online,
-    site: { ...bare(on('site') ? draft.site : online.site), ...((langs ? draft : online).site.locales ? { locales: (langs ? draft : online).site.locales } : {}), ...(draft.site.glossary ? { glossary: draft.site.glossary } : {}), ...(draft.site.modules ? { modules: draft.site.modules } : {}), ...(draft.site.grid ? { grid: draft.site.grid } : {}) } as CmsDoc['site'],
+    site: { ...bare(on('site') ? draft.site : online.site), ...((langs ? draft : online).site.locales ? { locales: (langs ? draft : online).site.locales } : {}), ...(draft.site.glossary ? { glossary: draft.site.glossary } : {}), ...(draft.site.modules ? { modules: draft.site.modules } : {}), ...(draft.site.grid ? { grid: draft.site.grid } : {}), ...(((s, g) => Object.keys(s ?? {}).length || g ? { stats: { ...s, ...(g ? { goals: g } : {}) } } : {})(bare(on('site') ? draft.site : online.site).stats, draft.site.stats?.goals)) } as CmsDoc['site'],
     // aggiungere un colore o uno stile che manca non cambia nulla di ciò che è già online
     tokens: style ? draft.tokens : fill(online.tokens, draft.tokens, t => t.cssVar), type: style ? draft.type : fill(online.type ?? [], draft.type ?? [], t => t.id), classes: style ? draft.classes : fill(online.classes ?? [], draft.classes ?? [], t => t.id), fonts: fill(style ? draft.fonts ?? [] : online.fonts ?? [], draft.fonts ?? [], f => f.id),
     // un contatto nuovo serve ai link che lo usano già

@@ -79,6 +79,8 @@ export function sameOrigin(req: Request, host: string) {
   const o = req.headers.get('origin'); if (!o) return true
   try { return new URL(o).host === host } catch { return false }
 }
+/** Chi è dentro lo studio non è un visitatore: le sue visite non si contano. */
+export const insider = async () => !!(await cookies()).get(COOKIE())
 export async function whoIs(req: Request): Promise<(Who & { user?: User }) | null> {
   const host = req.headers.get('host') ?? '', auth = req.headers.get('authorization'), key = process.env.CMS_TOKEN || ''
   if (!hostAllowed(host)) return null
@@ -90,7 +92,7 @@ export async function whoIs(req: Request): Promise<(Who & { user?: User }) | nul
 }
 
 /** L'indirizzo di chi chiama, preso solo dall'intestazione che scrive l'hosting: le altre le può inventare chiunque per aggirare i limiti. */
-const ip = async () => {
+export const ip = async () => {
   const h = await headers(), via = h.get('x-forwarded-for')?.split(','), own = process.env.CMS_IP_HEADER
   const v = own ? h.get(own) : { cloudflare: h.get('cf-connecting-ip'), vercel: h.get('x-real-ip'), netlify: h.get('x-nf-client-connection-ip'), server: via?.at(-1), locale: via?.at(-1) }[hosting()]
   return sha((v ?? 'sconosciuto').trim()).slice(0, 16)

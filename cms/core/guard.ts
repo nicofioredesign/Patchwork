@@ -32,6 +32,8 @@ export function guard(before: CmsDoc, after: CmsDoc, role: Role): string | null 
   if (role === 'content') { const old = looks(before); for (const l of looks(after)) if (!old.has(l)) return 'Colori, font e misure del testo fanno parte del design: puoi usare grassetto, corsivo e link.' }
   // chi controlla questi codici riceve i dati di chi visita: li mette una persona
   if (role === 'ai' && JSON.stringify(before.site.track ?? {}) !== JSON.stringify(after.site.track ?? {})) return 'I codici di Google e Pixel li imposta una persona, da Impostazioni.'
+  // che cosa si raccoglie di chi visita, e come lo si chiede, lo decide una persona
+  if (role === 'ai' && [before, after].map(d => { const { goals: _, ...s } = d.site.stats ?? {}; return JSON.stringify([s.base, s.detail, s.days, d.site.banner]) }).reduce((a, b) => a === b ? '' : 'x')) return 'Statistiche e banner li imposta una persona, dal pannello Statistiche. Tu puoi cambiare solo gli obiettivi.'
   if (role === 'ai') { const old = embeds(before); for (const e of embeds(after)) if (!old.has(e)) return "L'AI non può inserire codice HTML. Aggiungilo tu dallo studio." }
   return null
 }

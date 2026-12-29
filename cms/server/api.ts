@@ -8,6 +8,7 @@ import { account, AuthError, enterLink, guestHost, forgot, hostAllowed, isOpen, 
 import { accessOn } from './access.ts'
 import { hosting } from './hosting.ts'
 import { extras, getStore, storage } from './store.ts'
+import { collect, stats, statsMap } from './stats.ts'
 import { report } from '../core/report.ts'
 import { aiModel, aiReady, ask, assist, okMessages } from './ai.ts'
 import { KEY, progress, rows, wrong } from '../core/i18n.ts'
@@ -119,6 +120,8 @@ export function createCmsApi(cms: Cms) {
     const path = (await params).path.join('/'), key = `${req.method} ${path}`
     try {
       const host = req.headers.get('host') ?? ''
+      // arriva dal sito pubblico, che può stare su un dominio diverso dallo studio: ha i suoi controlli
+      if (key === 'POST stats') return await collect(req, host, body)
       if (!hostAllowed(host)) return json({ error: 'Non trovato.' }, 404)
       if (accessOn() && path.startsWith('login') && path !== 'login-link') return json({ error: 'Qui si entra con Cloudflare Access.' }, 403)
       if (['POST login', 'POST login-code', 'POST login-link', 'POST login-forgot', 'POST login-reset'].includes(key)) {
@@ -139,6 +142,11 @@ export function createCmsApi(cms: Cms) {
       const store = getStore()
       if (['GET doc', 'GET rev', 'POST here', 'GET plans', 'POST publish'].includes(key)) await settle(cms, key === 'POST publish')
       switch (key) {
+        case 'GET stats': {
+          if (who.guest) return json({ error: 'Con un link temporaneo le statistiche non si vedono.' }, 403)
+          return json(await stats(new URL(req.url).searchParams, role === 'full' || role === 'ai' ? role : 'brief', cms.schema))
+        }
+        case 'GET stats-map': if (role !== 'full') return json({ error: 'Non consentito.' }, 403); return json(await statsMap(new URL(req.url).searchParams))
         case 'POST logout': await logout(who); return json({ ok: true })
         case 'GET doc': { const doc = await store.draft(); return json({ doc, publishedRev: await store.publishedRev(), role, me: who.user ? publicUser(who.user) : null, host: process.env.CMS_HOST || null, hosting: hosting(), storage: await storage(), access: accessOn(), canPublish: publish, guest: who.guest ? { name: who.name, exp: who.guest.exp } : null, links: linksReady(), ai: aiReady() && !who.guest && role !== 'view' ? aiModel() : '' }) }
         case 'GET rev': { const rev = await store.rev(); return json({ rev, source: last.rev === rev ? last.source : '' }) }

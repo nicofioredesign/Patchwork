@@ -1,3 +1,6 @@
+import type { Heat } from '../runtime/heat.ts'
+import type { Dev } from '../core/stats.ts'
+import { asks } from '../core/track.ts'
 import { PRIMITIVES } from '../core/blocks.ts'
 import type { Slot } from '../core/fitting.ts'
 import { useSyncExternalStore } from 'react'
@@ -20,7 +23,7 @@ import { plan } from '../core/translate.ts'
 import { presetOf, screenOf } from '../core/devices.ts'
 import { prepare } from './media.ts'
 
-export type Panel = 'add' | 'pages' | 'tree' | 'components' | 'palette' | 'type' | 'grid' | 'files' | 'contacts' | 'links' | 'seo' | 'collections' | 'languages' | 'check' | 'plugins' | 'history' | 'access' | 'settings' | 'assistant'
+export type Panel = 'add' | 'pages' | 'tree' | 'components' | 'palette' | 'type' | 'grid' | 'files' | 'contacts' | 'links' | 'seo' | 'collections' | 'languages' | 'check' | 'plugins' | 'history' | 'access' | 'settings' | 'assistant' | 'stats'
 export type { Device }
 export type Theme = 'auto' | 'light' | 'dark'
 const dark = matchMedia('(prefers-color-scheme: dark)')
@@ -37,7 +40,7 @@ export interface S {
   role: Role; lock: boolean; theme: Theme
   save: 'saved' | 'saving' | 'error'; login: boolean; fatal: string
   toast: { text: string; bad?: boolean; n: number } | null
-  chat: Chat; undo: Step[]; redo: Step[]; peers: Peer[]; /** voce mostrata nella pagina modello, per collezione */ item: Record<string, string>; /** collezione e voce aperte nel pannello */ coll: { id: string; item?: string } | null; canvas: View; domIssues: (Issue & { device: Device })[] | null; checking: boolean; jobs: Job[]; me: Me | null; host: string | null; hosting: string; storage: string; access: boolean; canPublish: boolean; ai: string; /** confronto aperto tra sito online e bozza */ compare: { online: CmsDoc; show: 'online' | 'draft'; at: number } | null; /** cambia quando cambiano le pubblicazioni programmate */ plansAt: number; /** lingua mostrata nel canvas; vuoto = la principale */ locale: string; tr: Translating | null; guest: { name: string; exp: number } | null; linksWhy: string | null
+  chat: Chat; undo: Step[]; redo: Step[]; peers: Peer[]; /** voce mostrata nella pagina modello, per collezione */ item: Record<string, string>; /** collezione e voce aperte nel pannello */ coll: { id: string; item?: string } | null; canvas: View; domIssues: (Issue & { device: Device })[] | null; checking: boolean; jobs: Job[]; me: Me | null; host: string | null; hosting: string; storage: string; access: boolean; canPublish: boolean; ai: string; /** periodo e dispositivo scelti nelle statistiche */ span: { days: number; dev: Dev | ''; vs: boolean }; /** mappa aperta sopra la pagina online */ heat: { online: CmsDoc; page: string; draw: Heat | null } | null; /** il banner del consenso si vede nella pagina mentre lo si stilizza */ banner: boolean; /** confronto aperto tra sito online e bozza */ compare: { online: CmsDoc; show: 'online' | 'draft'; at: number } | null; /** cambia quando cambiano le pubblicazioni programmate */ plansAt: number; /** lingua mostrata nel canvas; vuoto = la principale */ locale: string; tr: Translating | null; guest: { name: string; exp: number } | null; linksWhy: string | null
 }
 export type Found = { device: Device; tags: { tag: string; n: number; css: Record<string, string> }[] }[]
 export interface Did { say: string; n: number; id?: string; page?: string }
@@ -53,7 +56,7 @@ export { deviceAt }
 type Drag = { node: () => CmsNode; label: string }
 
 export class Studio {
-  s: S = { chat: NO_CHAT, doc: null, schema: { /* gli elementi base ci sono sempre; quelli del sito arrivano con la pagina */ blocks: PRIMITIVES, plugins: [] }, rev: 0, publishedRev: 0, view: { kind: 'page', id: '' }, sel: null, inner: null, path: null, computed: null, pickFont: 0, panel: 'add', inspector: true, tab: 'style', device: 'base', state: null, mode: 'edit', role: 'full', lock: false, theme: savedTheme(), save: 'saved', login: false, fatal: '', toast: null, undo: [], redo: [], peers: [], item: {}, coll: null, canvas: loadView(), domIssues: null, checking: false, jobs: [], me: null, host: null, hosting: '', storage: '', access: false, canPublish: true, ai: '', compare: null, plansAt: 0, locale: '', tr: null, guest: null, linksWhy: null }
+  s: S = { chat: NO_CHAT, doc: null, schema: { /* gli elementi base ci sono sempre; quelli del sito arrivano con la pagina */ blocks: PRIMITIVES, plugins: [] }, rev: 0, publishedRev: 0, view: { kind: 'page', id: '' }, sel: null, inner: null, path: null, computed: null, pickFont: 0, panel: 'add', inspector: true, tab: 'style', device: 'base', state: null, mode: 'edit', role: 'full', lock: false, theme: savedTheme(), save: 'saved', login: false, fatal: '', toast: null, undo: [], redo: [], peers: [], item: {}, coll: null, canvas: loadView(), domIssues: null, checking: false, jobs: [], me: null, host: null, hosting: '', storage: '', access: false, canPublish: true, ai: '', span: { days: 30, dev: '', vs: true }, heat: null, banner: false, compare: null, plansAt: 0, locale: '', tr: null, guest: null, linksWhy: null }
   frame: HTMLIFrameElement | null = null
   zoom = 1
   drag: Drag | null = null
@@ -95,19 +98,27 @@ export class Studio {
     if (this.s.locale && this.s.doc && !this.s.doc.site.locales?.some(l => l.code === this.s.locale)) this.s.locale = ''
     if (this.s.doc && this.s.sel && !find(this.s.doc, this.s.sel)) this.s = { ...this.s, sel: null, inner: null, path: null }
     this.subs.forEach(f => f())
-    if (p.doc || p.view || 'sel' in p || 'path' in p || p.mode || 'lock' in p || p.peers || p.item || p.canvas || 'state' in p || 'locale' in p || 'compare' in p) this.push()
+    if (p.doc || p.view || 'sel' in p || 'path' in p || p.mode || 'lock' in p || p.peers || p.item || p.canvas || 'state' in p || 'locale' in p || 'compare' in p || 'heat' in p || 'banner' in p) this.push()
   }
   toast(text: string, bad = false) {
     const n = Date.now(); this.set({ toast: { text, bad, n } })
     setTimeout(() => { if (this.s.toast?.n === n) this.set({ toast: null }) }, bad ? 6000 : 3000)
   }
   post(m: Record<string, any>) { this.frame?.contentWindow?.postMessage({ cms: true, ...m }, this.api.demo ? '*' : location.origin) }
-  push() { const { doc, locale, view, sel, inner, path, mode, lock, role, compare: c } = this.s; if (doc && c) return this.pushCompare(doc, c); if (doc) this.post({ t: 'state', state: { doc, locale, view, sel, inner, path, mode, lock, readonly: role === 'view', light: this.light, item: this.itemRef(), state: this.s.state, canvas: this.s.canvas, peers: this.here().filter(p => p.sel).map(p => ({ name: p.name, color: peerColor(p), sel: p.sel, inner: p.inner, path: p.path, writing: p.writing })) } }) }
+  push() { const { doc, locale, view, sel, inner, path, mode, lock, role, compare: c, heat } = this.s; if (doc && heat) return this.pushHeat(heat); if (doc && c) return this.pushCompare(doc, c); if (doc) this.post({ t: 'state', state: { doc, locale, view, sel, inner, path, mode, lock, readonly: role === 'view', light: this.light, banner: this.s.banner ? asks(doc) : null, item: this.itemRef(), state: this.s.state, canvas: this.s.canvas, peers: this.here().filter(p => p.sel).map(p => ({ name: p.name, color: peerColor(p), sel: p.sel, inner: p.inner, path: p.path, writing: p.writing })) } }) }
 
   /** Nel confronto la pagina si guarda soltanto: riquadri sulle differenze, niente selezione né testi modificabili. */
   private pushCompare(doc: CmsDoc, c: NonNullable<S['compare']>) {
     const shown = c.show === 'online' && c.online.pages.some(p => p.id === this.s.view.id) ? c.online : doc, l = this.diffs(), NAME = { nuovo: 'Nuovo', modificato: 'Modificato', spostato: 'Spostato', eliminato: 'Eliminato' }, item = this.itemRef(), col = item && shown.collections?.find(x => x.id === item.collection.id), it = col?.items.find(i => i.id === item!.item.id)
     this.post({ t: 'state', state: { doc: shown, locale: this.s.locale, view: this.s.view, sel: null, inner: null, path: null, mode: 'edit', lock: true, readonly: true, quiet: true, light: this.light, item: col && it ? { collection: col, item: it } : undefined, state: null, canvas: this.s.canvas, peers: l.map((d, i) => ({ name: NAME[d.what], color: i === c.at ? '#1d4ed8' : '#b45309', sel: d.id, inner: '', path: d.at ?? '', writing: false })) } })
+  }
+  /** La mappa: la pagina online com'è, con sopra i segni. Si guarda soltanto. */
+  private pushHeat(h: NonNullable<S['heat']>) {
+    const [id, item] = h.page.split('/'), page = item ? h.online.pages.find(p => p.kind === 'collection' && p.collection === id) : h.online.pages.find(p => p.id === id), col = item ? h.online.collections?.find(c => c.id === id) : undefined, it = col?.items.find(i => i.id === item); if (!page) return
+    this.post({ t: 'state', state: { doc: h.online, locale: '', view: { kind: 'page', id: page.id }, sel: null, inner: null, path: null, mode: 'edit', lock: true, readonly: true, quiet: true, light: this.light, item: col && it ? { collection: col, item: it } : undefined, state: null, canvas: this.s.canvas, peers: [], heat: h.draw } })
+  }
+  async openHeat(page: string) {
+    try { const online = await this.api.online!(), [id, item] = page.split('/'), ok = item ? online.collections?.some(c => c.id === id && c.items.some(i => i.id === item)) : online.pages.some(p => p.id === id); if (!ok) return this.toast('Questa pagina non è online.', true); const view = this.s.doc!.pages.find(p => item ? p.kind === 'collection' && p.collection === id : p.id === id); this.set({ mode: 'edit', sel: null, ...(view ? { view: { kind: 'page', id: view.id } } : {}), ...(item ? { item: { ...this.s.item, [id]: item } } : {}), heat: { online, page, draw: null }, device: ({ d: 'base', t: 'tablet', m: 'mobile' } as const)[this.s.span.dev || 'd'], span: { ...this.s.span, dev: this.s.span.dev || 'd' } }) } catch (e: any) { this.toast(e.message, true) }
   }
   /** Differenze della pagina aperta, nella lingua che stai guardando. */
   diffs(): Diff[] { const { doc, compare: c, view, locale } = this.s; return doc && c && view.kind === 'page' ? differences(locale ? localize(c.online, locale) : c.online, locale ? localize(doc, locale) : doc, view.id, this.itemRef()?.item.id) : [] }
@@ -138,7 +149,7 @@ export class Studio {
   }
   /** Applica subito in locale, salva dopo mezzo secondo. merge unisce in un solo annulla le modifiche ravvicinate allo stesso campo. */
   run(ops: Op[], merge = ''): boolean {
-    const { doc, schema, undo } = this.s; if (!doc || this.s.compare) return false
+    const { doc, schema, undo } = this.s; if (!doc || this.s.compare || this.s.heat) return false
     if (this.s.role === 'view') { this.toast('Hai un accesso in sola visione.'); return false }
     try {
       const next = applyOps(doc, ops, schema), now = Date.now(), no = this.s.lock ? guard(doc, next, 'content') : null
@@ -362,6 +373,7 @@ export class Studio {
 
   key(e: { key: string; mod: boolean; shift: boolean; alt: boolean }): boolean {
     const k = e.key.toLowerCase(), c = this.s.compare
+    if (this.s.heat) { if (k !== 'escape') return false; this.set({ heat: null, device: 'base' }); return true }
     if (c) { if (k === 'escape') this.set({ compare: null }); else if (k === ' ') { if (c.online.pages.some(p => p.id === this.s.view.id)) this.flip(c.show === 'online' ? 'draft' : 'online') } else if (k === 'arrowleft' || k === 'arrowright') { const n = this.diffs().length; if (n) this.seeDiff((c.at + (k === 'arrowright' ? 1 : n - 1)) % n) } else return false; return true }
     const v = this.s.canvas, flip = { e: 'edges', m: 'empty', x: 'xray', d: 'spacing' }[k] as 'edges' | undefined
     if (e.mod && e.shift && flip) { this.setCanvas({ [flip]: !v[flip] }); return true }
@@ -388,6 +400,7 @@ export class Studio {
     const m = e.data
     if (m.t === 'ready') { this.set({ schema: m.schema }); this.push(); this.post({ t: 'zoom', z: this.zoom }) }
     if (m.t === 'key') return void this.key(m)
+    if (this.s.heat) return
     if (this.s.compare) { if (m.t === 'select') { const i = this.diffs().findIndex(d => d.id === m.id); if (i >= 0) this.set({ compare: { ...this.s.compare, at: i } }) } return }
     if (m.t === 'select') this.set({ sel: m.id, inner: m.inner ?? null, path: m.path ?? null })
     if (m.t === 'grid') this.set({ grid: m.grid })

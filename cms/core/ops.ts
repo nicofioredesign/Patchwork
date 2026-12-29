@@ -1,5 +1,5 @@
 import { familyOf, fontChoices } from './fonts.ts'
-import type { Folder, CField, CItem, Collection, ListSource, Asset, CmsDoc, CmsNode, CmsPage, Motion, Schema, FontFamily, Locale, SharedStyle, Styles, Token, TypeStyle, Contact } from './types.ts'
+import type { Folder, Goal, CField, CItem, Collection, ListSource, Asset, CmsDoc, CmsNode, CmsPage, Motion, Schema, FontFamily, Locale, SharedStyle, Styles, Token, TypeStyle, Contact } from './types.ts'
 import { FOLDER_NAME } from './folders.ts'
 import { contactHref, contactOf, contactText, KINDS } from './contacts.ts'
 import { descendants, parentOf, segment } from './pages.ts'
@@ -55,6 +55,8 @@ export type Op =
   | { op: 'contact.move'; id: string; index: number }
   | { op: 'contact.delete'; id: string }
   | { op: 'site.update'; site: Partial<CmsDoc['site']> }
+  | { op: 'goal.set'; goal: Goal }
+  | { op: 'goal.delete'; id: string }
   | { op: 'locale.set'; locale: Locale }
   | { op: 'locale.delete'; code: string }
   | { op: 'i18n.set'; locale: string; /** null o vuoto = togli */ entries: Record<string, string | null>; /** impronta del testo da cui si è tradotto, se nel frattempo può essere cambiato */ from?: Record<string, string> }
@@ -510,6 +512,12 @@ function apply(doc: CmsDoc, o: Op, schema?: Schema): CmsDoc {
       doc = apply(doc, { op: 'link.replace', from: `contact:${c.id}`, to: contactHref(c) || '#' }, schema); doc.contacts = doc.contacts!.filter(x => x.id !== c.id); if (!doc.contacts.length) delete doc.contacts; return doc
     }
     case 'site.update': doc.site = { ...doc.site, ...o.site }; if (!doc.site.modules) delete doc.site.modules; if (doc.site.grid && !Object.keys(doc.site.grid).length) delete doc.site.grid; return doc
+    case 'goal.set': {
+      const g = o.goal, l = [...doc.site.stats?.goals ?? []], i = l.findIndex(x => x.id === g?.id); if (!g?.id || !g.name?.trim()) fail('Un obiettivo ha un nome.')
+      const next: Goal = { id: g.id, name: g.name.trim(), on: g.on, target: g.target }; if (i < 0) l.push(next); else l[i] = next
+      doc.site.stats = { ...doc.site.stats, goals: l }; return doc
+    }
+    case 'goal.delete': { const l = doc.site.stats?.goals?.filter(x => x.id !== o.id) ?? []; const { goals: _, ...rest } = doc.site.stats ?? {}; doc.site.stats = l.length ? { ...rest, goals: l } : rest; if (!Object.keys(doc.site.stats).length) delete doc.site.stats; return doc }
     case 'locale.set': {
       const { code, on, slugs } = o.locale ?? {}; if (!CODE.test(code ?? '')) fail('Il codice della lingua è di due lettere, es. en, oppure en-gb.')
       if (code === doc.site.lang) fail('È già la lingua principale del sito.')

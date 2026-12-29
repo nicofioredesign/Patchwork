@@ -2,7 +2,7 @@ import type { CmsDoc } from './types.ts'
 import { walk } from './ops.ts'
 
 /** Parti dello studio che si possono nascondere. Riguardano solo l'editor: spegnerne una non toglie nulla dal sito. */
-export type ModuleId = 'assistant' | 'collections' | 'components' | 'motion' | 'languages' | 'links' | 'plugins' | 'plans'
+export type ModuleId = 'assistant' | 'collections' | 'components' | 'motion' | 'languages' | 'links' | 'plugins' | 'plans' | 'stats'
 export const MODULES: { id: ModuleId; name: string; help: string; used(d: CmsDoc): boolean }[] = [
   { id: 'assistant', name: 'Assistente', help: 'Chiedi le modifiche in parole tue: le fa sulla bozza, con gli stessi comandi dello studio.', used: () => true },
   { id: 'collections', name: 'Collezioni', help: 'Blog, progetti, prodotti: elenchi di voci con gli stessi campi.', used: d => !!d.collections?.length },
@@ -11,6 +11,7 @@ export const MODULES: { id: ModuleId; name: string; help: string; used(d: CmsDoc
   { id: 'languages', name: 'Lingue', help: 'Traduzioni, anche automatiche, con i loro indirizzi.', used: d => !!d.site.locales?.length },
   { id: 'links', name: 'Gestione link', help: 'Tutti i link in un elenco: trovi i rotti e li cambi insieme.', used: d => d.pages.length > 3 },
   { id: 'plugins', name: 'Plugin', help: 'Scroll morbido, font di Google, blocchi animati e quelli che aggiungi nel codice.', used: d => Object.entries(d.plugins).some(([k, p]) => p.on && k !== 'gsap') },
+  { id: 'stats', name: 'Statistiche', help: 'Visite, clic, attenzione, moduli e obiettivi. Spegnere lo strumento non ferma la raccolta: quella si ferma da Statistiche, Raccolta.', used: d => d.site.stats?.base !== 'off' || !!d.site.stats?.detail },
   { id: 'plans', name: 'Pubblicazioni programmate', help: 'Scegli giorno e ora in cui una modifica va online.', used: () => false },
 ]
 /** Senza scelte (siti nati prima dei moduli) si vede tutto. Con {} ognuno compare quando il sito lo usa. true e false sono scelte tue. */

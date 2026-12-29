@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Bot, Contact, ALargeSmall, Blocks, SquareSplitHorizontal, Languages as LanguagesIcon, Database, Moon, Sun, UsersRound, ArrowLeft, Lock, LockOpen, Component as ComponentIcon, FileText, FolderOpen, History as HistoryIcon, Link2, ListTree, Monitor, Palette as PaletteIcon, Play, Plus, Puzzle, Redo2, Search, Settings, SlidersHorizontal, Smartphone, Square, Tablet, ShieldCheck, Tv, Undo2, Ruler, type LucideIcon } from 'lucide-react'
+import { Bot, ChartNoAxesColumn, Contact, ALargeSmall, Blocks, SquareSplitHorizontal, Languages as LanguagesIcon, Database, Moon, Sun, UsersRound, ArrowLeft, Lock, LockOpen, Component as ComponentIcon, FileText, FolderOpen, History as HistoryIcon, Link2, ListTree, Monitor, Palette as PaletteIcon, Play, Plus, Puzzle, Redo2, Search, Settings, SlidersHorizontal, Smartphone, Square, Tablet, ShieldCheck, Tv, Undo2, Ruler, type LucideIcon } from 'lucide-react'
 import { BREAKPOINTS } from '../core/types.ts'
 import { find } from '../core/ops.ts'
 import { openSettings, until } from './common.ts'
@@ -17,12 +17,13 @@ import { LeftPanel, TITLES } from './left.tsx'
 import { Inspector } from './right.tsx'
 import { peerColor, studio, useStudio, type S, type Device, type Panel } from './state.ts'
 
+const HeatBar = lazy(() => import('./stats.tsx').then(m => ({ default: m.HeatBar })))
 const Publish = lazy(() => import('./publish.tsx').then(m => ({ default: m.Publish })))
-const RAIL: ([Panel, LucideIcon] | null)[] = [['add', Plus], ['pages', FileText], ['collections', Database], ['tree', ListTree], ['components', ComponentIcon], null, ['palette', PaletteIcon], ['type', ALargeSmall], ['grid', Ruler], ['files', FolderOpen], null, ['contacts', Contact], ['links', Link2], ['seo', Search], ['languages', LanguagesIcon], ['check', ShieldCheck], null, ['assistant', Bot], ['plugins', Puzzle]]
+const RAIL: ([Panel, LucideIcon] | null)[] = [['add', Plus], ['pages', FileText], ['collections', Database], ['tree', ListTree], ['components', ComponentIcon], null, ['palette', PaletteIcon], ['type', ALargeSmall], ['grid', Ruler], ['files', FolderOpen], null, ['contacts', Contact], ['links', Link2], ['seo', Search], ['languages', LanguagesIcon], ['check', ShieldCheck], ['stats', ChartNoAxesColumn], null, ['assistant', Bot], ['plugins', Puzzle]]
 /** In fondo a sinistra: versioni e impostazioni. */
 const BOTTOM: [Panel, LucideIcon][] = [['history', HistoryIcon], ['access', UsersRound], ['settings', Settings]]
 /** Col design bloccato restano solo i pannelli dei contenuti. */
-const SAFE: Panel[] = ['assistant', 'pages', 'collections', 'files', 'contacts', 'links', 'seo', 'languages', 'check', 'history', 'access', 'settings']
+const SAFE: Panel[] = ['assistant', 'pages', 'collections', 'files', 'contacts', 'links', 'seo', 'languages', 'check', 'stats', 'history', 'access', 'settings']
 const DEVICES: [Device, LucideIcon][] = [['wide', Tv], ['base', Monitor], ['tablet', Tablet], ['landscape', Smartphone], ['mobile', Smartphone]]
 
 export function App() {
@@ -51,8 +52,8 @@ export function App() {
   if (door || !s.doc) return <main className="door">{door}</main>
   // i font del sito servono anche qui, per le anteprime nei pannelli
   const fonts = fontsCss(s.doc)
-  const play = s.mode === 'play' || !!s.compare, rail = RAIL.filter(r => s.role === 'view' ? r?.[0] === 'pages' : (!s.lock || (r && SAFE.includes(r[0]))) && (!r || shown(s.doc!, r[0]))).filter((r, i, l) => r || (i > 0 && l[i - 1] && l.slice(i).some(Boolean)))
-  return <div className="app" data-play={play || undefined} data-cmp={s.compare ? '' : undefined} data-bar={s.canvas.bar}>
+  const play = s.mode === 'play' || !!s.compare || !!s.heat, rail = RAIL.filter(r => s.role === 'view' ? r?.[0] === 'pages' : (!s.lock || (r && SAFE.includes(r[0]))) && (!r || shown(s.doc!, r[0])) && !(r?.[0] === 'stats' && (s.guest || !studio.api.stats))).filter((r, i, l) => r || (i > 0 && l[i - 1] && l.slice(i).some(Boolean)))
+  return <div className="app" data-play={play || undefined} data-cmp={s.compare || s.heat ? '' : undefined} data-bar={s.canvas.bar}>
     <style>{fonts}</style>{(s.doc.fonts ?? []).filter(f => !f.faces?.length).map(f => <link key={f.id} rel="stylesheet" href={fontLink(f)} />)}
     <Top />
     {!play && <nav className="rail" aria-label="Pannelli">{rail.map((r, i) => { if (!r) return <hr key={i} />; const [p, I] = r; return <button key={p} aria-pressed={s.panel === p} aria-label={TITLES[p]} data-tip={TITLES[p]} onClick={() => studio.set({ panel: s.panel === p ? null : p })}><I size={18} strokeWidth={1.6} /></button> })}{!s.lock && s.role === 'full' && MODULES.some(m => !shown(s.doc!, m.id)) && <button aria-label="Aggiungi strumenti" data-tip="Aggiungi strumenti" onClick={() => openSettings('modules')}><Blocks size={18} strokeWidth={1.6} /></button>}<span className="push" /><button aria-label={studio.light ? 'Passa al tema scuro' : 'Passa al tema chiaro'} data-tip={studio.light ? 'Tema scuro' : 'Tema chiaro'} onClick={() => studio.setTheme(studio.light ? 'dark' : 'light')}>{studio.light ? <Moon size={18} strokeWidth={1.6} /> : <Sun size={18} strokeWidth={1.6} />}</button>{BOTTOM.filter(([p]) => s.role !== 'view' && !(p === 'access' && s.guest)).map(([p, I]) => <button key={p} aria-pressed={s.panel === p} aria-label={TITLES[p]} data-tip={TITLES[p]} onClick={() => studio.set({ panel: s.panel === p ? null : p })}><I size={18} strokeWidth={1.6} /></button>)}</nav>}
@@ -86,10 +87,10 @@ function Top() {
       {s.role === 'full' && <button className="ic" aria-pressed={s.lock} aria-label="Blocca il design" data-tip={s.lock ? 'Design bloccato: solo contenuti' : 'Blocca il design'} onClick={() => studio.set({ lock: !s.lock, panel: s.lock ? s.panel : 'pages' })}>{s.lock ? <Lock size={15} /> : <LockOpen size={15} />}</button>}
       {s.guest && <span className="guest">{s.guest.name}, {until(s.guest.exp)}</span>}{s.guest && studio.api.asGuest && <button className="btn" onClick={() => studio.api.asGuest!(null)}>Torna al tuo accesso</button>}
       {s.role !== 'view' && <span className="save" data-s={s.save}>{{ saved: studio.api.demo ? 'Demo' : 'Bozza salvata', saving: 'Salvo…', error: 'Non salvato, riprovo' }[s.save]}</span>}
-      {s.role !== 'view' && <><button className="ic" aria-label="Annulla" data-tip="Annulla ⌘Z" disabled={!s.undo.length || !!s.compare} onClick={studio.undo}><Undo2 size={16} /></button><button className="ic" aria-label="Ripeti" data-tip="Ripeti ⇧⌘Z" disabled={!s.redo.length || !!s.compare} onClick={studio.redo}><Redo2 size={16} /></button></>}
-      <button className="btn" disabled={!!s.compare} aria-pressed={play} onClick={() => studio.set({ mode: play ? 'edit' : 'play' })}>{play ? <Square size={12} /> : <Play size={13} />}<span>{play ? 'Torna a modificare' : 'Anteprima'}</span></button>
+      {s.role !== 'view' && <><button className="ic" aria-label="Annulla" data-tip="Annulla ⌘Z" disabled={!s.undo.length || !!(s.compare || s.heat)} onClick={studio.undo}><Undo2 size={16} /></button><button className="ic" aria-label="Ripeti" data-tip="Ripeti ⇧⌘Z" disabled={!s.redo.length || !!(s.compare || s.heat)} onClick={studio.redo}><Redo2 size={16} /></button></>}
+      <button className="btn" disabled={!!(s.compare || s.heat)} aria-pressed={play} onClick={() => studio.set({ mode: play ? 'edit' : 'play' })}>{play ? <Square size={12} /> : <Play size={13} />}<span>{play ? 'Torna a modificare' : 'Anteprima'}</span></button>
       {s.canPublish && <button className="btn pri" disabled={!dirty} onClick={() => setAsk(!ask)}>{dirty ? 'Pubblica' : 'Pubblicato'}</button>}
-      {!play && !s.compare && <button className="ic" aria-label="Pannello proprietà" aria-pressed={s.inspector} onClick={() => studio.set({ inspector: !s.inspector })}><SlidersHorizontal size={16} /></button>}
+      {!play && <button className="ic" aria-label="Pannello proprietà" aria-pressed={s.inspector} onClick={() => studio.set({ inspector: !s.inspector })}><SlidersHorizontal size={16} /></button>}
     </div>
     {ask && <Boundary fallback={(e, again) => <div className="pop" role="dialog" aria-label="Pubblica"><Oops e={e} again={again} /></div>}><Suspense><Publish close={() => setAsk(false)} /></Suspense></Boundary>}
   </header>
@@ -119,7 +120,7 @@ function Canvas() {
       <div className="dev-t" style={{ height: (dev?.top ?? 0) * z }} aria-hidden="true">{!!dev?.top && <div style={bar(dev.top)}>{!phone && <span>{site}</span>}</div>}</div>
       <div className="dev-v" style={{ width: w * z, height: h ? h * z : tall }}>{inner}</div>
       <div className="dev-u" style={{ height: (dev?.bottom ?? 0) * z }} aria-hidden="true">{!!dev?.bottom && <div style={bar(dev.bottom)}>{phone && <span>{site}</span>}</div>}</div></div></div>
-  </div>{s.compare ? <CompareBar /> : s.mode === 'edit' && <footer className="crumbs">{trail.length ? trail.map(n => <button key={n.id} aria-current={n.id === s.sel || undefined} onClick={() => studio.select(n.id)}>{studio.label(n)}</button>) : <span>Nessuna selezione</span>}<span className="push" />{s.view.kind === 'page' && s.rev !== s.publishedRev && studio.api.online && <button className="cmp-b" onClick={() => studio.compare()}><SquareSplitHorizontal size={13} />Confronta con online</button>}<span className="zoom">{w} px, {Math.round(z * 100)}%</span></footer>}</main>
+  </div>{s.heat ? <Suspense fallback={<footer className="crumbs cmp" />}><HeatBar /></Suspense> : s.compare ? <CompareBar /> : s.mode === 'edit' && <footer className="crumbs">{trail.length ? trail.map(n => <button key={n.id} aria-current={n.id === s.sel || undefined} onClick={() => studio.select(n.id)}>{studio.label(n)}</button>) : <span>Nessuna selezione</span>}<span className="push" />{s.view.kind === 'page' && s.rev !== s.publishedRev && studio.api.online && <button className="cmp-b" onClick={() => studio.compare()}><SquareSplitHorizontal size={13} />Confronta con online</button>}<span className="zoom">{w} px, {Math.round(z * 100)}%</span></footer>}</main>
 }
 
 /** Chi altro ha lo studio aperto. Un clic porta dove sta lavorando. */

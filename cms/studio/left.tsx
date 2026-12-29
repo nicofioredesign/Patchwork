@@ -25,6 +25,7 @@ import { moveTo } from '../core/arrange.ts'
 import { studio, useStudio, type Panel } from './state.ts'
 
 // i pannelli che non servono subito si scaricano alla prima apertura: con un modulo spento non si scaricano mai
+const Stats = lazy(() => import('./stats.tsx').then(m => ({ default: m.Stats })))
 const Typography = lazy(() => import('./typography.tsx').then(m => ({ default: m.Typography })))
 const Files = lazy(() => import('./files.tsx').then(m => ({ default: m.Files })))
 const GridPanel = lazy(() => import('./grid.tsx').then(m => ({ default: m.GridPanel })))
@@ -39,12 +40,12 @@ export const dragProps = (label: string, node: () => CmsNode, pic = false) => ({
   // il messaggio di rilascio dal canvas può arrivare dopo la fine del trascinamento
   onDragEnd: () => { const d = studio.drag; setTimeout(() => { if (studio.drag === d) studio.drag = null }, 400) },
 })
-export const TITLES: Record<Panel, string> = { add: 'Aggiungi', pages: 'Pagine', tree: 'Navigator', components: 'Componenti', palette: 'Palette globale', type: 'Tipografia', grid: 'Griglia e righelli', files: 'File', contacts: 'Contatti', links: 'Link', seo: 'SEO, AEO e GEO', languages: 'Lingue', collections: 'Collezioni', check: 'Controllo', plugins: 'Plugin', history: 'Versioni', access: 'Account e accessi', settings: 'Impostazioni', assistant: 'Assistente' }
+export const TITLES: Record<Panel, string> = { add: 'Aggiungi', pages: 'Pagine', tree: 'Navigator', components: 'Componenti', palette: 'Palette globale', type: 'Tipografia', grid: 'Griglia e righelli', files: 'File', contacts: 'Contatti', links: 'Link', seo: 'SEO, AEO e GEO', languages: 'Lingue', collections: 'Collezioni', stats: 'Statistiche', check: 'Controllo', plugins: 'Plugin', history: 'Versioni', access: 'Account e accessi', settings: 'Impostazioni', assistant: 'Assistente' }
 
 export function LeftPanel() {
   const { panel, doc } = useStudio()
   if (!panel || !doc) return null
-  const W = { collections: Collections, languages: LanguagesPanel, access: Access, settings: Settings }[panel as 'access']
+  const W = { collections: Collections, languages: LanguagesPanel, access: Access, settings: Settings, stats: Stats }[panel as 'access']
   if (W) return <Suspense fallback={<section className="settings" aria-label={TITLES[panel]} />}><W /></Suspense>
   const P = { assistant: Assistant, add: Add, pages: Pages, tree: Tree, components: Components, palette: Palette, type: Typography, grid: GridPanel, files: Files, contacts: Contacts, links: Links, seo: SeoPanel, check: CheckPanel, plugins: Plugins, history: History }[panel as 'add']
   return <section className="left" aria-label={TITLES[panel]}><h2>{TITLES[panel]}</h2><div className="scroll"><Suspense><P /></Suspense></div></section>

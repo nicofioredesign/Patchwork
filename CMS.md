@@ -319,7 +319,7 @@ Telefono, email, WhatsApp, indirizzo e social si scrivono una volta sola nel pan
 
 ## Moduli
 
-Impostazioni, Moduli: scegli quali strumenti vedere (assistente, collezioni, componenti, interazioni, lingue, gestione link, plugin, pubblicazioni programmate). Con "Si adatta", attivo nei siti nuovi, ognuno compare quando il sito inizia a usarlo. Spegnere un modulo non toglie nulla dal sito, e i pannelli di collezioni e lingue si scaricano solo se li apri.
+Impostazioni, Moduli: scegli quali strumenti vedere (assistente, collezioni, componenti, interazioni, lingue, gestione link, plugin, statistiche, pubblicazioni programmate). Con "Si adatta", attivo nei siti nuovi, ognuno compare quando il sito inizia a usarlo. Spegnere un modulo non toglie nulla dal sito, e i pannelli di collezioni e lingue si scaricano solo se li apri.
 
 ## Aggiungere voci con lo stesso layout
 
@@ -378,10 +378,31 @@ Impostazioni, Google e Pixel. Incolla il codice o tutto lo script: resta solo l'
 
 - **Search Console**: il tag di verifica entra in ogni pagina. Poi pubblica e premi Verifica.
 - **Analytics, Tag Manager, Google Ads, Pixel di Meta e di TikTok.**
-- **Consenso**: acceso da solo. Prima del sì non parte nessuna richiesta verso Google, Meta o TikTok. La scelta vale sei mesi, e un link con destinazione `#cookie` la riapre: un pulsante lo aggiunge al piè di pagina. Chi ritira il consenso perde anche i cookie già scritti. Spegnilo solo se il consenso lo chiede già un altro servizio.
+- **Consenso**: il banner compare solo se c'è qualcosa da chiedere (questi servizi, o le statistiche con consenso). Prima del sì non parte nessuna richiesta verso Google, Meta o TikTok. Chi visita accetta tutto, rifiuta tutto o sceglie tra Statistiche (Analytics) e Marketing (Tag Manager, Ads, Pixel). Se il browser chiede di non essere tracciato (Global Privacy Control), il banner non insiste e vale come un no. Chi aveva risposto al vecchio banner vede la nuova domanda una volta. La scelta vale sei mesi, e un link con destinazione `#cookie` la riapre: un pulsante lo aggiunge al piè di pagina. Chi ritira il consenso perde anche i cookie già scritti. Spegnilo solo se il consenso lo chiede già un altro servizio.
+- **Aspetto del banner**: posizione, colori della palette, forma dei pulsanti, font, misure, ombra e testi per ogni lingua, con l'anteprima nella pagina. Rifiuta resta sempre uguale ad Accetta e nessuna casella parte spuntata.
 - **Per ogni pagina**, nel pannello SEO: se è indicizzata, dati strutturati, velocità e risultati di ricerca, ognuno con il suo strumento di Google. E l'evento da segnare all'apertura, per esempio la richiesta di preventivo sulla pagina di ringraziamento.
 
 Questi codici li può impostare solo chi ha accesso completo: né l'AI né chi modifica i contenuti. Informativa e testi falli controllare a chi segue la privacy.
+
+## Statistiche
+
+Dicono come viene usato il sito, senza servizi esterni. Il pannello ha Panoramica, Pagine (fin dove si arriva e quanto si resta su ogni sezione), Clic, Moduli, Obiettivi, Mappa sopra la pagina online e Vista del cliente. Da Raccolta scegli cosa registrare; vale dopo aver pubblicato.
+
+| | Di base, sempre attive | Dettagliate, solo con il consenso |
+| --- | --- | --- |
+| Cosa | Pagine viste, arrivi, provenienza, dispositivo, sezioni raggiunte e tempo, clic, clic ripetuti e a vuoto, moduli visti, iniziati e inviati | Visitatori unici e di ritorno, percorsi, punto esatto dei clic, campo in cui ci si ferma |
+| Sul dispositivo | Niente cookie, niente salvataggi, nessun codice | Un codice casuale, `cms-visita` nel localStorage |
+| Durata | 24 mesi | 90 giorni, oppure 30 o 180 |
+
+- **Mai registrati**: cosa si scrive nei campi, indirizzo IP, video della visita. L'indirizzo serve solo, in memoria e per dieci minuti, a fermare chi manda messaggi a raffica.
+- **Arrivi, non visitatori**: senza riconoscere le persone, chi torna conta di nuovo. Chi blocca gli script non si vede. Chi ha aperto lo studio nello stesso dominio non conta.
+- **Chi cambia idea** dal link `#cookie` perde il codice nel browser e, sul server, le visite già arrivate.
+- **Permessi**: chi ha il ruolo Contenuti riceve dal server solo cinque numeri e una frase. Ospiti e sola visione, niente. L'AI legge le somme e gestisce gli obiettivi, ma non può cambiare cosa si raccoglie né il banner.
+- **Moduli**: si riconoscono da soli. `data-cms-form="preventivo"` sul `<form>` dà il nome. `data-cms-done` sul messaggio di conferma dice che l'invio è riuscito: senza, si contano i tentativi e il pannello lo scrive. Di Typeform, Tally, Jotform e Google Forms si vede solo quante volte compaiono.
+- **Consenso chiesto da un altro servizio**: quando la persona risponde, avvisa la pagina con `dispatchEvent(new CustomEvent('cms-consent', { detail: { stats: true, ads: false } }))`.
+- **Quanto scrive**: circa 10 contatori per pagina vista, in una sola istruzione. Il piano gratuito di Cloudflare D1 permette 100.000 righe scritte al giorno e oltre blocca tutto il database, studio compreso. Per questo le statistiche si fermano da sole a 70.000, circa 7.000 pagine viste al giorno, e il pannello lo dice. Con il piano a pagamento imposta `CMS_STATS_MAX=0` per togliere il limite. Su Supabase conta lo spazio: circa 150 byte per contatore, e i contatori uguali dello stesso giorno si sommano.
+
+È uno strumento, non un parere legale. Anche il livello di base va descritto nell'informativa: prima di usarlo sui siti dei clienti fallo verificare a chi segue la privacy.
 
 ## Pannello a destra e interazioni
 
@@ -416,6 +437,8 @@ Anche le sezioni a codice con un elenco in griglia mostrano **Colonne di…** ne
 ## MCP
 
 Per visibilità e lingue: `audit`, `set_site`, `set_language`, `set_glossary`, `list_translations`, `save_translations`. Comandi pronti: `/cms-visibilita` e `/cms-traduci en`.
+
+Per le statistiche: `get_stats` (solo somme), `set_goal`, `delete_goal`. Esempio: "Quale sezione della home perde più persone?".
 
 Per più modifiche insieme: `batch`. Un passo può usare l'id creato da uno precedente, es. `$1.id`. Per i file: `upload_file` e `update_file` (nome, testo alternativo, punto focale). Per eliminare pagine, componenti, collezioni, colori, font, stili, file e lingue: `delete`.
 
