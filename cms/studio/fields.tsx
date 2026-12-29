@@ -1,0 +1,163 @@
+import { folderList } from '../core/folders.ts'
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode, type KeyboardEvent, type PointerEvent } from 'react'
+import { ArrowDown, ArrowUp, Image as ImageIcon, Plus, Trash2, ClipboardList, Crosshair, Upload } from 'lucide-react'
+import { BREAKPOINTS, MEDIA_DEFAULT, type Asset, type Field, type LinkValue } from '../core/types.ts'
+import { advise, type Slot } from '../core/fitting.ts'
+import { PasteBox } from './paste.tsx'
+import { linkState } from '../core/ops.ts'
+import { hasMarkup } from '../core/rich.ts'
+import { rich } from '../runtime/rich.tsx'
+import { templateOf } from '../core/collections.ts'
+import { pageOptions } from '../core/pages.ts'
+import { ColorPicker, hexOf } from './color.tsx'
+import { KINDS } from '../core/contacts.ts'
+import { studio, useStudio } from './state.ts'
+
+export function Row({ label, help, children, stack, set, onReset, cur }: { /** è la parte scelta in testa al pannello */ cur?: boolean; label: string; help?: string; children: ReactNode; stack?: boolean; set?: boolean; onReset?: () => void }) {
+  return <div className={`row${stack ? ' stack' : ''}`} data-cur={cur || undefined}>
+    {onReset && set ? <button className="lab is-set" title="Impostato qui. Clic per togliere." onClick={onReset}>{label}</button> : <span className="lab">{label}</span>}
+    <div className="ctl">{children}{help && <p className="help">{help}</p>}</div>
+  </div>
+}
+/** Campo che scrive mentre digiti ma non perde il cursore se il valore torna indietro uguale. */
+export function Txt({ value, onChange, area, commit, label, ...p }: { value: string; onChange: (v: string) => void; area?: boolean; commit?: boolean; label?: string; placeholder?: string; type?: string; inputMode?: 'text' | 'numeric' }) {
+  const [v, setV] = useState(value), focus = useRef(false)
+  useEffect(() => { if (!focus.current) setV(value) }, [value])
+  const c = {
+    value: v, 'aria-label': label, ...p,
+    onFocus: () => { focus.current = true },
+    onBlur: () => { focus.current = false; if (commit && v !== value) onChange(v); else setV(value) },
+    onChange: (e: any) => { setV(e.target.value); if (!commit) onChange(e.target.value) },
+  }
+  if (area) return <textarea rows={Math.min(8, Math.max(2, Math.ceil(v.length / 34) + (v.match(/\n/g)?.length ?? 0)))} {...c} />
+  return <input {...c} onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur() }} />
+}
+export const Sel = ({ value, onChange, options, label }: { value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; label?: string }) =>
+  <select aria-label={label} value={value} onChange={e => onChange(e.target.value)}>{options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+export function Check({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
+  return <label className="check"><input type="checkbox" checked={!!value} onChange={e => onChange(e.target.checked)} />{label}</label>
+}
+/** Avanzamento con la sua spiegazione. */
+export const Pct = ({ v, label }: { v: number; label: string }) => <div className="pct"><div role="progressbar" aria-label={label} aria-valuenow={Math.round(v * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${Math.max(0, Math.min(1, v)) * 100}%` }} /></div><p aria-live="polite">{label}</p></div>
+export function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
+  return <button className="switch" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}><i /></button>
+}
+
+export function ColorInput({ value, placeholder, onChange, label }: { value: string; placeholder?: string; onChange: (v: string) => void; label: string }) {
+  const { doc } = useStudio(), colors = doc!.tokens.filter(t => t.kind === 'color'), [open, setOpen] = useState(false), [free, setFree] = useState(false)
+  const of = (v?: string) => { const t = v ? colors.find(t => v === `var(${t.cssVar})`) : undefined; return { t, css: t?.value ?? v ?? '' } }, own = of(value), up = of(placeholder), same = !own.t && !up.t && up.css ? colors.find(t => hexOf(t.value) === hexOf(up.css)) : up.t
+  // vuoto non vuol dire senza colore: si vede quello che c'è adesso nella pagina
+  const css = own.css || up.css, edit = free || (!!value && !own.t)
+  return <div className="color">
+    <div className="color-top">
+      <button className="sw" data-from={(!value && !!up.css) || undefined} style={{ background: css || 'none' }} data-none={!css || undefined} aria-label={`${label}: scegli il colore`} aria-expanded={open} onClick={() => setOpen(!open)} />
+      {own.t ? <button className="tok" onClick={() => setOpen(!open)}>{own.t.name}</button> : !value && same ? <button className="tok" data-from="" title="Il colore che ha adesso" onClick={() => setOpen(!open)}>{same.name}</button> : <Txt label={label} commit value={value} placeholder={placeholder || 'nessuno'} onChange={onChange} />}
+    </div>
+    {open && <div className="color-p">
+      {colors.length > 0 && <div className="swatches" role="group" aria-label="Colori della palette">{colors.map(t => <button key={t.id} className="sw" title={t.name} aria-label={t.name} style={{ background: t.value }} aria-pressed={own.t === t} onClick={() => { onChange(`var(${t.cssVar})`); setFree(false); setOpen(false) }} />)}</div>}
+      {edit ? <ColorPicker label={label} value={own.t ? own.css : value || up.css || '#888888'} onChange={onChange} /> : null}
+      <div className="btns">{!edit && <button className="mini" onClick={() => setFree(true)}><Plus size={12} />Un altro colore</button>}{value && <button className="mini" onClick={() => { onChange(''); setFree(false); setOpen(false) }}>Togli</button>}</div>
+    </div>}
+  </div>
+}
+
+export function LinkInput({ value, onChange }: { value: LinkValue; onChange: (v: LinkValue) => void }) {
+  const { doc } = useStudio(), href = value?.href ?? ''
+  const kind = href.startsWith('contact:') ? 'contact' : href.startsWith('item:') ? 'item' : href.startsWith('page:') ? 'page' : href.startsWith('#') && href !== '#' ? 'anchor' : href.startsWith('mailto:') ? 'mail' : href.startsWith('tel:') ? 'tel' : 'url'
+  const [k, setK] = useState(kind)
+  useEffect(() => { if (href && href !== '#') setK(kind) }, [kind, href])
+  const items = (doc!.collections ?? []).filter(c => templateOf(doc!, c.id)).flatMap(c => c.items.map(i => ({ value: `item:${c.id}/${i.id}`, label: `${c.name}: ${i.name}${i.draft ? ' (bozza)' : ''}` })))
+  const book = doc!.contacts ?? []
+  const put = (h: string) => onChange({ ...value, href: h })
+  const [pid, hash] = href.slice(5).split('#'), bad = linkState(doc!, href)
+  return <div className="stackf">
+    <Sel label="Tipo di link" value={k} onChange={v => { setK(v); if (v === 'page') put(`page:${doc!.pages[0].id}`); if (v === 'item' && items[0]) put(items[0].value); if (v === 'contact') book[0] ? put(`contact:${book[0].id}`) : studio.set({ panel: 'contacts' }) }} options={[{ value: 'page', label: 'Pagina del sito' }, { value: 'contact', label: 'Contatto del sito' }, ...(items.length || k === 'item' ? [{ value: 'item', label: 'Voce di una collezione' }] : []), { value: 'url', label: 'Indirizzo web' }, { value: 'anchor', label: 'Punto della pagina' }, { value: 'mail', label: 'Email' }, { value: 'tel', label: 'Telefono' }]} />
+    {k === 'page' && <><Sel label="Pagina" value={pid} onChange={v => put(`page:${v}`)} options={pageOptions(doc!).map(({ page: p, depth }) => ({ value: p.id, label: '\u2003'.repeat(depth) + p.title }))} /><Txt label="Ancora nella pagina" commit placeholder="punto della pagina (facoltativo)" value={hash ?? ''} onChange={v => put(`page:${pid}${v ? '#' + v.replace(/^#/, '') : ''}`)} /></>}
+    {k === 'contact' && <><Sel label="Contatto" value={href} onChange={put} options={book.map(c => ({ value: `contact:${c.id}`, label: `${c.label || KINDS[c.kind].label}: ${c.value.replace(/^https?:\/\/(www\.)?/, '')}` }))} /><button className="mini" onClick={() => studio.set({ panel: 'contacts' })}>{book.length ? 'Cambia i contatti' : 'Aggiungi il primo contatto'}</button></>}
+    {k === 'item' && <Sel label="Voce" value={href} onChange={put} options={items} />}
+    {k === 'url' && <Txt label="Indirizzo" commit placeholder="https://" value={href === '#' ? '' : href} onChange={v => put(!v ? '#' : /^(https?:|\/|#)/.test(v) ? v : 'https://' + v)} />}
+    {k === 'anchor' && <Txt label="ID" commit placeholder="es. contatti" value={href.replace(/^#/, '')} onChange={v => put('#' + v.replace(/^#/, ''))} />}
+    {k === 'mail' && <Txt label="Email" commit placeholder="nome@dominio.it" value={href.replace(/^mailto:|^#$/, '')} onChange={v => put(v ? 'mailto:' + v : '#')} />}
+    {k === 'tel' && <Txt label="Telefono" commit placeholder="+39…" value={href.replace(/^tel:|^#$/, '')} onChange={v => put(v ? 'tel:' + v.replace(/\s/g, '') : '#')} />}
+    {bad === 'rotto' && <p className="help bad">{k === 'contact' ? 'Il contatto manca o non è completo.' : k === 'item' ? 'La voce è in bozza o non esiste.' : 'Questa pagina non esiste.'}</p>}
+    <Check label="Apri in una nuova scheda" value={!!value?.newTab} onChange={v => onChange({ ...value, newTab: v || undefined })} />
+    <details className="more" open={value?.nofollow || value?.download}><summary>Altre opzioni</summary><Check label="Nofollow: non passare autorevolezza SEO" value={!!value?.nofollow} onChange={v => onChange({ ...value, nofollow: v || undefined })} /><Check label="Scarica il file invece di aprirlo" value={!!value?.download} onChange={v => onChange({ ...value, download: v || undefined })} /></details>
+  </div>
+}
+
+/** Nei pannelli basta la versione più piccola. */
+export const thumb = (a: Asset) => a.type === 'video' ? a.poster ?? '' : a.variants?.[0]?.url ?? a.url
+export function FilePick({ value, kind, onPick }: { value: string; kind: 'image' | 'video'; onPick: (url: string, alt?: string) => void }) {
+  const { doc } = useStudio(), [open, setOpen] = useState(false), id = useId(), [dir, setDir] = useState('')
+  const list = doc!.assets.filter(a => a.type === kind), dirs = open ? folderList(doc!) : [], shown = dir ? list.filter(a => a.folder === dir) : list
+  return <div className="stackf">
+    <div className="pick">
+      <button className="thumb" onClick={() => setOpen(!open)} aria-label="Scegli dai file">{value && (kind === 'image' || list.find(a => a.url === value)?.poster) ? <img src={(x => x ? thumb(x) : value)(list.find(a => a.url === value))} alt="" /> : <ImageIcon size={18} />}</button>
+      <div><button className="mini" onClick={() => setOpen(!open)}>{value ? 'Cambia' : 'Scegli'}</button>
+        <label className="mini" htmlFor={id}><Upload size={12} />Carica</label><input id={id} hidden type="file" accept={`${kind}/*`} onChange={async e => { const f = [...e.target.files!]; e.target.value = ''; const [a] = await studio.upload(f); if (a) onPick(a.url, a.alt) }} />
+        {value && <button className="mini" onClick={() => onPick('')}>Togli</button>}</div>
+    </div>
+    {open && dirs.length > 0 && <Sel label="Cartella" value={dir} onChange={setDir} options={[{ value: '', label: 'Tutte le cartelle' }, ...dirs.map(n => ({ value: n.folder.id, label: `${'\u2003'.repeat(n.depth)}${n.folder.name}` }))]} />}
+    {open && <div className="grid3">{shown.map(a => <button key={a.id} className="thumb" title={a.name} onClick={() => { onPick(a.url, a.alt); setOpen(false) }}>{kind === 'image' || a.poster ? <img src={thumb(a)} alt={a.name} /> : a.name}</button>)}{!shown.length && <p className="help">Ancora nessun file.</p>}</div>}
+  </div>
+}
+
+/** Il soggetto dell'immagine: resta visibile con qualunque ritaglio. Vale ovunque compaia questo file. */
+export function Focus({ url, open: start = false }: { url: string; open?: boolean }) {
+  const { doc } = useStudio(), a = doc!.assets.find(x => x.url === url && x.type === 'image'), [open, setOpen] = useState(start); if (!a) return null
+  const [x, y] = a.focus ?? [50, 50], lim = (n: number) => Math.round(Math.max(0, Math.min(100, n))), put = (x: number, y: number) => studio.run([{ op: 'asset.update', id: a.id, focus: [lim(x), lim(y)] }], 'focus' + a.id), src = a.variants?.[0]?.url ?? a.url
+  if (!open) return <button className="mini foc-o" aria-expanded={false} onClick={() => setOpen(true)}><Crosshair size={13} />{a.focus ? 'Punto focale impostato' : 'Punto focale'}</button>
+  const at = (e: PointerEvent<HTMLElement>) => { const r = e.currentTarget.getBoundingClientRect(); put((e.clientX - r.left) / r.width * 100, (e.clientY - r.top) / r.height * 100) }
+  const key = (e: KeyboardEvent) => { const d = ({ ArrowLeft: [-2, 0], ArrowRight: [2, 0], ArrowUp: [0, -2], ArrowDown: [0, 2] } as Record<string, number[]>)[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); put(x + d[0], y + d[1]) } }
+  return <div className="foc"><div className="foc-h"><span className="lab">Punto focale</span>{a.focus && <button className="mini" onClick={() => studio.run([{ op: 'asset.update', id: a.id, focus: null }])}>Rimetti al centro</button>}</div>
+    <div className="foc-i"><button aria-label={`Punto focale: ${x}% da sinistra, ${y}% dall'alto. Frecce per spostarlo`} onKeyDown={key} onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); at(e) }} onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) at(e) }}><img src={src} alt="" draggable={false} /><i style={{ left: `${x}%`, top: `${y}%` }} /></button></div>
+    <div className="foc-p" aria-hidden="true">{(['21/9', '1/1', '9/16'] as const).map(r => <img key={r} src={src} alt="" style={{ aspectRatio: r, objectPosition: `${x}% ${y}%` }} />)}</div>
+    <p className="help">Clicca sul soggetto. Resta visibile quando l'immagine viene ritagliata, in tutte le pagine che la usano.</p></div>
+}
+/** Il campo in cui si è, con tutto il percorso: items.2.foto */
+export const At = createContext(''), under = (at: string, k: string | number) => at ? `${at}.${k}` : String(k)
+function ImageInput({ value, onChange }: { value: any; onChange: (v: any) => void }) {
+  const at = useContext(At), { slots, sel, device, doc } = useStudio(), src: string = value?.src ?? '', slot = at && sel ? slots?.[at] ?? (at === 'image' ? slots?.[''] : undefined) : undefined
+  return <><FilePick kind="image" value={src} onPick={(src, alt) => onChange({ src, alt: value?.alt || alt || '' })} />
+    {slot && <Guide slot={slot} device={BREAKPOINTS[device].label} a={doc!.assets.find(x => x.url === src)} max={doc!.site.media?.maxWidth ?? MEDIA_DEFAULT.maxWidth} />}
+    {src && <Txt label="Testo alternativo" placeholder="Descrivi l'immagine per chi non la vede" value={value.alt ?? ''} onChange={alt => onChange({ ...value, alt })} />}{src && <Focus url={src} />}</>
+}
+/** Che foto ci vuole qui. È un consiglio: si può caricare qualsiasi cosa. */
+function Guide({ slot, device, a, max }: { slot: Slot; device: string; a?: Asset; max: number }) {
+  const g = advise(slot, a, max), r = slot.free ? (a?.width && a.height ? a.width / a.height : 1.5) : slot.w / slot.h
+  return <div className="fit" data-s={g.state}><i style={{ width: Math.max(8, r >= 1 ? 30 : 30 * r), height: Math.max(8, r >= 1 ? 30 / r : 30) }} aria-hidden="true" />
+    <p><b>{g.free ? `Larga almeno ${g.w} px` : `${g.ratio ? `Formato ${g.ratio}, ` : ''}${g.w} × ${g.h} px`}</b>{g.free ? 'Il formato lo decidi tu: l\'altezza segue la foto.' : `Il posto è ${Math.round(slot.w)} × ${Math.round(slot.h)} su ${device}.`}
+      {g.note && a && <span>La tua è {a.width} × {a.height}. {g.note}</span>}</p></div>
+}
+export function FieldInput({ f, value, onChange }: { f: Field; value: any; onChange: (v: any) => void }) {
+  switch (f.type) {
+    case 'text': case 'textarea': if (f.rich && hasMarkup(String(value ?? ''))) return <><div className="rich-view" onClick={e => e.preventDefault()}>{rich(value)}</div><p className="help">Ha parole formattate: modificalo nella pagina.</p></>; if (f.type === 'textarea') return <><Txt label={f.label} area value={value ?? ''} onChange={onChange} />{f.rich && <p className="help">Per grassetto, colori e link seleziona le parole nella pagina.</p>}</>; return <Txt label={f.label} value={value ?? ''} onChange={onChange} />
+    case 'number': return <input type="number" aria-label={f.label} value={value ?? ''} min={f.min} max={f.max} step={f.step} onChange={e => e.target.value !== '' && onChange(Number(e.target.value))} />
+    case 'boolean': return <Check label={f.label} value={value} onChange={onChange} />
+    case 'select': return <Sel label={f.label} value={value ?? ''} options={f.options} onChange={onChange} />
+    case 'color': return <ColorInput label={f.label} value={value ?? ''} onChange={onChange} />
+    case 'link': return <LinkInput value={value ?? { href: '#' }} onChange={onChange} />
+    case 'video': return <FilePick kind="video" value={value ?? ''} onPick={onChange} />
+    case 'image': return <ImageInput value={value} onChange={onChange} />
+    case 'list': return <ListInput f={f} value={value ?? []} onChange={onChange} />
+  }
+}
+function ListInput({ f, value, onChange }: { f: Extract<Field, { type: 'list' }>; value: any[]; onChange: (v: any[]) => void }) {
+  const at = useContext(At), [open, setOpen] = useState(-1), [paste, setPaste] = useState(false), words = Object.entries(f.fields).filter(([, x]) => x.type === 'text' || x.type === 'textarea')
+  const move = (i: number, d: number) => { const a = [...value]; [a[i], a[i + d]] = [a[i + d], a[i]]; onChange(a); setOpen(-1) }
+  const blank = () => Object.fromEntries(Object.entries(f.fields).map(([k, x]) => [k, x.type === 'link' ? { href: '#' } : x.type === 'image' ? { src: '', alt: '' } : x.type === 'list' ? [] : x.type === 'boolean' ? false : x.type === 'number' ? 0 : x.type === 'select' ? x.options[0]?.value : '']))
+  return <div className="list">
+    {value.map((it, i) => <div key={i} className="item">
+      <div className="item-h"><button className="grow" aria-expanded={open === i} onClick={() => setOpen(open === i ? -1 : i)}>{(f.itemLabel && it[f.itemLabel]) || `Voce ${i + 1}`}</button>
+        <button className="ic" aria-label="Sposta su" disabled={!i} onClick={() => move(i, -1)}><ArrowUp size={13} /></button><button className="ic" aria-label="Sposta giù" disabled={i === value.length - 1} onClick={() => move(i, 1)}><ArrowDown size={13} /></button><button className="ic" aria-label="Elimina voce" onClick={() => onChange(value.filter((_, j) => j !== i))}><Trash2 size={13} /></button></div>
+      {open === i && <div className="item-b"><At.Provider value={under(at, i)}><Fields fields={f.fields} values={it} onChange={(k, v) => onChange(value.map((x, j) => j === i ? { ...x, [k]: v } : x))} /></At.Provider></div>}
+    </div>)}
+    <button className="btn" onClick={() => { onChange([...value, value.length ? structuredClone(value.at(-1)) : blank()]); setOpen(value.length) }}><Plus size={13} />Aggiungi voce</button>{words.length > 0 && !paste && <button className="btn" onClick={() => setPaste(true)}><ClipboardList size={13} />Incolla un elenco</button>}
+    {paste && <PasteBox labels={words.map(([, x]) => x.label)} close={() => setPaste(false)} onAdd={rows => onChange([...value, ...rows.map(r => ({ ...(value.length ? structuredClone(value.at(-1)) : blank()), ...Object.fromEntries(words.map(([k], i) => [k, r[i] ?? ''])) }))])} />}
+  </div>
+}
+export function Fields({ fields, values, onChange, cur }: { cur?: string; fields: Record<string, Field>; values: Record<string, any>; onChange: (k: string, v: any) => void }) {
+  const at = useContext(At)
+  return <>{Object.entries(fields).map(([k, f]) => f.type === 'boolean' ? <Row key={k} label="" stack help={f.help}><FieldInput f={f} value={values[k]} onChange={v => onChange(k, v)} /></Row>
+    : <Row key={k} label={f.label} help={f.help} stack cur={cur === k}><At.Provider value={under(at, k)}><FieldInput f={f} value={values[k]} onChange={v => onChange(k, v)} /></At.Provider></Row>)}</>
+}

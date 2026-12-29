@@ -1,0 +1,169 @@
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Bot, Contact, ALargeSmall, Blocks, SquareSplitHorizontal, Languages as LanguagesIcon, Database, Moon, Sun, UsersRound, ArrowLeft, Lock, LockOpen, Component as ComponentIcon, FileText, FolderOpen, History as HistoryIcon, Link2, ListTree, Monitor, Palette as PaletteIcon, Play, Plus, Puzzle, Redo2, Search, Settings, SlidersHorizontal, Smartphone, Square, Tablet, ShieldCheck, Tv, Undo2, Ruler, type LucideIcon } from 'lucide-react'
+import { BREAKPOINTS } from '../core/types.ts'
+import { find } from '../core/ops.ts'
+import { openSettings, until } from './common.ts'
+import { fontLink, fontsCss } from '../core/fonts.ts'
+import { MODULES, shown } from '../core/modules.ts'
+import { Boundary } from '../runtime/boundary.tsx'
+import { CompareBar } from './compare.tsx'
+import { CanvasSettings, VisionFilter } from './canvas-settings.tsx'
+import { matrix } from '../core/view.ts'
+import { presetOf, screenOf } from '../core/devices.ts'
+import { langName } from '../core/i18n.ts'
+import type { Peer } from './adapter.ts'
+import { pageOptions } from '../core/pages.ts'
+import { LeftPanel, TITLES } from './left.tsx'
+import { Inspector } from './right.tsx'
+import { peerColor, studio, useStudio, type S, type Device, type Panel } from './state.ts'
+
+const Publish = lazy(() => import('./publish.tsx').then(m => ({ default: m.Publish })))
+const RAIL: ([Panel, LucideIcon] | null)[] = [['add', Plus], ['pages', FileText], ['collections', Database], ['tree', ListTree], ['components', ComponentIcon], null, ['palette', PaletteIcon], ['type', ALargeSmall], ['grid', Ruler], ['files', FolderOpen], null, ['contacts', Contact], ['links', Link2], ['seo', Search], ['languages', LanguagesIcon], ['check', ShieldCheck], null, ['assistant', Bot], ['plugins', Puzzle]]
+/** In fondo a sinistra: versioni e impostazioni. */
+const BOTTOM: [Panel, LucideIcon][] = [['history', HistoryIcon], ['access', UsersRound], ['settings', Settings]]
+/** Col design bloccato restano solo i pannelli dei contenuti. */
+const SAFE: Panel[] = ['assistant', 'pages', 'collections', 'files', 'contacts', 'links', 'seo', 'languages', 'check', 'history', 'access', 'settings']
+const DEVICES: [Device, LucideIcon][] = [['wide', Tv], ['base', Monitor], ['tablet', Tablet], ['landscape', Smartphone], ['mobile', Smartphone]]
+
+export function App() {
+  const s = useStudio(), [invite, setInvite] = useState(() => location.hash.match(/^#invito=([\w-]+)$/)?.[1] ?? ''), [reset, setReset] = useState(() => location.hash.match(/^#nuova-password=([\w-]+\.[\w-]+)$/)?.[1] ?? '')
+  useEffect(() => {
+    if (innerWidth < 1100) studio.set({ inspector: false, panel: null, device: innerWidth < 700 ? 'mobile' : 'base' })
+    studio.load()
+    const key = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && (t as HTMLInputElement).type !== 'checkbox') return
+      const mod = e.metaKey || e.ctrlKey
+      if (mod && e.key === 'c' && getSelection()?.toString()) return
+      if (studio.s.compare && [' ', 'ArrowLeft', 'ArrowRight'].includes(e.key) && !(t.tagName === 'BUTTON' && e.key === ' ')) { e.preventDefault(); studio.key({ key: e.key, mod, shift: e.shiftKey, alt: e.altKey }); return }
+      if ((mod || e.altKey || (e.shiftKey && /^[rg]$/i.test(e.key)) || ['Escape', 'Delete', 'Backspace'].includes(e.key)) && studio.key({ key: e.key, mod, shift: e.shiftKey, alt: e.altKey })) e.preventDefault()
+    }
+    const stop = (e: DragEvent) => { e.preventDefault() }
+    const drop = (e: DragEvent) => { e.preventDefault(); if (e.dataTransfer?.files.length) { studio.upload([...e.dataTransfer.files]); studio.set({ panel: 'files' }) } }
+    addEventListener('keydown', key); addEventListener('dragover', stop); addEventListener('drop', drop)
+    return () => { removeEventListener('keydown', key); removeEventListener('dragover', stop); removeEventListener('drop', drop) }
+  }, [])
+  const door = invite && studio.api.enter ? <Invite code={invite} done={() => setInvite('')} />
+    : reset && studio.api.reset ? <NewPassword code={reset} done={() => setReset('')} />
+    : s.login ? <Login />
+    : s.fatal ? <div className="gate"><h1>Lo studio non si apre</h1><p>{s.fatal}</p><button className="btn pri" onClick={() => studio.load()}>Riprova</button></div>
+    : !s.doc ? <div className="gate"><p>Apro il sito…</p></div> : null
+  if (door || !s.doc) return <main className="door">{door}</main>
+  // i font del sito servono anche qui, per le anteprime nei pannelli
+  const fonts = fontsCss(s.doc)
+  const play = s.mode === 'play' || !!s.compare, rail = RAIL.filter(r => s.role === 'view' ? r?.[0] === 'pages' : (!s.lock || (r && SAFE.includes(r[0]))) && (!r || shown(s.doc!, r[0]))).filter((r, i, l) => r || (i > 0 && l[i - 1] && l.slice(i).some(Boolean)))
+  return <div className="app" data-play={play || undefined} data-cmp={s.compare ? '' : undefined} data-bar={s.canvas.bar}>
+    <style>{fonts}</style>{(s.doc.fonts ?? []).filter(f => !f.faces?.length).map(f => <link key={f.id} rel="stylesheet" href={fontLink(f)} />)}
+    <Top />
+    {!play && <nav className="rail" aria-label="Pannelli">{rail.map((r, i) => { if (!r) return <hr key={i} />; const [p, I] = r; return <button key={p} aria-pressed={s.panel === p} aria-label={TITLES[p]} data-tip={TITLES[p]} onClick={() => studio.set({ panel: s.panel === p ? null : p })}><I size={18} strokeWidth={1.6} /></button> })}{!s.lock && s.role === 'full' && MODULES.some(m => !shown(s.doc!, m.id)) && <button aria-label="Aggiungi strumenti" data-tip="Aggiungi strumenti" onClick={() => openSettings('modules')}><Blocks size={18} strokeWidth={1.6} /></button>}<span className="push" /><button aria-label={studio.light ? 'Passa al tema scuro' : 'Passa al tema chiaro'} data-tip={studio.light ? 'Tema scuro' : 'Tema chiaro'} onClick={() => studio.setTheme(studio.light ? 'dark' : 'light')}>{studio.light ? <Moon size={18} strokeWidth={1.6} /> : <Sun size={18} strokeWidth={1.6} />}</button>{BOTTOM.filter(([p]) => s.role !== 'view' && !(p === 'access' && s.guest)).map(([p, I]) => <button key={p} aria-pressed={s.panel === p} aria-label={TITLES[p]} data-tip={TITLES[p]} onClick={() => studio.set({ panel: s.panel === p ? null : p })}><I size={18} strokeWidth={1.6} /></button>)}</nav>}
+    {!play && (!s.lock || (s.panel && SAFE.includes(s.panel))) && <Boundary reset={s.panel} fallback={(e, again) => <section className="left"><Oops e={e} again={again} /></section>}><LeftPanel /></Boundary>}
+    <Canvas />
+    {!play && s.inspector && <Boundary reset={`${s.sel}${s.tab}${s.rev}`} fallback={(e, again) => <aside className="right"><Oops e={e} again={again} /></aside>}><Inspector /></Boundary>}
+    {s.jobs.length > 0 && s.panel !== 'files' && <button className="jobs" onClick={() => studio.set({ panel: 'files' })}>{s.jobs[0].stage} {s.jobs[0].name}{s.jobs[0].pct !== undefined ? ` ${Math.round(s.jobs[0].pct * 100)}%` : '…'}{s.jobs.length > 1 ? ` e altri ${s.jobs.length - 1}` : ''}</button>}
+    {/* la zona degli avvisi c'è sempre: uno screen reader legge solo quello che cambia dentro */}
+    <div role="status">{s.toast && <div className="toast" key={s.toast.n} data-bad={s.toast.bad || undefined}>{s.toast.text}</div>}</div>
+  </div>
+}
+
+/** Un pannello che non si apre non deve chiudere tutto lo studio. Dopo un aggiornamento del sito i pannelli mai aperti non si trovano più: basta ricaricare. */
+export function Oops({ e, again }: { e: Error; again: () => void }) {
+  const old = /import|module|chunk|Failed to fetch/i.test(e.message)
+  return <div className="empty oops" role="alert"><p>{old ? 'Lo studio è stato aggiornato, oppure manca la connessione.' : 'Questa parte dello studio ha avuto un problema.'}</p><p className="help">{studio.s.save === 'saved' ? 'Quello che hai fatto è salvato in bozza.' : 'Prima di ricaricare provo a salvare le ultime modifiche.'}</p><div className="btns">{!old && <button className="btn" onClick={again}>Riprova</button>}<button className="btn pri" onClick={async () => { try { await studio.settled() } catch { /* se non riesce a salvare, il browser avvisa prima di chiudere */ } location.reload() }}>Ricarica lo studio</button></div></div>
+}
+
+function Top() {
+  const s = useStudio(), doc = s.doc!, [ask, setAsk] = useState(false), play = s.mode === 'play'
+  const dirty = s.rev !== s.publishedRev || s.save !== 'saved', comp = s.view.kind === 'component' ? doc.components.find(c => c.id === s.view.id) : null
+  const ref = studio.itemRef()
+  return <header className="top">
+    <div className="top-l"><h1>{doc.site.name}</h1>
+      {comp ? <button className="btn" onClick={() => studio.open({ kind: 'page', id: doc.pages[0].id })}><ArrowLeft size={13} />Esci da {comp.name}</button>
+        : <select aria-label="Pagina" value={s.view.id} onChange={e => studio.set({ view: { kind: 'page', id: e.target.value }, sel: null })}><optgroup label="Statiche">{pageOptions(doc).map(({ page: p, depth }) => <option key={p.id} value={p.id}>{'\u2003'.repeat(depth) + p.title}</option>)}</optgroup>{(['collection', 'utility'] as const).map(k => { const l = doc.pages.filter(p => p.kind === k); return l.length > 0 && <optgroup key={k} label={k === 'collection' ? 'Collezioni' : 'Utilità'}>{l.map(p => <option key={p.id} value={p.id}>{k === 'collection' ? `${doc.collections?.find(c => c.id === p.collection)?.name}: modello` : p.title}</option>)}</optgroup> })}</select>}
+      {!comp && ref && <select aria-label="Voce mostrata" data-tip="Voce mostrata nel modello" value={ref.item.id} onChange={e => studio.showItem(ref.collection.id, e.target.value)}>{ref.collection.items.map(i => <option key={i.id} value={i.id}>{i.name}</option>)}</select>}
+      {!!doc.site.locales?.length && <select className="lang" aria-label="Lingua mostrata" data-on={s.locale || undefined} value={s.locale} onChange={e => studio.set({ locale: e.target.value })}>{['', ...doc.site.locales.map(l => l.code)].map(c => <option key={c} value={c}>{langName(c || doc.site.lang)}</option>)}</select>}</div>
+    <div className="dev-w"><CanvasSettings shown={frameSize(s, stage)} /><div className="seg dev" role="group" aria-label="Dispositivo">{DEVICES.map(([d, I]) => <button key={d} aria-pressed={s.device === d} data-d={d} aria-label={BREAKPOINTS[d].label} data-tip={BREAKPOINTS[d].label} onClick={() => { studio.set({ device: d }); studio.setCanvas({ width: null, frame: '' }) }}><I size={16} /></button>)}</div></div>
+    <div className="top-r"><Peers />
+      {s.role === 'full' && <button className="ic" aria-pressed={s.lock} aria-label="Blocca il design" data-tip={s.lock ? 'Design bloccato: solo contenuti' : 'Blocca il design'} onClick={() => studio.set({ lock: !s.lock, panel: s.lock ? s.panel : 'pages' })}>{s.lock ? <Lock size={15} /> : <LockOpen size={15} />}</button>}
+      {s.guest && <span className="guest">{s.guest.name}, {until(s.guest.exp)}</span>}{s.guest && studio.api.asGuest && <button className="btn" onClick={() => studio.api.asGuest!(null)}>Torna al tuo accesso</button>}
+      {s.role !== 'view' && <span className="save" data-s={s.save}>{{ saved: studio.api.demo ? 'Demo' : 'Bozza salvata', saving: 'Salvo…', error: 'Non salvato, riprovo' }[s.save]}</span>}
+      {s.role !== 'view' && <><button className="ic" aria-label="Annulla" data-tip="Annulla ⌘Z" disabled={!s.undo.length || !!s.compare} onClick={studio.undo}><Undo2 size={16} /></button><button className="ic" aria-label="Ripeti" data-tip="Ripeti ⇧⌘Z" disabled={!s.redo.length || !!s.compare} onClick={studio.redo}><Redo2 size={16} /></button></>}
+      <button className="btn" disabled={!!s.compare} aria-pressed={play} onClick={() => studio.set({ mode: play ? 'edit' : 'play' })}>{play ? <Square size={12} /> : <Play size={13} />}<span>{play ? 'Torna a modificare' : 'Anteprima'}</span></button>
+      {s.canPublish && <button className="btn pri" disabled={!dirty} onClick={() => setAsk(!ask)}>{dirty ? 'Pubblica' : 'Pubblicato'}</button>}
+      {!play && !s.compare && <button className="ic" aria-label="Pannello proprietà" aria-pressed={s.inspector} onClick={() => studio.set({ inspector: !s.inspector })}><SlidersHorizontal size={16} /></button>}
+    </div>
+    {ask && <Boundary fallback={(e, again) => <div className="pop" role="dialog" aria-label="Pubblica"><Oops e={e} again={again} /></div>}><Suspense><Publish close={() => setAsk(false)} /></Suspense></Boundary>}
+  </header>
+}
+
+/** Spazio disponibile per il canvas: serve anche alla barra in alto, che mostra larghezza e scala vere. */
+let stage = { w: 0, h: 0 }
+function frameSize(s: S, box: { w: number; h: number }) {
+  const v = s.canvas, p = presetOf(v.frame)
+  if (p) { const d = screenOf(p, v.turned, v.bars), rim = p.kind === 'desktop' ? 10 : 12, w = d.w, h = d.view, z = v.scale ? v.scale / 100 : Math.min(1, (box.w - 2 * (rim + 16)) / d.w, (box.h - 2 * (rim + 16)) / d.h); return { w, h, full: false, tall: h, z: Math.max(z, .05), dev: { ...d, rim, kind: p.kind } } }
+  const full = !v.width && (s.device === 'base' || s.device === 'wide'), pad = full ? 0 : 24, avail = Math.max(box.w - pad * 2, 1), tall = Math.max(box.h - pad * 2, 1)
+  const w = v.width ?? (s.device === 'base' ? Math.min(1439, Math.max(avail, s.mode === 'play' ? 1000 : BREAKPOINTS.base.width)) : s.device === 'wide' ? Math.max(avail, BREAKPOINTS.wide.width) : BREAKPOINTS[s.device].width)
+  const h = v.width ? 0 : s.device === 'mobile' ? Math.max(tall, 700) : s.device === 'tablet' ? Math.max(tall, 900) : s.device === 'landscape' ? 375 : 0
+  return { w: Math.round(w), h, full, tall, z: v.scale ? v.scale / 100 : Math.min(1, avail / w, h ? tall / h : 1) }
+}
+function Canvas() {
+  const s = useStudio(), box = useRef<HTMLDivElement>(null), [size, set] = useState(stage), v = s.canvas
+  useLayoutEffect(() => { const el = box.current!, ro = new ResizeObserver(() => { stage = { w: el.offsetWidth, h: el.offsetHeight }; set(stage); studio.set({}) }); ro.observe(el); return () => ro.disconnect() }, [])
+  const { w, h, full, tall, z, dev } = frameSize(s, size), hit = studio.selected()
+  useEffect(() => { studio.zoom = z; studio.post({ t: 'zoom', z }) }, [z])
+  const inner = <iframe ref={el => { studio.frame = el }} title="Pagina" src={studio.api.previewUrl} style={{ width: w, height: h || tall / z, transform: `scale(${z})`, filter: v.vision === 'blur' ? 'blur(3px)' : matrix(v.vision) ? 'url(#cms-vision)' : undefined }} />
+  const bar = (size: number) => ({ width: w, height: size, transform: `scale(${z})` }), site = s.doc!.site.url.replace(/^https?:\/\/|\/$/g, ''), phone = dev?.kind === 'mobile' && dev.bottom > 40
+  const trail = []; for (let n = hit; n; n = n.parent ? find(s.doc!, n.parent.id) : null) trail.unshift(n.node)
+  return <main className="canvas"><div className="stage" ref={box} data-d={full ? 'base' : dev ? 'vero' : v.width ? 'libero' : s.device} data-free={v.scale !== null || undefined}><VisionFilter v={v.vision} />
+    {/* la struttura resta la stessa con o senza cornice: spostare l'iframe lo ricaricherebbe */}
+    <div className={dev ? 'dev-f' : undefined} style={dev ? { ['--r' as string]: `${dev.kind === 'desktop' ? 14 : dev.kind === 'tablet' ? 22 : 40}px`, ['--b' as string]: `${dev.rim}px` } : { width: w * z, height: h ? h * z : tall }}><div className={dev ? 'dev-s' : undefined} style={dev ? { width: w * z, height: dev.h * z } : undefined}>
+      <div className="dev-t" style={{ height: (dev?.top ?? 0) * z }} aria-hidden="true">{!!dev?.top && <div style={bar(dev.top)}>{!phone && <span>{site}</span>}</div>}</div>
+      <div className="dev-v" style={{ width: w * z, height: h ? h * z : tall }}>{inner}</div>
+      <div className="dev-u" style={{ height: (dev?.bottom ?? 0) * z }} aria-hidden="true">{!!dev?.bottom && <div style={bar(dev.bottom)}>{phone && <span>{site}</span>}</div>}</div></div></div>
+  </div>{s.compare ? <CompareBar /> : s.mode === 'edit' && <footer className="crumbs">{trail.length ? trail.map(n => <button key={n.id} aria-current={n.id === s.sel || undefined} onClick={() => studio.select(n.id)}>{studio.label(n)}</button>) : <span>Nessuna selezione</span>}<span className="push" />{s.view.kind === 'page' && s.rev !== s.publishedRev && studio.api.online && <button className="cmp-b" onClick={() => studio.compare()}><SquareSplitHorizontal size={13} />Confronta con online</button>}<span className="zoom">{w} px, {Math.round(z * 100)}%</span></footer>}</main>
+}
+
+/** Chi altro ha lo studio aperto. Un clic porta dove sta lavorando. */
+function Peers() {
+  const { peers, doc } = useStudio(), where = (p: Peer) => { const [k, id] = p.view.split(':'); return (k === 'page' ? doc!.pages.find(x => x.id === id)?.title : doc!.components.find(x => x.id === id)?.name) ?? '' }
+  if (!peers.length) return null
+  return <div className="peers" role="group" aria-label="Persone nello studio">{peers.slice(0, 5).map(p => <button key={p.name + p.tab} style={{ background: peerColor(p) }} aria-label={`${p.name}: vai dove sta lavorando`} data-tip={`${p.me ? 'Tu, in un\'altra finestra' : p.name}${where(p) ? `, ${where(p)}` : ''}${p.writing ? ', sta scrivendo' : ''}`} onClick={() => studio.follow(p)}>{p.name.replace(/[^\p{L}\s]/gu, '').trim().split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase()}{p.writing && <i />}</button>)}{peers.length > 5 && <span>+{peers.length - 5}</span>}</div>
+}
+
+function Login() {
+  const [email, setEmail] = useState(''), [pw, setPw] = useState(''), [ticket, setTicket] = useState(''), [code, setCode] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [lost, setLost] = useState(false), [sent, setSent] = useState(false)
+  const inside = async () => { studio.set({ login: false }); if (studio.s.doc) { await studio.flush(); await studio.load() } else await studio.load() }
+  const back = () => { setLost(false); setSent(false); setErr('') }
+  if (sent) return <div className="gate"><h1>Controlla la posta</h1><p>Se {email} è di un account, tra poco arriva un'email con il link per scegliere una nuova password. Vale 30 minuti.</p><p className="help">Non la trovi? Guarda nello spam.</p><button className="btn" onClick={back}>Torna all'accesso</button></div>
+  return <form className="gate" onSubmit={async e => {
+    e.preventDefault(); setBusy(true); setErr('')
+    try {
+      if (lost) { await studio.api.forgot!(email); setSent(true) }
+      else if (ticket) { await studio.api.code!(ticket, code); await inside() }
+      else { const r = await studio.api.login!(email, pw); setPw(''); if (r.ticket) setTicket(r.ticket); else await inside() }
+    } catch (x: any) { setErr(x.message); if (/accedi di nuovo/.test(x.message)) setTicket('') }
+    setBusy(false)
+  }}>
+    <h1>{lost ? 'Password dimenticata' : 'Patchwork'}</h1>
+    {ticket ? <><label htmlFor="code">Codice dall'app di autenticazione</label><input id="code" key="code" inputMode="numeric" autoComplete="one-time-code" autoFocus required value={code} onChange={e => setCode(e.target.value)} /><p className="help">Senza telefono puoi usare uno dei codici di riserva.</p></>
+      : <>{lost && <p>Ti mandiamo un link per sceglierne una nuova.</p>}<label htmlFor="email">Email</label><input id="email" type="email" autoComplete="username" spellCheck={false} autoFocus required value={email} onChange={e => setEmail(e.target.value)} />{!lost && <><label htmlFor="pw">Password</label><input id="pw" type="password" autoComplete="current-password" required value={pw} onChange={e => setPw(e.target.value)} /></>}</>}
+    <button className="btn pri" disabled={busy}>{busy ? 'Un momento…' : lost ? 'Manda il link' : ticket ? 'Conferma' : 'Entra'}</button>{err && <p className="bad" role="alert">{err}</p>}
+    {!ticket && studio.api.forgot && <button type="button" className="link" onClick={() => { lost ? back() : (setLost(true), setErr('')) }}>{lost ? 'Torna all\'accesso' : 'Password dimenticata?'}</button>}</form>
+}
+/** Chi arriva dal link nell'email. Il codice sta dopo il #: non passa dai log del server. */
+function NewPassword({ code, done }: { code: string; done: () => void }) {
+  const [pw, setPw] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [ok, setOk] = useState<{ email: string; twoFactor: boolean } | null>(null)
+  // il codice non deve restare nella cronologia né nella barra degli indirizzi
+  useEffect(() => { history.replaceState(null, '', location.pathname) }, [])
+  if (ok) return <div className="gate"><h1>Password cambiata</h1><p>Ora entra con {ok.email} e la nuova password{ok.twoFactor ? ', poi con il codice dal telefono' : ''}. Le altre sessioni sono state chiuse.</p><button className="btn pri" onClick={done}>Vai all'accesso</button></div>
+  return <form className="gate" onSubmit={async e => { e.preventDefault(); setBusy(true); setErr(''); try { setOk(await studio.api.reset!(code, pw)) } catch (x: any) { setErr(x.message) } setBusy(false) }}>
+    <h1>Nuova password</h1><label htmlFor="npw">Almeno 12 caratteri</label><input id="npw" type="password" autoComplete="new-password" autoFocus required minLength={12} value={pw} onChange={e => setPw(e.target.value)} />
+    <button className="btn pri" disabled={busy}>{busy ? 'Un momento…' : 'Salva'}</button>{err && <><p className="bad" role="alert">{err}</p><button type="button" className="link" onClick={done}>Torna all'accesso</button></>}</form>
+}
+/** Chi arriva con un link temporaneo. Serve un clic: così le anteprime automatiche delle chat non consumano il link. */
+function Invite({ code, done }: { code: string; done: () => void }) {
+  const [err, setErr] = useState(''), [busy, setBusy] = useState(false)
+  const leave = () => { history.replaceState(null, '', location.pathname); done() }
+  return <div className="gate"><h1>Sei stato invitato</h1><p>Entri nello studio per un tempo limitato, senza creare un account.</p>
+    <button className="btn pri" disabled={busy} onClick={async () => { setBusy(true); setErr(''); try { await studio.api.enter!(code); leave(); studio.set({ login: false }); await studio.load() } catch (e: any) { setErr(e.message) } setBusy(false) }}>{busy ? 'Un momento…' : 'Entra'}</button>
+    {err && <><p className="bad" role="alert">{err}</p><button className="btn" onClick={leave}>Ho un account</button></>}</div>
+}

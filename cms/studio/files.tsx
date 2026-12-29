@@ -1,0 +1,105 @@
+import { type CSSProperties, type DragEvent, type ReactNode, useMemo, useRef, useState } from 'react'
+import { Check, ChevronRight, Folder as FolderIcon, FolderPlus, Images, LayoutGrid, List, Pencil, Trash2, TriangleAlert, Upload, X } from 'lucide-react'
+import type { Asset, BlockSchema } from '../core/types.ts'
+import { FOLDER_NAME, folderList, folderTree, loose, type FolderNode } from '../core/folders.ts'
+import { uid, usesAsset } from '../core/ops.ts'
+import { Grip, useDrag } from './drag.tsx'
+import { Focus, Row, Sel, thumb, Txt } from './fields.tsx'
+import { useTree } from './keys.tsx'
+import { dragProps } from './left.tsx'
+import { studio, useStudio } from './state.ts'
+
+const kb = (n: number) => n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`, ALL = '*', NONE = '-', pad = (d: number) => 8 + d * 20
+const KIND = { image: 'Immagini', video: 'Video', font: 'Font', file: 'Altri file' }, saved = () => { try { return localStorage.getItem('cms-files') === 'list' } catch { return false } }
+const many = (n: number) => n === 1 ? '1 file' : `${n} file`
+
+const moveFiles = (ids: string[], folder: string) => { const doc = studio.s.doc!, l = ids.filter(id => (doc.assets.find(a => a.id === id)?.folder ?? '') !== folder); if (l.length && studio.run([{ op: 'asset.move', ids: l, folder: folder || null }])) studio.toast(`${many(l.length)} in ${doc.folders?.find(f => f.id === folder)?.name ?? 'Senza cartella'}.`) }
+/** A destra, come per gli elementi della pagina: i dettagli del file scelto, o le azioni su più file insieme. */
+export function FileInspector() {
+  const { doc: d, files = [], role } = useStudio(), doc = d!, chosen = doc.assets.filter(a => files.includes(a.id)), one = chosen.length === 1 ? chosen[0] : null, flat = folderList(doc), uses = one ? usesAsset(doc, one.url) : 0, known = one && flat.some(n => n.folder.id === one.folder)
+  const places = [{ value: '', label: 'Senza cartella' }, ...flat.map(n => ({ value: n.folder.id, label: `${'\u2003'.repeat(n.depth)}${n.folder.name}` }))]
+  const drop = () => { // quelli usati nelle pagine restano
+    const l = chosen.filter(a => !usesAsset(doc, a.url)), kept = chosen.length - l.length
+    if (l.length && !studio.run(l.map(a => ({ op: 'asset.delete' as const, id: a.id })))) return
+    studio.set({ files: [] }); studio.toast(l.length ? `${many(l.length)} ${l.length === 1 ? 'tolto' : 'tolti'} dalla libreria.${kept ? ` ${kept === 1 ? 'Uno resta: è usato' : `${kept} restano: sono usati`} nelle pagine.` : ''} ⌘Z per annullare.` : 'Sono tutti usati nelle pagine: prima toglili da lì.', !l.length)
+  }
+  const head = <header className="sel-h"><strong>{one ? one.name : `${chosen.length} file scelti`}</strong><button className="ic" aria-label="Togli la selezione" title="Togli la selezione" onClick={() => studio.set({ files: [] })}><X size={14} /></button></header>
+  if (role === 'view') return <aside className="right">{head}</aside>
+  if (!one) return <aside className="right">{head}<div className="scroll"><div className="sec">{flat.length > 0 && <Row label="Sposta in" stack><Sel label="Sposta in" value="?" onChange={v => moveFiles(files, v)} options={[{ value: '?', label: 'Scegli una cartella' }, ...places]} /></Row>}<button className="btn" onClick={drop}><Trash2 size={13} />Togli dalla libreria</button></div></div></aside>
+  return <aside className="right">{head}<div className="scroll" key={one.id}>
+    <div className="sec">{(one.type === 'image' || one.poster) && <img className="fi-big" src={thumb(one)} alt="" />}<p className="help">{kb(one.size)}{one.from ? ` (era ${kb(one.from)})` : ''}{one.width ? `, ${one.width} × ${one.height}` : ''}{one.variants?.length ? `, ${one.variants.length} versioni più piccole` : ''}{one.fallback ? ', con MP4 di riserva' : ''}. {uses ? `Usato ${uses === 1 ? 'una volta' : `${uses} volte`}.` : one.type === 'font' ? 'Lo trovi tra i font dello Stile.' : 'Non è usato in nessuna pagina.'}</p></div>
+    {one.type === 'image' && <div className="sec"><Focus url={one.url} open /></div>}
+    <div className="sec"><Row label="Nome" stack><Txt label="Nome del file" commit value={one.name} onChange={v => v.trim() && studio.run([{ op: 'asset.update', id: one.id, name: v.trim() }])} /></Row>
+      {flat.length > 0 && <Row label="Cartella" stack><Sel label="Cartella" value={known ? one.folder! : ''} onChange={v => moveFiles([one.id], v)} options={places} /></Row>}
+      {one.type === 'image' && <Row label="Testo alternativo" stack><Txt label="Testo alternativo" value={one.alt ?? ''} onChange={alt => studio.run([{ op: 'asset.update', id: one.id, alt }], one.id)} /></Row>}</div>
+    <div className="sec"><button className="btn" disabled={uses > 0} title={uses ? 'Prima toglilo dalle pagine' : ''} onClick={drop}><Trash2 size={13} />Togli dalla libreria</button></div>
+  </div></aside>
+}
+export function Files() {
+  const keys = useTree(), s = useStudio(), doc = s.doc!, picks = s.files ?? [], setPicks = (files: string[]) => studio.set({ files }), free = s.role !== 'view', [at, setAt] = useState(ALL), [shut, setShut] = useState<Set<string>>(new Set()), [edit, setEdit] = useState<{ id: string; parent?: string } | null>(null)
+  const [q, setQ] = useState(''), [kind, setKind] = useState(''), [rows, setRows] = useState(saved), last = useRef(''), moving = useRef<string[] | null>(null), [hot, setHot] = useState('')
+  const tree = folderTree(doc), flat = folderList(doc), rest = loose(doc), here = flat.find(n => n.folder.id === at), where = here || at === NONE ? at : ALL, open = (id: string) => setShut(x => { const y = new Set(x); y.delete(id); return y })
+  const words = q.trim().toLowerCase(), pool = words || where === ALL ? doc.assets : where === NONE ? rest : here!.own
+  const list = useMemo(() => pool.filter(a => (!words || `${a.name} ${a.alt ?? ''}`.toLowerCase().includes(words)) && (kind === 'free' ? a.type !== 'font' && !usesAsset(doc, a.url) : !kind || a.type === kind)), [doc, words, kind, where])
+  const chosen = doc.assets.filter(a => picks.includes(a.id)), into = here ? here.folder.id : undefined
+  const go = (id: string) => { setAt(id); setPicks([]); setQ('') }, view = (v: boolean) => { setRows(v); try { localStorage.setItem('cms-files', v ? 'list' : 'grid') } catch { /* vale solo per ora */ } }
+  const nameOf = (id?: string) => flat.find(n => n.folder.id === id)?.folder.name, move = (ids: string[], folder: string) => moveFiles(ids, folder)
+  const pick = (id: string, e: { metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean }, add = false) => {
+    if (e.shiftKey && last.current && list.some(a => a.id === last.current)) { const i = list.findIndex(a => a.id === last.current), j = list.findIndex(a => a.id === id); return setPicks([...new Set([...picks, ...list.slice(Math.min(i, j), Math.max(i, j) + 1).map(a => a.id)])]) }
+    last.current = id; const on = picks.includes(id); setPicks(add || e.metaKey || e.ctrlKey ? on ? picks.filter(x => x !== id) : [...picks, id] : on && picks.length === 1 ? [] : [id])
+  }
+  const dnd = useDrag({
+    name: k => free && flat.some(n => n.folder.id === k) ? nameOf(k)! : null, open,
+    spot: (from, over) => {
+      const me = flat.find(n => n.folder.id === from), t = flat.find(n => n.folder.id === over); if (!me || over === from || over === NONE) return null
+      let up = t; while (up) { if (up.folder.id === from) return null; up = flat.find(n => n.folder.id === up!.folder.parent) }
+      const parent = t?.folder.id; if ((me.folder.parent ?? '') === (parent ?? '')) return null
+      return { row: over, pos: 'in', text: t ? `Dentro ${t.folder.name}` : 'Al primo livello', run: () => { if (parent) open(parent); studio.run([{ op: 'folder.set', folder: { id: from, name: me.folder.name, parent } }]) } }
+    },
+  })
+  /** Su una riga cadono i file della libreria e quelli dal computer. */
+  const land = (id: string) => ({
+    onDragOver: (e: DragEvent) => { if (id === ALL || !free || !(moving.current || e.dataTransfer.types.includes('Files'))) return; e.preventDefault(); e.stopPropagation(); if (hot !== id) setHot(id) },
+    onDragLeave: () => setHot(h => h === id ? '' : h),
+    onDrop: (e: DragEvent) => { if (id === ALL) return; e.preventDefault(); e.stopPropagation(); setHot(''); const f = id === NONE ? '' : id, l = moving.current; moving.current = null; if (l) move(l, f); else if (e.dataTransfer.files.length) { open(id); studio.upload([...e.dataTransfer.files], f || undefined) } },
+  })
+  const name = (v: string) => { const e = edit!, n = v.trim(); setEdit(null); if (!n || n === nameOf(e.id)) return; if (studio.run([{ op: 'folder.set', folder: { id: e.id, name: n, parent: e.parent } }])) { if (e.parent) open(e.parent); if (!nameOf(e.id)) go(e.id) } }
+  const field = (v: string, d: number, lines?: ReactNode) => <form className="pg fo" style={{ paddingLeft: pad(d) }} onSubmit={e => { e.preventDefault(); name(new FormData(e.currentTarget).get('n') as string) }}>{lines}<i className="tw" /><FolderIcon size={14} /><input name="n" autoFocus aria-label="Nome della cartella" placeholder="Nome della cartella" maxLength={60} pattern={FOLDER_NAME.source.replace('\\p{Cc}', '')} title="Senza / \ < >" defaultValue={v} onFocus={e => e.target.select()} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setEdit(null) } }} onBlur={e => name(e.target.value)} /></form>
+  const lines = (more: boolean[], leaf: boolean) => more.map((m, k) => <i key={k} className="ln" style={{ left: pad(k) + 9 }} data-m={k === more.length - 1 ? m ? 'tee' : 'end' : m ? 'on' : 'no'} data-leaf={leaf || undefined} />)
+  const kill = (n: FolderNode) => { const up = nameOf(n.folder.parent); if (studio.run([{ op: 'folder.delete', id: n.folder.id }])) { if (at === n.folder.id) setAt(n.folder.parent ?? ALL); studio.toast(`Cartella eliminata.${n.total || n.children.length ? ` Il contenuto è in ${up ?? (n.children.length ? 'primo livello' : 'Senza cartella')}.` : ''} ⌘Z per annullare.`) } }
+  const line = (n: FolderNode, d: number, more: boolean[]): ReactNode => {
+    const { id, name } = n.folder, closed = shut.has(id), c = n.children.length, adding = edit?.parent === id && !nameOf(edit.id), sub = free && at === id && !closed, { over, ...r } = dnd.row(id) as ReturnType<typeof dnd.row> & { over?: number }
+    if (edit?.id === id) return <div key={id} role="none">{field(name, d, lines(more, true))}</div>
+    return <div key={id} role="none">
+      <div className="pg fo" role="treeitem" aria-level={d + 1} aria-expanded={c ? !closed : undefined} aria-selected={at === id} {...r} data-over={hot === id ? 'in' : r['data-over']} style={{ paddingLeft: pad(d) }} {...land(id)}>
+        {lines(more, !c)}{c ? <button className="tw" aria-label={`${closed ? 'Apri' : 'Chiudi'} ${name}`} onClick={() => setShut(x => { const y = new Set(x); closed ? y.delete(id) : y.add(id); return y })}><ChevronRight size={13} className={closed ? '' : 'turn'} /></button> : <i className="tw" />}
+        <button className="grow" onClick={() => go(id)}><FolderIcon size={14} /><span>{name}</span></button>
+        {free && <><button className="ic" title="Rinomina" aria-label={`Rinomina ${name}`} onClick={() => setEdit({ id, parent: n.folder.parent })}><Pencil size={12} /></button><button className="ic" title="Elimina la cartella, i file restano" aria-label={`Elimina la cartella ${name}`} onClick={() => kill(n)}><Trash2 size={12} /></button><Grip /></>}<em className="tag">{n.total}</em>
+      </div>
+      {!closed && c > 0 && <div role="group">{n.children.map((k, i) => line(k, d + 1, [...more, i < c - 1 || sub]))}</div>}
+      {adding ? field('', d + 1, lines([...more, false], true)) : sub && <button className="pg pg-new" style={{ paddingLeft: pad(d + 1) }} aria-label={`Nuova sottocartella in ${name}`} onClick={() => { open(id); setEdit({ id: uid('d'), parent: id }) }}>{lines([...more, false], true)}<i className="tw" /><FolderPlus size={13} />Sottocartella</button>}
+    </div>
+  }
+  const base = (id: string, label: string, n: number, I: typeof Images) => { const { over, ...r } = dnd.row(id) as ReturnType<typeof dnd.row> & { over?: number }; return <div className="pg fo" role="treeitem" aria-level={1} aria-selected={where === id} {...r} data-over={hot === id ? 'in' : r['data-over']} style={{ paddingLeft: pad(0) }} {...land(id)}><i className="tw" /><button className="grow" onClick={() => go(id)}><I size={14} /><span>{label}</span></button><em className="tag">{n}</em></div> }
+  const item = (a: Asset) => {
+    const on = picks.includes(a.id), node = a.type === 'image' ? () => ({ ...studio.makeNode(studio.block('image') as BlockSchema), props: { image: { src: a.url, alt: a.alt ?? '' } } }) : a.type === 'video' ? () => ({ ...studio.makeNode(studio.block('video') as BlockSchema), props: { src: a.url, autoplay: true } }) : null, d = node ? dragProps(a.name, node, a.type === 'image') : null
+    return <div key={a.id} className="fi" role="option" aria-selected={on} tabIndex={0} title={a.name} draggable={free} onClick={e => pick(a.id, e)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); pick(a.id, e, e.key === ' ') } }}
+      onDragStart={e => { if (d) d.onDragStart(e); else e.dataTransfer.setData('text/plain', a.name); e.dataTransfer.effectAllowed = 'copyMove'; moving.current = on ? picks : [a.id] }} onDragEnd={() => { d?.onDragEnd(); moving.current = null; setHot('') }}>
+      <span className="thumb">{a.type === 'image' || a.poster ? <img src={thumb(a)} alt="" loading="lazy" draggable={false} /> : <span>{a.type === 'font' ? 'Ag' : a.name.split('.').pop()!.toUpperCase()}</span>}{a.type === 'image' && !a.alt && <TriangleAlert className="warn" size={13} aria-label="Manca il testo alternativo" />}<i className="fi-c" onClick={e => { e.stopPropagation(); pick(a.id, {}, true) }}>{on && <Check size={11} strokeWidth={3} />}</i></span>
+      <span className="fi-n">{a.name}{rows && <small>{kb(a.size)}{a.width ? `, ${a.width} × ${a.height}` : ''}{words && nameOf(a.folder) ? `, in ${nameOf(a.folder)}` : ''}</small>}</span></div>
+  }
+  const under = here ? here.total - here.own.length : 0
+  return <>
+    <h3 className="pgs-h fo-h">Cartelle{free && <button className="mini" onClick={() => setEdit({ id: uid('d') })}><FolderPlus size={12} />Cartella</button>}</h3>
+    <div className="pgs" {...keys} {...dnd.box} aria-label="Cartelle">{base(ALL, 'Tutti i file', doc.assets.length, Images)}{tree.map(n => line(n, 0, []))}{edit && !edit.parent && !nameOf(edit.id) && field('', 0)}{tree.length > 0 && rest.length > 0 && base(NONE, 'Senza cartella', rest.length, FolderIcon)}</div>{dnd.ghost}
+    <div className="sec fi-top" data-hot={hot === 'zona' || undefined} onDragOver={e => { if (moving.current) return; e.preventDefault(); setHot('zona') }} onDragLeave={() => setHot('')} onDrop={e => { if (moving.current) return; e.preventDefault(); e.stopPropagation(); setHot(''); studio.upload([...e.dataTransfer.files], into) }}>
+      <h3>{words ? `Risultati per "${q.trim()}"` : here?.folder.name ?? (where === NONE ? 'Senza cartella' : 'Tutti i file')}<span className="btns"><button className="ic" aria-label="Griglia" aria-pressed={!rows} onClick={() => view(false)}><LayoutGrid size={13} /></button><button className="ic" aria-label="Elenco" aria-pressed={rows} onClick={() => view(true)}><List size={14} /></button></span></h3>
+      {free && <label className="dropz" data-hot={hot === 'zona' || undefined}><span><Upload size={13} /><strong>Carica</strong> o trascina qui{here && `, in ${here.folder.name}`}</span><input type="file" multiple hidden onChange={e => { studio.upload([...e.target.files!], into); e.target.value = '' }} /></label>}
+      {s.jobs.map(j => <div className="job" key={j.id}><span>{j.name}<small>{j.stage}{j.pct !== undefined ? ` ${Math.round(j.pct * 100)}%` : ''}</small></span><i style={{ width: `${(j.pct ?? 0) * 100}%` } as CSSProperties} data-wait={j.pct === undefined || undefined} /></div>)}
+      <div className="fi-q"><input type="search" placeholder="Cerca in tutti" aria-label="Cerca un file" value={q} onChange={e => { setQ(e.target.value); setPicks([]) }} /><Sel label="Filtra per tipo" value={kind} onChange={v => { setKind(v); setPicks([]) }} options={[{ value: '', label: 'Tutti i tipi' }, ...Object.entries(KIND).map(([value, label]) => ({ value, label })), { value: 'free', label: 'Non usati' }]} /></div>
+      <div className={rows ? 'fi-l' : 'grid3 fi-g'} role="listbox" aria-multiselectable aria-label="File" data-some={picks.length > 1 || undefined}>{list.map(item)}</div>
+      {!list.length && <p className="help">{words || kind ? 'Nessun file trovato.' : under ? `Qui non ci sono file: ${under === 1 ? 'ce n\'è 1' : `ce ne sono ${under}`} nelle sottocartelle.` : 'Ancora nessun file qui. Foto e video diventano WebP e WebM da soli; vanno bene anche font, SVG, PDF e Lottie.'}</p>}
+    </div>
+    {chosen.length > 0 && <div className="fi-more"><button className="btn" onClick={() => studio.set({ inspector: true })}>{chosen.length === 1 ? 'Dettagli del file' : `${chosen.length} file scelti: sposta o togli`}</button></div>}
+  </>
+}

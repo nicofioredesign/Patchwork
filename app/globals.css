@@ -1,0 +1,48 @@
+/* I CSS del sito. Le variabili --* qui sotto sono solo un ripiego: i valori veri stanno nella Palette dello studio. */
+:root { --notte: #1d1730; --parete: #cbc3ee; --luce: #ffe07a; --corallo: #ff6a4d; --carta: #ffffff; --font-titoli: system-ui, sans-serif; --font-testi: system-ui, sans-serif; --lato: 40px; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--carta); color: var(--notte); font-family: var(--font-testi); font-size: 17px; line-height: 1.55; overflow-x: clip; }
+h1, h2, h3 { font-family: var(--font-titoli); font-weight: 600; margin: 0; text-wrap: balance; }
+img { max-width: 100%; height: auto; display: block; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--corallo); outline-offset: 3px; }
+
+.nav { display: flex; align-items: center; gap: 28px; padding: 18px var(--lato); background: var(--parete); }
+.nav-brand { font: 600 22px/1 var(--font-titoli); letter-spacing: -0.02em; text-decoration: none; margin-right: auto; padding: 11px 0; }
+.nav nav { display: flex; gap: 28px; }
+.nav nav a { text-decoration: none; padding: 9px 0; }
+.nav nav a:hover { text-decoration: underline; text-underline-offset: 5px; }
+.nav-toggle { display: none; font: inherit; background: none; border: 0; padding: 10px 0; color: inherit; }
+
+.hero { background: var(--parete); display: grid; grid-template-columns: 1.1fr 1fr; align-items: end; gap: 40px; padding: 40px var(--lato) 0; overflow: hidden; }
+.hero-copy { align-self: center; padding-bottom: 72px; }
+.hero h1 { white-space: pre-line; }
+.hero p { max-width: 36ch; font-size: var(--lead-size, 20px); line-height: var(--lead-line, 1.45); margin: 28px 0 32px; }
+.pill { display: inline-block; background: var(--notte); color: var(--carta); text-decoration: none; padding: 15px 26px; border-radius: 99px; }
+.pill:hover { background: var(--corallo); color: var(--notte); }
+
+.products { padding: 104px var(--lato); }
+.products h2 { margin-bottom: 44px; }
+.products ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
+.products a { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; text-decoration: none; }
+.products img, .products .ph { grid-column: 1 / -1; width: 100%; aspect-ratio: 5 / 6; object-fit: cover; margin-bottom: 14px; background: var(--parete); }
+.products strong { font-weight: 600; font-size: 20px; }
+.products em { grid-column: 1 / -1; font-style: normal; opacity: 0.72; }
+
+.foot { display: grid; grid-template-columns: 1fr auto; gap: 48px; padding: 72px var(--lato) 40px; background: var(--notte); color: var(--carta); }
+.foot p { font: 600 var(--h4-size, 32px)/1.15 var(--font-titoli); letter-spacing: -0.02em; margin: 0; white-space: pre-line; }
+.foot nav { display: grid; align-content: start; }
+.foot nav a { padding: 8px 0; text-decoration: none; }
+.foot nav a:hover { text-decoration: underline; }
+.foot small { grid-column: 1 / -1; font-size: 14px; opacity: 0.7; }
+
+@media (max-width: 991px) { .products ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 599px) {
+  :root { --lato: 20px; }
+  .nav { flex-wrap: wrap; } .nav-toggle { display: block; }
+  .nav nav { display: none; width: 100%; flex-direction: column; gap: 0; } .nav nav[data-open] { display: flex; }
+  .hero { grid-template-columns: 1fr; padding-top: 28px; } .hero-copy { padding-bottom: 0; }
+  .products { padding-block: 64px; } .products ul { grid-template-columns: 1fr; }
+  .foot { grid-template-columns: 1fr; }
+}

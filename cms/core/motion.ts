@@ -1,0 +1,11 @@
+import type { Motion } from './types.ts'
+
+export const TRIGGERS: Record<Motion['trigger'], string> = { load: 'Al caricamento', scroll: 'Entra in vista', scrub: 'Segue lo scroll', hover: 'Mouse sopra', click: 'Al clic', mouse: 'Segue il mouse', event: 'Evento dal codice' }
+export const modeOf = (m: Motion) => m.mode ?? (['load', 'scroll', 'scrub'].includes(m.trigger) ? 'from' : 'to')
+/** Proprietà animabili: valore a riposo e passo delle freccette. */
+export const ANIMATABLE: Record<string, { label: string; rest: string; group: string }> = {
+  x: { label: 'Sposta X', rest: '0', group: 'Movimento' }, y: { label: 'Sposta Y', rest: '0', group: 'Movimento' }, xPercent: { label: 'Sposta X %', rest: '0', group: 'Movimento' }, yPercent: { label: 'Sposta Y %', rest: '0', group: 'Movimento' }, z: { label: 'Profondità Z', rest: '0', group: 'Movimento' },
+  scale: { label: 'Scala', rest: '1', group: 'Trasformazione' }, scaleX: { label: 'Scala X', rest: '1', group: 'Trasformazione' }, scaleY: { label: 'Scala Y', rest: '1', group: 'Trasformazione' }, rotate: { label: 'Rotazione', rest: '0', group: 'Trasformazione' }, rotateX: { label: 'Rotazione X', rest: '0', group: 'Trasformazione' }, rotateY: { label: 'Rotazione Y', rest: '0', group: 'Trasformazione' }, skewX: { label: 'Inclina X', rest: '0', group: 'Trasformazione' }, skewY: { label: 'Inclina Y', rest: '0', group: 'Trasformazione' }, transformOrigin: { label: 'Punto fermo', rest: '50% 50%', group: 'Trasformazione' }, transformPerspective: { label: 'Prospettiva', rest: '800', group: 'Trasformazione' },
+  opacity: { label: 'Opacità', rest: '1', group: 'Aspetto' }, filter: { label: 'Filtro', rest: 'blur(0px)', group: 'Aspetto' }, clipPath: { label: 'Ritaglio', rest: 'inset(0% 0% 0% 0%)', group: 'Aspetto' }, color: { label: 'Colore testo', rest: 'inherit', group: 'Aspetto' }, backgroundColor: { label: 'Colore sfondo', rest: 'transparent', group: 'Aspetto' }, borderRadius: { label: 'Angoli', rest: '0px', group: 'Aspetto' }, boxShadow: { label: 'Ombra', rest: 'none', group: 'Aspetto' },
+  width: { label: 'Larghezza', rest: 'auto', group: 'Misure' }, height: { label: 'Altezza', rest: 'auto', group: 'Misure' }, letterSpacing: { label: 'Spaziatura', rest: '0em', group: 'Misure' },
+}

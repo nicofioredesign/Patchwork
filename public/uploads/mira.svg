@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 720" width="600" height="720"><defs><linearGradient id="gcone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe07a"/><stop offset="1" stop-color="#ffe07a" stop-opacity="0"/></linearGradient><clipPath id="ccone"><path d="M245.6 220H354.4L460 400H140Z"/></clipPath></defs>
+<rect width="600" height="720" fill="#ffb9a6"/>
+<path d="M146 400H454L594.4 600H5.599999999999994Z" fill="url(#gcone)"/>
+<rect y="600" width="600" height="120" fill="#7a2f3a"/>
+<ellipse cx="300" cy="618" rx="294.40000000000003" ry="30" fill="#ffe07a" opacity=".85"/>
+<rect x="291" y="392" width="18" height="210" fill="#7a2f3a"/><rect x="302" y="392" width="7" height="210" fill="#000" opacity=".22"/>
+<path d="M230 622C230 566 370 566 370 622Z" fill="#7a2f3a"/><path d="M314 581C349 586 370 600 370 622H324.5Z" fill="#000" opacity=".2"/>
+<path d="M245.6 220H354.4L460 400H140Z" fill="#7a2f3a"/><g clip-path="url(#ccone)"><rect x="351.2" y="180" width="320" height="260" fill="#5d2130"/><rect x="140" y="386" width="320" height="14" fill="#ffe07a"/></g></svg>

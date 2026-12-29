@@ -1,0 +1,917 @@
+{
+  "version": 1,
+  "rev": 1,
+  "site": {
+    "name": "Lume Basso",
+    "url": "https://example.com",
+    "lang": "it",
+    "titleTemplate": "%s — Lume Basso",
+    "description": "Lampade da tavolo fatte a mano, una alla volta."
+  },
+  "tokens": [
+    {
+      "id": "t-notte",
+      "kind": "color",
+      "name": "Notte",
+      "cssVar": "--notte",
+      "value": "#1d1730"
+    },
+    {
+      "id": "t-parete",
+      "kind": "color",
+      "name": "Parete",
+      "cssVar": "--parete",
+      "value": "#cbc3ee"
+    },
+    {
+      "id": "t-luce",
+      "kind": "color",
+      "name": "Luce",
+      "cssVar": "--luce",
+      "value": "#ffe07a"
+    },
+    {
+      "id": "t-corallo",
+      "kind": "color",
+      "name": "Corallo",
+      "cssVar": "--corallo",
+      "value": "#ff6a4d"
+    },
+    {
+      "id": "t-carta",
+      "kind": "color",
+      "name": "Carta",
+      "cssVar": "--carta",
+      "value": "#ffffff"
+    },
+    {
+      "id": "t-font-titoli",
+      "kind": "font",
+      "name": "Titoli",
+      "cssVar": "--font-titoli",
+      "value": "'Familjen Grotesk', system-ui, sans-serif"
+    },
+    {
+      "id": "t-font-testi",
+      "kind": "font",
+      "name": "Testi",
+      "cssVar": "--font-testi",
+      "value": "'Familjen Grotesk', system-ui, sans-serif"
+    }
+  ],
+  "components": [
+    {
+      "id": "c-nav",
+      "name": "Navigazione",
+      "root": {
+        "id": "nav-main",
+        "type": "site-nav",
+        "name": "Navigazione",
+        "props": {
+          "brand": "Lume Basso",
+          "home": {
+            "href": "page:home"
+          },
+          "links": [
+            {
+              "label": "Lampade",
+              "link": {
+                "href": "page:home#lampade"
+              }
+            },
+            {
+              "label": "Il laboratorio",
+              "link": {
+                "href": "page:lab"
+              }
+            },
+            {
+              "label": "Contatti",
+              "link": {
+                "href": "page:contatti"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c-foot",
+      "name": "Piè di pagina",
+      "root": {
+        "id": "foot-main",
+        "type": "site-footer",
+        "name": "Piè di pagina",
+        "props": {
+          "text": "Il laboratorio è aperto\nda martedì a sabato.",
+          "note": "Lume Basso è un marchio inventato per provare lo studio.",
+          "links": [
+            {
+              "label": "Scrivici",
+              "link": {
+                "href": "mailto:ciao@example.com"
+              }
+            },
+            {
+              "label": "Il laboratorio",
+              "link": {
+                "href": "page:lab"
+              }
+            },
+            {
+              "label": "Spedizioni",
+              "link": {
+                "href": "/spedizioni"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c-step",
+      "name": "Fase",
+      "root": {
+        "id": "step-root",
+        "type": "stack",
+        "name": "Fase",
+        "props": {
+          "tag": "article",
+          "anchor": ""
+        },
+        "styles": {
+          "base": {
+            "display": "flex",
+            "flex-direction": "column",
+            "gap": "12px",
+            "border-top": "2px solid currentColor",
+            "padding-top": "20px"
+          }
+        },
+        "children": [
+          {
+            "id": "step-t",
+            "type": "heading",
+            "props": {
+              "text": "Fase",
+              "level": "3"
+            },
+            "scale": "h5"
+          },
+          {
+            "id": "step-p",
+            "type": "text",
+            "props": {
+              "text": "Descrizione della fase."
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "pages": [
+    {
+      "id": "home",
+      "title": "Home",
+      "slug": "/",
+      "seo": {
+        "title": "Lume Basso — Lampade da tavolo fatte a mano",
+        "description": "Lampade da tavolo tornite, verniciate e cablate a mano nel nostro laboratorio."
+      },
+      "root": {
+        "id": "root-home",
+        "type": "stack",
+        "name": "Pagina",
+        "props": {
+          "tag": "main",
+          "anchor": ""
+        },
+        "children": [
+          {
+            "id": "nav-home",
+            "type": "component",
+            "props": {
+              "ref": "c-nav"
+            }
+          },
+          {
+            "id": "hero",
+            "type": "lamp-hero",
+            "name": "Apertura",
+            "props": {
+              "title": "La stanza cambia quando abbassi la luce",
+              "text": "Lampade da tavolo tornite, verniciate e cablate a mano. Una alla volta, su ordinazione.",
+              "cta": "Guarda le lampade",
+              "link": {
+                "href": "#lampade"
+              },
+              "image": {
+                "src": "/uploads/lampada-apertura.svg",
+                "alt": "Lampada da tavolo color corallo accesa"
+              },
+              "h1": true
+            }
+          },
+          {
+            "id": "prod",
+            "type": "product-list",
+            "name": "Lampade",
+            "props": {
+              "title": "Tre forme, dodici colori",
+              "items": [
+                {
+                  "name": "Mira",
+                  "note": "Paralume a cono, luce raccolta",
+                  "price": "€ 240",
+                  "image": {
+                    "src": "/uploads/mira.svg",
+                    "alt": "Lampada Mira, paralume a cono bordeaux"
+                  },
+                  "link": {
+                    "href": "page:contatti"
+                  }
+                },
+                {
+                  "name": "Orsa",
+                  "note": "Sfera in vetro soffiato",
+                  "price": "€ 310",
+                  "image": {
+                    "src": "/uploads/orsa.svg",
+                    "alt": "Lampada Orsa, sfera luminosa di vetro"
+                  },
+                  "link": {
+                    "href": "page:contatti"
+                  }
+                },
+                {
+                  "name": "Vela",
+                  "note": "Cupola larga, da scrivania",
+                  "price": "€ 265",
+                  "image": {
+                    "src": "/uploads/vela.svg",
+                    "alt": ""
+                  },
+                  "link": {
+                    "href": "#"
+                  }
+                }
+              ]
+            },
+            "motion": []
+          },
+          {
+            "id": "come",
+            "type": "section",
+            "name": "Come nasce",
+            "props": {
+              "tag": "section",
+              "anchor": "come"
+            },
+            "styles": {
+              "base": {
+                "padding-top": "120px",
+                "padding-bottom": "120px",
+                "padding-left": "40px",
+                "padding-right": "40px",
+                "background-color": "var(--luce)"
+              },
+              "mobile": {
+                "padding-top": "72px",
+                "padding-bottom": "72px",
+                "padding-left": "20px",
+                "padding-right": "20px"
+              }
+            },
+            "children": [
+              {
+                "id": "come-t",
+                "type": "heading",
+                "props": {
+                  "text": "Dal tornio alla presa in [quattro settimane]{h=--corallo}",
+                  "level": "2"
+                },
+                "styles": {
+                  "base": {
+                    "max-width": "14ch",
+                    "margin-bottom": "56px"
+                  },
+                  "mobile": {
+                    "margin-bottom": "36px"
+                  }
+                },
+                "motion": [
+                  {
+                    "id": "m-come",
+                    "trigger": "scroll",
+                    "target": "words",
+                    "vars": {
+                      "opacity": 0,
+                      "yPercent": 60
+                    },
+                    "duration": 0.9,
+                    "delay": 0,
+                    "stagger": 0.04,
+                    "ease": "power3.out",
+                    "preset": "words"
+                  }
+                ]
+              },
+              {
+                "id": "come-g",
+                "type": "grid",
+                "name": "Fasi",
+                "props": {
+                  "tag": "div",
+                  "anchor": ""
+                },
+                "styles": {
+                  "base": {
+                    "display": "grid",
+                    "grid-template-columns": "repeat(3, minmax(0, 1fr))",
+                    "gap": "32px"
+                  },
+                  "tablet": {
+                    "grid-template-columns": "repeat(2, minmax(0, 1fr))"
+                  },
+                  "mobile": {
+                    "grid-template-columns": "minmax(0, 1fr)"
+                  }
+                },
+                "motion": [
+                  {
+                    "id": "m-fasi",
+                    "trigger": "scroll",
+                    "target": "children",
+                    "vars": {
+                      "opacity": 0,
+                      "y": 40
+                    },
+                    "duration": 0.9,
+                    "delay": 0,
+                    "stagger": 0.12,
+                    "ease": "power3.out",
+                    "preset": "cascade"
+                  }
+                ],
+                "children": [
+                  {
+                    "id": "s1",
+                    "type": "component",
+                    "props": {
+                      "ref": "c-step"
+                    },
+                    "overrides": {
+                      "step-t": {
+                        "text": "Tornitura"
+                      },
+                      "step-p": {
+                        "text": "Il paralume nasce da un disco di alluminio, spinto a mano sullo stampo."
+                      }
+                    }
+                  },
+                  {
+                    "id": "s2",
+                    "type": "component",
+                    "props": {
+                      "ref": "c-step"
+                    },
+                    "overrides": {
+                      "step-t": {
+                        "text": "Colore"
+                      },
+                      "step-p": {
+                        "text": "Tre strati di vernice, con due giorni di riposo tra uno e l’altro."
+                      }
+                    }
+                  },
+                  {
+                    "id": "s3",
+                    "type": "component",
+                    "props": {
+                      "ref": "c-step"
+                    },
+                    "overrides": {
+                      "step-t": {
+                        "text": "Cablaggio"
+                      },
+                      "step-p": {
+                        "text": "Cavo in tessuto, portalampada in ottone, prova di accensione per *otto ore*."
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "mq",
+            "type": "marquee",
+            "name": "Testo scorrevole",
+            "props": {
+              "text": "Fatte su ordinazione",
+              "speed": 90
+            },
+            "styles": {
+              "base": {
+                "font-size": "72px",
+                "font-family": "var(--font-titoli)",
+                "font-weight": "600",
+                "letter-spacing": "-0.03em",
+                "line-height": "1.1",
+                "padding-top": "32px",
+                "padding-bottom": "32px",
+                "background-color": "var(--corallo)"
+              },
+              "mobile": {
+                "font-size": "44px"
+              }
+            }
+          },
+          {
+            "id": "cta",
+            "type": "section",
+            "name": "Invito",
+            "props": {
+              "tag": "section",
+              "anchor": ""
+            },
+            "styles": {
+              "base": {
+                "padding-top": "120px",
+                "padding-bottom": "120px",
+                "padding-left": "40px",
+                "padding-right": "40px"
+              },
+              "mobile": {
+                "padding-top": "72px",
+                "padding-bottom": "72px",
+                "padding-left": "20px",
+                "padding-right": "20px"
+              }
+            },
+            "children": [
+              {
+                "id": "cta-r",
+                "type": "row",
+                "name": "Riga",
+                "props": {
+                  "tag": "div",
+                  "anchor": ""
+                },
+                "styles": {
+                  "base": {
+                    "display": "flex",
+                    "gap": "40px",
+                    "align-items": "flex-end",
+                    "justify-content": "space-between"
+                  },
+                  "mobile": {
+                    "flex-direction": "column",
+                    "align-items": "flex-start"
+                  }
+                },
+                "children": [
+                  {
+                    "id": "cta-t",
+                    "type": "heading",
+                    "props": {
+                      "text": "Hai un tavolo che aspetta la sua luce?",
+                      "level": "2"
+                    },
+                    "styles": {
+                      "base": {
+                        "max-width": "16ch"
+                      }
+                    }
+                  },
+                  {
+                    "id": "cta-b",
+                    "type": "button",
+                    "name": "Bottone",
+                    "props": {
+                      "text": "Scrivici le misure",
+                      "link": {
+                        "href": "page:contatti"
+                      }
+                    },
+                    "classes": [
+                      "pieno"
+                    ],
+                    "motion": [
+                      {
+                        "id": "m-cta",
+                        "trigger": "hover",
+                        "target": "self",
+                        "vars": {
+                          "y": -6
+                        },
+                        "duration": 0.35,
+                        "delay": 0,
+                        "stagger": 0.08,
+                        "ease": "power3.out",
+                        "preset": "hover-lift"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "foot-home",
+            "type": "component",
+            "props": {
+              "ref": "c-foot"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "lab",
+      "title": "Il laboratorio",
+      "slug": "/laboratorio",
+      "seo": {
+        "description": "Dove lavoriamo, con quali materiali e perché facciamo solo lampade basse."
+      },
+      "root": {
+        "id": "root-lab",
+        "type": "stack",
+        "name": "Pagina",
+        "props": {
+          "tag": "main",
+          "anchor": ""
+        },
+        "children": [
+          {
+            "id": "nav-lab",
+            "type": "component",
+            "props": {
+              "ref": "c-nav"
+            }
+          },
+          {
+            "id": "lab-s",
+            "type": "section",
+            "name": "Testo",
+            "props": {
+              "tag": "section",
+              "anchor": ""
+            },
+            "styles": {
+              "base": {
+                "padding-top": "120px",
+                "padding-bottom": "120px",
+                "padding-left": "40px",
+                "padding-right": "40px"
+              },
+              "mobile": {
+                "padding-top": "72px",
+                "padding-bottom": "72px",
+                "padding-left": "20px",
+                "padding-right": "20px"
+              }
+            },
+            "children": [
+              {
+                "id": "lab-t",
+                "type": "heading",
+                "props": {
+                  "text": "Un tornio, due banchi e una finestra a nord",
+                  "level": "1"
+                },
+                "styles": {
+                  "base": {
+                    "max-width": "14ch",
+                    "margin-bottom": "32px"
+                  }
+                }
+              },
+              {
+                "id": "lab-p",
+                "type": "text",
+                "props": {
+                  "text": "Lavoriamo in tre. Ogni lampada passa per le stesse sei mani, dall’alluminio grezzo alla **prima accensione**."
+                },
+                "scale": "lead",
+                "styles": {
+                  "base": {
+                    "max-width": "52ch"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "foot-lab",
+            "type": "component",
+            "props": {
+              "ref": "c-foot"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "contatti",
+      "title": "Contatti",
+      "slug": "/contatti",
+      "seo": {},
+      "root": {
+        "id": "root-contatti",
+        "type": "stack",
+        "name": "Pagina",
+        "props": {
+          "tag": "main",
+          "anchor": ""
+        },
+        "children": [
+          {
+            "id": "nav-contatti",
+            "type": "component",
+            "props": {
+              "ref": "c-nav"
+            }
+          },
+          {
+            "id": "con-s",
+            "type": "section",
+            "name": "Contatti",
+            "props": {
+              "tag": "section",
+              "anchor": ""
+            },
+            "styles": {
+              "base": {
+                "padding-top": "120px",
+                "padding-bottom": "120px",
+                "padding-left": "40px",
+                "padding-right": "40px"
+              },
+              "mobile": {
+                "padding-top": "72px",
+                "padding-bottom": "72px",
+                "padding-left": "20px",
+                "padding-right": "20px"
+              }
+            },
+            "children": [
+              {
+                "id": "con-t",
+                "type": "heading",
+                "props": {
+                  "text": "Raccontaci la stanza",
+                  "level": "1"
+                },
+                "styles": {
+                  "base": {
+                    "margin-bottom": "32px"
+                  }
+                }
+              },
+              {
+                "id": "con-p",
+                "type": "text",
+                "props": {
+                  "text": "Scrivi a [ciao@example.com](mailto:ciao@example.com) con le misure del tavolo e una foto. Rispondiamo entro due giorni."
+                },
+                "scale": "lead",
+                "styles": {
+                  "base": {
+                    "max-width": "52ch"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "foot-contatti",
+            "type": "component",
+            "props": {
+              "ref": "c-foot"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "type": [
+    {
+      "id": "h1",
+      "name": "H1",
+      "styles": {
+        "base": {
+          "font-size": "clamp(3.052rem, 1.938rem + 4.57vw, 6.051rem)",
+          "line-height": "0.98",
+          "letter-spacing": "-0.03em",
+          "font-weight": "600",
+          "font-family": "var(--font-titoli)"
+        }
+      }
+    },
+    {
+      "id": "h2",
+      "name": "H2",
+      "styles": {
+        "base": {
+          "font-size": "clamp(2.441rem, 1.743rem + 2.865vw, 4.322rem)",
+          "line-height": "1.02",
+          "letter-spacing": "-0.03em",
+          "font-weight": "600",
+          "font-family": "var(--font-titoli)"
+        }
+      }
+    },
+    {
+      "id": "h3",
+      "name": "H3",
+      "styles": {
+        "base": {
+          "font-size": "clamp(1.953rem, 1.532rem + 1.728vw, 3.087rem)",
+          "line-height": "1.1",
+          "letter-spacing": "-0.02em",
+          "font-weight": "600",
+          "font-family": "var(--font-titoli)"
+        }
+      }
+    },
+    {
+      "id": "h4",
+      "name": "H4",
+      "styles": {
+        "base": {
+          "font-size": "clamp(1.563rem, 1.324rem + 0.979vw, 2.205rem)",
+          "line-height": "1.25",
+          "letter-spacing": "-0.02em",
+          "font-weight": "600",
+          "font-family": "var(--font-titoli)"
+        }
+      }
+    },
+    {
+      "id": "h5",
+      "name": "H5",
+      "styles": {
+        "base": {
+          "font-size": "clamp(1.25rem, 1.129rem + 0.495vw, 1.575rem)",
+          "line-height": "1.25",
+          "letter-spacing": "-0.01em",
+          "font-weight": "600",
+          "font-family": "var(--font-titoli)"
+        }
+      }
+    },
+    {
+      "id": "h6",
+      "name": "H6",
+      "styles": {
+        "base": {
+          "font-size": "clamp(1rem, 0.954rem + 0.19vw, 1.125rem)",
+          "line-height": "1.55",
+          "letter-spacing": "0em",
+          "font-weight": "600",
+          "font-family": "var(--font-titoli)"
+        }
+      }
+    },
+    {
+      "id": "lead",
+      "name": "Introduzione",
+      "styles": {
+        "base": {
+          "font-size": "clamp(1.25rem, 1.129rem + 0.495vw, 1.575rem)",
+          "line-height": "1.25",
+          "letter-spacing": "-0.01em"
+        }
+      }
+    },
+    {
+      "id": "p",
+      "name": "Paragrafo",
+      "styles": {
+        "base": {
+          "font-size": "clamp(1rem, 0.954rem + 0.19vw, 1.125rem)",
+          "line-height": "1.55",
+          "letter-spacing": "0em"
+        }
+      }
+    },
+    {
+      "id": "small",
+      "name": "Piccolo",
+      "styles": {
+        "base": {
+          "font-size": "0.804rem",
+          "line-height": "1.55",
+          "letter-spacing": "0em"
+        }
+      }
+    }
+  ],
+  "fonts": [
+    {
+      "id": "familjen-grotesk",
+      "family": "Familjen Grotesk",
+      "category": "sans",
+      "weights": [
+        400,
+        500,
+        600,
+        700
+      ],
+      "variable": true,
+      "italic": true
+    }
+  ],
+  "classes": [
+    {
+      "id": "pieno",
+      "name": "Bottone pieno",
+      "styles": {
+        "base": {
+          "padding-top": "16px",
+          "padding-bottom": "16px",
+          "padding-left": "28px",
+          "padding-right": "28px",
+          "border-radius": "99px",
+          "background-color": "var(--notte)",
+          "color": "var(--carta)",
+          "transition": "background-color 0.25s ease 0s, color 0.25s ease 0s"
+        },
+        "hover": {
+          "background-color": "var(--corallo)",
+          "color": "var(--notte)"
+        }
+      }
+    }
+  ],
+  "assets": [
+    {
+      "id": "f-lampada-apertura",
+      "name": "lampada-apertura.svg",
+      "url": "/uploads/lampada-apertura.svg",
+      "type": "image",
+      "size": 1054,
+      "alt": "Lampada da tavolo color corallo accesa",
+      "width": 900,
+      "height": 1000
+    },
+    {
+      "id": "f-mira",
+      "name": "mira.svg",
+      "url": "/uploads/mira.svg",
+      "type": "image",
+      "size": 1100,
+      "alt": "Lampada Mira, paralume a cono bordeaux",
+      "width": 600,
+      "height": 720
+    },
+    {
+      "id": "f-orsa",
+      "name": "orsa.svg",
+      "url": "/uploads/orsa.svg",
+      "type": "image",
+      "size": 1204,
+      "alt": "Lampada Orsa, sfera luminosa di vetro",
+      "width": 600,
+      "height": 720
+    },
+    {
+      "id": "f-vela",
+      "name": "vela.svg",
+      "url": "/uploads/vela.svg",
+      "type": "image",
+      "size": 1079,
+      "alt": "",
+      "width": 600,
+      "height": 720
+    }
+  ],
+  "plugins": {
+    "gsap": {
+      "on": true,
+      "options": {}
+    },
+    "split": {
+      "on": true,
+      "options": {}
+    },
+    "lenis": {
+      "on": false,
+      "options": {
+        "lerp": 0.1
+      }
+    },
+    "fonts": {
+      "on": false,
+      "options": {
+        "families": ""
+      }
+    },
+    "motion-blocks": {
+      "on": true,
+      "options": {}
+    }
+  },
+  "redirects": []
+}

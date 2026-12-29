@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "cms": { "command": "node", "args": ["cms/mcp/server.mjs"], "env": { "CMS_URL": "${CMS_URL:-http://localhost:3000}", "CMS_TOKEN": "${CMS_TOKEN:-}", "CF_ACCESS_CLIENT_ID": "${CF_ACCESS_CLIENT_ID:-}", "CF_ACCESS_CLIENT_SECRET": "${CF_ACCESS_CLIENT_SECRET:-}" } }
+  }
+}

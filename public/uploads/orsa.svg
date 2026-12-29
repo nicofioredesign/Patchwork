@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 720" width="600" height="720"><defs><linearGradient id="gball" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe07a"/><stop offset="1" stop-color="#ffe07a" stop-opacity="0"/></linearGradient><clipPath id="cball"><path d="M190 320a110 110 0 1 0 220 0a110 110 0 1 0 -220 0Z"/></clipPath></defs>
+<rect width="600" height="720" fill="#2b2350"/>
+<circle cx="300" cy="320" r="189.2" fill="#ffe07a" opacity=".28"/><circle cx="300" cy="320" r="145.20000000000002" fill="#ffe07a" opacity=".4"/>
+<rect y="600" width="600" height="120" fill="#17122b"/>
+<ellipse cx="300" cy="618" rx="202.4" ry="30" fill="#ffe07a" opacity=".85"/>
+<rect x="291" y="422" width="18" height="180" fill="#cbc3ee"/><rect x="302" y="422" width="7" height="180" fill="#000" opacity=".22"/>
+<path d="M236 622C236 566 364 566 364 622Z" fill="#cbc3ee"/><path d="M312.8 581C344.8 586 364 600 364 622H322.4Z" fill="#000" opacity=".2"/>
+<path d="M190 320a110 110 0 1 0 220 0a110 110 0 1 0 -220 0Z" fill="#fff3c4"/><g clip-path="url(#cball)"><rect x="335.2" y="170" width="220" height="300" fill="#ffe39a"/><rect x="190" y="416" width="220" height="0" fill="#ffe07a"/></g></svg>
