@@ -15,7 +15,7 @@ export interface Version { id: string; at: string; rev: number }
 export interface Adapter {
   demo?: boolean
   previewUrl: string
-  load(): Promise<{ doc: CmsDoc; publishedRev: number; role: Role; me?: Me | null; host?: string | null; hosting?: string; storage?: string; access?: boolean; canPublish?: boolean; guest?: { name: string; exp: number } | null; links?: string | null; /** modello che traduce, vuoto se non c'è */ ai?: string }>
+  load(): Promise<{ doc: CmsDoc; publishedRev: number; role: Role; me?: Me | null; host?: string | null; hosting?: string; storage?: string; access?: boolean; canPublish?: boolean; guest?: { name: string; exp: number } | null; links?: string | null; /** le visite di questo browser non si contano */ mine?: boolean; /** modello che traduce, vuoto se non c'è */ ai?: string }>
   ops(ops: Op[], baseRev: number): Promise<{ rev: number }>
   rev(): Promise<{ rev: number; source: string }>
   /** dice cosa stai guardando e riceve cosa fanno gli altri */
@@ -27,6 +27,8 @@ export interface Adapter {
   assist?(o: { system: string; turns: { who: 'you' | 'ai'; text: string }[]; exec: (name: string, input: any) => Promise<{ content: string; is_error?: boolean }>; signal: AbortSignal }): Promise<string>
   /** pick = solo queste parti (vedi core/publish.ts); at = programma per dopo */
   publish(o?: { pick?: string[]; at?: number }): Promise<{ rev?: number; part?: boolean; plan?: string }>
+  /** contare o no le visite fatte da questo browser */
+  mine?(on: boolean): Promise<{ mine: boolean }>
   /** statistiche: chi ha il ruolo Contenuti riceve solo { brief } */
   stats?(days: number, dev: string): Promise<Report>
   statsMap?(days: number, dev: string, page: string): Promise<{ views: number; pts: [string, number, number, 0 | 1][] }>
@@ -79,7 +81,7 @@ export function httpAdapter(base = '/api/cms'): Adapter {
       }
       throw new Error('Mi sono fermato dopo 40 passi. Dimmi se devo continuare.')
     },
-    publish: (o = {}) => call('publish', o), online: () => call('online'), stats: (days, dev) => call(`stats?days=${days}&device=${dev}`), statsMap: (days, dev, page) => call(`stats-map?days=${days}&device=${dev}&page=${encodeURIComponent(page)}`), plans: () => call('plans'), unplan: id => call('unplan', { id }), backupDone: () => call('backup-done', {}),
+    publish: (o = {}) => call('publish', o), online: () => call('online'), mine: on => call('mine', { on }), stats: (days, dev) => call(`stats?days=${days}&device=${dev}`), statsMap: (days, dev, page) => call(`stats-map?days=${days}&device=${dev}&page=${encodeURIComponent(page)}`), plans: () => call('plans'), unplan: id => call('unplan', { id }), backupDone: () => call('backup-done', {}),
     forgot: email => call('login-forgot', { email }), reset: (code, password) => call('login-reset', { code, password }), restore: id => call('restore', { id }),
     login: (email, password) => call('login', { email, password }), code: (ticket, code) => call('login-code', { ticket, code }),
     account: (action, data) => call('account', { action, ...data }), users: () => call('users'), links: () => call('links'), enter: code => call('login-link', { code }), log: () => call('log'), logout: () => call('logout', {}),

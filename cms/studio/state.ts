@@ -40,7 +40,7 @@ export interface S {
   role: Role; lock: boolean; theme: Theme
   save: 'saved' | 'saving' | 'error'; login: boolean; fatal: string
   toast: { text: string; bad?: boolean; n: number } | null
-  chat: Chat; undo: Step[]; redo: Step[]; peers: Peer[]; /** voce mostrata nella pagina modello, per collezione */ item: Record<string, string>; /** collezione e voce aperte nel pannello */ coll: { id: string; item?: string } | null; canvas: View; domIssues: (Issue & { device: Device })[] | null; checking: boolean; jobs: Job[]; me: Me | null; host: string | null; hosting: string; storage: string; access: boolean; canPublish: boolean; ai: string; /** periodo e dispositivo scelti nelle statistiche */ span: { days: number; dev: Dev | ''; vs: boolean }; /** mappa aperta sopra la pagina online */ heat: { online: CmsDoc; page: string; draw: Heat | null } | null; /** il banner del consenso si vede nella pagina mentre lo si stilizza */ banner: boolean; /** confronto aperto tra sito online e bozza */ compare: { online: CmsDoc; show: 'online' | 'draft'; at: number } | null; /** cambia quando cambiano le pubblicazioni programmate */ plansAt: number; /** lingua mostrata nel canvas; vuoto = la principale */ locale: string; tr: Translating | null; guest: { name: string; exp: number } | null; linksWhy: string | null
+  chat: Chat; undo: Step[]; redo: Step[]; peers: Peer[]; /** voce mostrata nella pagina modello, per collezione */ item: Record<string, string>; /** collezione e voce aperte nel pannello */ coll: { id: string; item?: string } | null; canvas: View; domIssues: (Issue & { device: Device })[] | null; checking: boolean; jobs: Job[]; me: Me | null; host: string | null; hosting: string; storage: string; access: boolean; canPublish: boolean; ai: string; /** le visite di questo browser non si contano */ mine: boolean; /** periodo e dispositivo scelti nelle statistiche */ span: { days: number; dev: Dev | ''; vs: boolean }; /** mappa aperta sopra la pagina online */ heat: { online: CmsDoc; page: string; draw: Heat | null; /** il filtro da rimettere quando si chiude */ was: Dev | '' } | null; /** il banner del consenso si vede nella pagina mentre lo si stilizza */ banner: boolean; /** confronto aperto tra sito online e bozza */ compare: { online: CmsDoc; show: 'online' | 'draft'; at: number } | null; /** cambia quando cambiano le pubblicazioni programmate */ plansAt: number; /** lingua mostrata nel canvas; vuoto = la principale */ locale: string; tr: Translating | null; guest: { name: string; exp: number } | null; linksWhy: string | null
 }
 export type Found = { device: Device; tags: { tag: string; n: number; css: Record<string, string> }[] }[]
 export interface Did { say: string; n: number; id?: string; page?: string }
@@ -56,7 +56,7 @@ export { deviceAt }
 type Drag = { node: () => CmsNode; label: string }
 
 export class Studio {
-  s: S = { chat: NO_CHAT, doc: null, schema: { /* gli elementi base ci sono sempre; quelli del sito arrivano con la pagina */ blocks: PRIMITIVES, plugins: [] }, rev: 0, publishedRev: 0, view: { kind: 'page', id: '' }, sel: null, inner: null, path: null, computed: null, pickFont: 0, panel: 'add', inspector: true, tab: 'style', device: 'base', state: null, mode: 'edit', role: 'full', lock: false, theme: savedTheme(), save: 'saved', login: false, fatal: '', toast: null, undo: [], redo: [], peers: [], item: {}, coll: null, canvas: loadView(), domIssues: null, checking: false, jobs: [], me: null, host: null, hosting: '', storage: '', access: false, canPublish: true, ai: '', span: { days: 30, dev: '', vs: true }, heat: null, banner: false, compare: null, plansAt: 0, locale: '', tr: null, guest: null, linksWhy: null }
+  s: S = { chat: NO_CHAT, doc: null, schema: { /* gli elementi base ci sono sempre; quelli del sito arrivano con la pagina */ blocks: PRIMITIVES, plugins: [] }, rev: 0, publishedRev: 0, view: { kind: 'page', id: '' }, sel: null, inner: null, path: null, computed: null, pickFont: 0, panel: 'add', inspector: true, tab: 'style', device: 'base', state: null, mode: 'edit', role: 'full', lock: false, theme: savedTheme(), save: 'saved', login: false, fatal: '', toast: null, undo: [], redo: [], peers: [], item: {}, coll: null, canvas: loadView(), domIssues: null, checking: false, jobs: [], me: null, host: null, hosting: '', storage: '', access: false, canPublish: true, ai: '', mine: true, span: { days: 30, dev: '', vs: true }, heat: null, banner: false, compare: null, plansAt: 0, locale: '', tr: null, guest: null, linksWhy: null }
   frame: HTMLIFrameElement | null = null
   zoom = 1
   drag: Drag | null = null
@@ -117,8 +117,11 @@ export class Studio {
     const [id, item] = h.page.split('/'), page = item ? h.online.pages.find(p => p.kind === 'collection' && p.collection === id) : h.online.pages.find(p => p.id === id), col = item ? h.online.collections?.find(c => c.id === id) : undefined, it = col?.items.find(i => i.id === item); if (!page) return
     this.post({ t: 'state', state: { doc: h.online, locale: '', view: { kind: 'page', id: page.id }, sel: null, inner: null, path: null, mode: 'edit', lock: true, readonly: true, quiet: true, light: this.light, item: col && it ? { collection: col, item: it } : undefined, state: null, canvas: this.s.canvas, peers: [], heat: h.draw } })
   }
+  async setMine(on: boolean) { try { this.set({ mine: (await this.api.mine!(on)).mine }) } catch (e: any) { this.toast(e.message, true) } }
+  /** Torna alle statistiche, con il filtro di prima: la mappa ne vuole sempre uno. */
+  closeHeat() { this.set({ heat: null, device: 'base', panel: 'stats', span: { ...this.s.span, dev: this.s.heat?.was ?? '' } }) }
   async openHeat(page: string) {
-    try { const online = await this.api.online!(), [id, item] = page.split('/'), ok = item ? online.collections?.some(c => c.id === id && c.items.some(i => i.id === item)) : online.pages.some(p => p.id === id); if (!ok) return this.toast('Questa pagina non è online.', true); const view = this.s.doc!.pages.find(p => item ? p.kind === 'collection' && p.collection === id : p.id === id); this.set({ mode: 'edit', sel: null, ...(view ? { view: { kind: 'page', id: view.id } } : {}), ...(item ? { item: { ...this.s.item, [id]: item } } : {}), heat: { online, page, draw: null }, device: ({ d: 'base', t: 'tablet', m: 'mobile' } as const)[this.s.span.dev || 'd'], span: { ...this.s.span, dev: this.s.span.dev || 'd' } }) } catch (e: any) { this.toast(e.message, true) }
+    try { const online = await this.api.online!(), [id, item] = page.split('/'), ok = item ? online.collections?.some(c => c.id === id && c.items.some(i => i.id === item)) : online.pages.some(p => p.id === id); if (!ok) return this.toast('Questa pagina non è online.', true); const view = this.s.doc!.pages.find(p => item ? p.kind === 'collection' && p.collection === id : p.id === id); this.set({ mode: 'edit', sel: null, ...(view ? { view: { kind: 'page', id: view.id } } : {}), ...(item ? { item: { ...this.s.item, [id]: item } } : {}), heat: { online, page, draw: null, was: this.s.heat ? this.s.heat.was : this.s.span.dev }, device: ({ d: 'base', t: 'tablet', m: 'mobile' } as const)[this.s.span.dev || 'd'], span: { ...this.s.span, dev: this.s.span.dev || 'd' } }) } catch (e: any) { this.toast(e.message, true) }
   }
   /** Differenze della pagina aperta, nella lingua che stai guardando. */
   diffs(): Diff[] { const { doc, compare: c, view, locale } = this.s; return doc && c && view.kind === 'page' ? differences(locale ? localize(c.online, locale) : c.online, locale ? localize(doc, locale) : doc, view.id, this.itemRef()?.item.id) : [] }
@@ -134,11 +137,11 @@ export class Studio {
 
   async load() {
     try {
-      const { doc, publishedRev, role, me = null, host = null, hosting = '', storage = '', access = false, canPublish = true, guest = null, links = null, ai = '' } = await this.api.load()
+      const { doc, publishedRev, role, me = null, host = null, hosting = '', storage = '', access = false, canPublish = true, guest = null, links = null, ai = '', mine: own = true } = await this.api.load()
       this.rev = doc.rev; this.base = doc
       const mine = this.replay(doc)
       const keep = (this.s.view.kind === 'page' ? mine.pages : mine.components).some(x => x.id === this.s.view.id)
-      this.set({ doc: mine, role, me, host, hosting, storage, access, canPublish, ai, guest, linksWhy: links, ...(role !== 'full' ? { lock: true, panel: this.s.lock ? this.s.panel : 'pages' } : {}), rev: doc.rev, publishedRev, login: false, fatal: '', save: this.queue.length ? 'saving' : 'saved', ...(keep ? {} : { view: { kind: 'page', id: doc.pages[0].id }, sel: null }) })
+      this.set({ doc: mine, role, me, host, hosting, storage, access, canPublish, ai, guest, mine: own, linksWhy: links, ...(role !== 'full' ? { lock: true, panel: this.s.lock ? this.s.panel : 'pages' } : {}), rev: doc.rev, publishedRev, login: false, fatal: '', save: this.queue.length ? 'saving' : 'saved', ...(keep ? {} : { view: { kind: 'page', id: doc.pages[0].id }, sel: null }) })
     } catch (e: any) { e instanceof HttpError && e.status === 401 ? this.set({ login: true }) : this.set({ fatal: e.message }) }
   }
 
@@ -373,7 +376,7 @@ export class Studio {
 
   key(e: { key: string; mod: boolean; shift: boolean; alt: boolean }): boolean {
     const k = e.key.toLowerCase(), c = this.s.compare
-    if (this.s.heat) { if (k !== 'escape') return false; this.set({ heat: null, device: 'base' }); return true }
+    if (this.s.heat) { if (k !== 'escape') return false; this.closeHeat(); return true }
     if (c) { if (k === 'escape') this.set({ compare: null }); else if (k === ' ') { if (c.online.pages.some(p => p.id === this.s.view.id)) this.flip(c.show === 'online' ? 'draft' : 'online') } else if (k === 'arrowleft' || k === 'arrowright') { const n = this.diffs().length; if (n) this.seeDiff((c.at + (k === 'arrowright' ? 1 : n - 1)) % n) } else return false; return true }
     const v = this.s.canvas, flip = { e: 'edges', m: 'empty', x: 'xray', d: 'spacing' }[k] as 'edges' | undefined
     if (e.mod && e.shift && flip) { this.setCanvas({ [flip]: !v[flip] }); return true }

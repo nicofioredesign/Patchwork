@@ -43,6 +43,9 @@ export function knownIn(doc: CmsDoc) {
   return { pages, ids }
 }
 
+/** Le statistiche di base si raccolgono solo dopo che una persona le ha accese. */
+export const counting = (s: SiteStats | undefined) => s?.base === 'on' || s?.base === 'consent'
+
 /* ---------- Nomi ---------- */
 export function nodeName(doc: CmsDoc, schema: Schema, n: CmsNode): string { return n.name || (n.type === 'component' ? doc.components.find(c => c.id === n.props.ref)?.name : schema.blocks.find(b => b.type === n.type)?.label) || n.type }
 export function pageName(doc: CmsDoc, key: string): string { const [a, b] = key.split('/'); if (!b) return doc.pages.find(p => p.id === a)?.title ?? 'Pagina eliminata'; const c = doc.collections?.find(c => c.id === a); return c?.items.find(i => i.id === b)?.name ?? 'Voce eliminata' }
@@ -126,6 +129,7 @@ export function digest(doc: CmsDoc, schema: Schema, r: Report) {
   const d = r.detail
   return {
     periodo: { da: r.days![0], a: r.days!.at(-1) }, nota: 'Somme senza riconoscere le persone: gli arrivi non sono visitatori unici. Chi blocca gli script non si vede.',
+    ...(!counting(doc.site.stats) ? { stato: 'La raccolta è spenta: la accende una persona dal pannello Statistiche.' } : {}),
     ...(r.now!.full ? { avviso: 'In almeno un giorno si è raggiunto il limite di conteggi: quel giorno i numeri sono più bassi del vero.' } : {}),
     arrivi: { ora: sum(now, 'arr'), periodoPrima: sum(old, 'arr') }, pagineViste: { ora: v, periodoPrima: sum(old, 'view') }, secondiAttiviPerPagina: v ? Math.round(sum(now, 'view', 's') / v) : 0,
     provenienza: top(now, 'arr', x => siteName(x.e)).slice(0, 10).map(x => ({ da: x.key, arrivi: x.n })), dispositivi: top(now, 'view', x => x.d).map(x => ({ tipo: DEV[x.key as Dev], quota: `${Math.round(x.n / v * 100)}%` })),
@@ -141,7 +145,7 @@ export function digest(doc: CmsDoc, schema: Schema, r: Report) {
 const LANG = /^[a-z]{2}(-[a-z]{2})?$/i, TINT = /^(#[0-9a-f]{3,8}|var\(--[\w-]{1,60}\)|(rgb|hsl|oklch)a?\([\d\s.,%/deg-]{1,60}\))$/i, FACE = /^(var\(--[\w-]{1,60}\)|inherit)$/
 export function badStats(s: SiteStats): string | null {
   const no = 'Statistiche: impostazioni non valide.'; if (!s || typeof s !== 'object' || Array.isArray(s) || Object.keys(s).some(k => !['base', 'detail', 'days', 'goals'].includes(k))) return no
-  if ((s.base !== undefined && !['consent', 'off'].includes(s.base)) || (s.detail !== undefined && typeof s.detail !== 'boolean') || (s.days !== undefined && ![30, 90, 180].includes(s.days))) return no
+  if ((s.base !== undefined && !['on', 'consent', 'off'].includes(s.base)) || (s.detail !== undefined && typeof s.detail !== 'boolean') || (s.days !== undefined && ![30, 90, 180].includes(s.days))) return no
   if (s.goals !== undefined && (!Array.isArray(s.goals) || s.goals.length > 40)) return 'Gli obiettivi sono al massimo 40.'
   for (const g of s.goals ?? []) { const t = typeof g?.target === 'string' ? g.target : ''; if (!/^[\w-]{1,60}$/.test(g?.id ?? '') || typeof g.name !== 'string' || !g.name.trim() || g.name.length > 120) return 'Obiettivo: nome non valido.'; if (!(g.on === 'out' ? t === 'any' || OUT.test(t) : g.on === 'page' ? PAGE.test(t) : g.on === 'form' ? t === 'any' || KEY.test(t) : ['click', 'section'].includes(g.on) && KEY.test(t))) return `Obiettivo "${g.name.slice(0, 40)}": scegli cosa deve succedere.` }
   return null
@@ -157,4 +161,4 @@ export function badBanner(b: Banner): string | null {
 }
 /** Il giorno in Italia: le visite di mezzanotte e mezza sono di oggi, non di ieri. */
 export const dayOf = (t: number) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome' }).format(t)
-export const daysBack = (n: number, now = Date.now()) => Array.from({ length: n }, (_, i) => dayOf(now - (n - 1 - i) * 864e5))
+export const daysBack = (n: number, now = Date.now()) => { const noon = Date.parse(`${dayOf(now)}T12:00:00Z`); /* si conta dal mezzogiorno: col cambio dell'ora nessun giorno si salta o si ripete */ return Array.from({ length: n }, (_, i) => new Date(noon - (n - 1 - i) * 864e5).toISOString().slice(0, 10)) }

@@ -386,16 +386,19 @@ Questi codici li può impostare solo chi ha accesso completo: né l'AI né chi m
 
 ## Statistiche
 
-Dicono come viene usato il sito, senza servizi esterni. Il pannello ha Panoramica, Pagine (fin dove si arriva e quanto si resta su ogni sezione), Clic, Moduli, Obiettivi, Mappa sopra la pagina online e Vista del cliente. Da Raccolta scegli cosa registrare; vale dopo aver pubblicato.
+Dicono come viene usato il sito, senza servizi esterni. Il pannello ha Panoramica, Pagine (fin dove si arriva e quanto si resta su ogni sezione), Clic, Moduli, Obiettivi, Mappa sopra la pagina online e Vista del cliente. Occupano tutto lo spazio di lavoro, anche sul telefono; un clic su una riga chiude le statistiche e porta all'elemento nella pagina.
 
-| | Di base, sempre attive | Dettagliate, solo con il consenso |
+**Non partono da sole.** La prima volta che apri Statistiche il pannello spiega cosa si conta e chiede come iniziare: sempre attive, solo dopo il consenso, oppure non ora. Fino ad allora il sito non raccoglie nulla. La scelta si cambia da Raccolta e vale dopo aver pubblicato.
+
+| | Di base | Dettagliate, solo con il consenso |
 | --- | --- | --- |
 | Cosa | Pagine viste, arrivi, provenienza, dispositivo, sezioni raggiunte e tempo, clic, clic ripetuti e a vuoto, moduli visti, iniziati e inviati | Visitatori unici e di ritorno, percorsi, punto esatto dei clic, campo in cui ci si ferma |
 | Sul dispositivo | Niente cookie, niente salvataggi, nessun codice | Un codice casuale, `cms-visita` nel localStorage |
 | Durata | 24 mesi | 90 giorni, oppure 30 o 180 |
 
 - **Mai registrati**: cosa si scrive nei campi, indirizzo IP, video della visita. L'indirizzo serve solo, in memoria e per dieci minuti, a fermare chi manda messaggi a raffica.
-- **Arrivi, non visitatori**: senza riconoscere le persone, chi torna conta di nuovo. Chi blocca gli script non si vede. Chi ha aperto lo studio nello stesso dominio non conta.
+- **Arrivi, non visitatori**: senza riconoscere le persone, chi torna conta di nuovo. Chi blocca gli script non si vede. 
+- **Le tue visite non contano**: chi apre lo studio riceve un segno nel browser (`cms-mio`, senza dati), valido anche sul sito se lo studio è su `cms.nomedominio.it`. Per il telefono basta aprire lo studio una volta da lì. Si spegne da Raccolta. Con lo studio su un dominio diverso dal sito non funziona.
 - **Chi cambia idea** dal link `#cookie` perde il codice nel browser e, sul server, le visite già arrivate.
 - **Permessi**: chi ha il ruolo Contenuti riceve dal server solo cinque numeri e una frase. Ospiti e sola visione, niente. L'AI legge le somme e gestisce gli obiettivi, ma non può cambiare cosa si raccoglie né il banner.
 - **Moduli**: si riconoscono da soli. `data-cms-form="preventivo"` sul `<form>` dà il nome. `data-cms-done` sul messaggio di conferma dice che l'invio è riuscito: senza, si contano i tentativi e il pannello lo scrive. Di Typeform, Tally, Jotform e Google Forms si vede solo quante volte compaiono.

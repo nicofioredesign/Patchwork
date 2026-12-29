@@ -11,7 +11,7 @@ import { cleanSlug, resolveHref } from '../core/ops.ts'
 import { asks } from '../core/track.ts'
 import { Tracking } from './Consent.tsx'
 import { Stats } from './Stats.tsx'
-import { sectionsOf } from '../core/stats.ts'
+import { counting, sectionsOf } from '../core/stats.ts'
 import { seoTitle } from '../core/audit.ts'
 import { alternates, codeOf, localize, original, publicLangs, unready } from '../core/i18n.ts'
 import { jsonLd, ldText } from '../core/visibility.ts'
@@ -94,6 +94,6 @@ function Body({ cms, doc, page, item }: { cms: Cms; doc: CmsDoc; page: PageT; it
     {items.length > 0 && <MotionRunner items={items} split={on('split')} />}
     {Object.entries(cms.effects).map(([id, Effect]) => on(id) ? <Effect key={id} {...doc.plugins[id].options} /> : null)}
     {asks(doc) && <Tracking {...trackProps(doc, page)} />}
-    {(st.base !== 'off' || st.detail) && <Stats page={item ? `${item.collection.id}/${item.item.id}` : page.id} secs={sectionsOf(doc, cms.schema, page).map(x => x.id)} always={!st.base} detail={!!st.detail} />}
+    {(counting(st) || st.detail) && <Stats page={item ? `${item.collection.id}/${item.item.id}` : page.id} secs={sectionsOf(doc, cms.schema, page).map(x => x.id)} always={st.base === 'on'} detail={!!st.detail} />}
   </>
 }

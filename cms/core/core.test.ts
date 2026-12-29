@@ -478,7 +478,7 @@ test('foto: che misure ci vogliono in un posto, senza mai rifiutare', () => {
 })
 
 /* ---------- Statistiche ---------- */
-import { attention, badBanner, badStats, brief, contacts, detail, digest, forms, goalCount, keyName, knownIn, only, readHit, sectionsOf, siteName, sum, type Row, type Totals, type Visit } from './stats.ts'
+import { attention, badBanner, badStats, brief, contacts, counting, daysBack, detail, digest, forms, goalCount, keyName, knownIn, only, readHit, sectionsOf, siteName, sum, type Row, type Totals, type Visit } from './stats.ts'
 import { asks } from './track.ts'
 const hitDoc = () => { const d = base(); d.pages[0].root.children!.push({ id: 'modulo', type: 'container', name: 'Contattaci', props: {} }); return d }
 const tot = (rows: Row[]): Totals => ({ rows, days: [] }), row = (k: Row['k'], e: string, n: number, s = 0, d: Row['d'] = 'd', p = 'home'): Row => ({ p, k, e, d, n, s })
@@ -517,4 +517,11 @@ test('statistiche: impostazioni, banner, permessi e pubblicazione', () => {
   assert.equal(changes(base(), d).length, 0); assert.deepEqual(compose(base(), d, []).site.stats?.goals, [goal])
   const more = applyOps(d, [{ op: 'site.update', site: { stats: { ...d.site.stats, detail: true } } }], schema); assert.deepEqual(asks(more), { stats: true, marketing: false, others: false }); assert.equal(compose(d, more, []).site.stats?.detail, undefined)
   const k = new Draft(hitDoc(), schema); use('set_goal', { name: 'Home', on: 'page', target: '/' }, k); assert.equal(k.doc.site.stats!.goals![0].target, k.doc.pages[0].id); assert.throws(() => use('set_goal', { name: 'x', on: 'click', target: 'mai' }, k), /non trovato/); use('delete_goal', { id: k.doc.site.stats!.goals![0].id }, k); assert.equal(k.doc.site.stats, undefined)
+})
+
+test('statistiche: si parte solo dopo una scelta, e nessun giorno si perde col cambio dell\'ora', () => {
+  assert.deepEqual([undefined, {}, { detail: true }, { base: 'off' as const }, { base: 'on' as const }, { base: 'consent' as const }].map(s => counting(s)), [false, false, false, false, true, true])
+  assert.equal(badStats({ base: 'on' }), null); const x = applyOps(base(), [{ op: 'site.update', site: { stats: { base: 'on' } } }], schema); assert.ok(guard(base(), x, 'ai')); assert.equal(changes(base(), x).length, 1); assert.equal(asks(x), null)
+  assert.match(JSON.stringify(digest(base(), schema, { days: ['2026-01-01'], now: tot([]), before: tot([]) })), /raccolta è spenta/)
+  for (const t of ['2026-12-29T23:30:00Z', '2026-07-01T22:30:00Z', '2026-04-10T21:30:00Z', '2026-03-29T00:30:00Z', '2026-10-25T01:30:00Z']) { const l = daysBack(730, Date.parse(t)); assert.equal(new Set(l).size, 730, t); assert.equal(l.at(-1), new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome' }).format(Date.parse(t))) }
 })

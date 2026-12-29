@@ -4,7 +4,7 @@ import type { Cms } from '../runtime/define.ts'
 import { applyOps, CmsError, uid, type Op } from '../core/ops.ts'
 import { problem } from '../core/check.ts'
 import { guard, unsafeSvg, type Role } from '../core/guard.ts'
-import { account, AuthError, enterLink, guestHost, forgot, hostAllowed, isOpen, linksReady, login, logout, publicLink, publicUser, resetPassword, sameOrigin, second, setupProblem, whoIs } from './auth.ts'
+import { account, AuthError, enterLink, guestHost, forgot, hostAllowed, isOpen, linksReady, login, logout, mine, publicLink, publicUser, resetPassword, sameOrigin, second, setupProblem, whoIs } from './auth.ts'
 import { accessOn } from './access.ts'
 import { hosting } from './hosting.ts'
 import { extras, getStore, storage } from './store.ts'
@@ -147,8 +147,9 @@ export function createCmsApi(cms: Cms) {
           return json(await stats(new URL(req.url).searchParams, role === 'full' || role === 'ai' ? role : 'brief', cms.schema))
         }
         case 'GET stats-map': if (role !== 'full') return json({ error: 'Non consentito.' }, 403); return json(await statsMap(new URL(req.url).searchParams))
+        case 'POST mine': if (role === 'ai') return json({ error: 'Non consentito.' }, 403); return json({ mine: await mine((await read(req)).on !== false) })
         case 'POST logout': await logout(who); return json({ ok: true })
-        case 'GET doc': { const doc = await store.draft(); return json({ doc, publishedRev: await store.publishedRev(), role, me: who.user ? publicUser(who.user) : null, host: process.env.CMS_HOST || null, hosting: hosting(), storage: await storage(), access: accessOn(), canPublish: publish, guest: who.guest ? { name: who.name, exp: who.guest.exp } : null, links: linksReady(), ai: aiReady() && !who.guest && role !== 'view' ? aiModel() : '' }) }
+        case 'GET doc': { const doc = await store.draft(); return json({ doc, publishedRev: await store.publishedRev(), role, me: who.user ? publicUser(who.user) : null, host: process.env.CMS_HOST || null, hosting: hosting(), storage: await storage(), access: accessOn(), canPublish: publish, mine: role === 'ai' ? false : await mine(), guest: who.guest ? { name: who.name, exp: who.guest.exp } : null, links: linksReady(), ai: aiReady() && !who.guest && role !== 'view' ? aiModel() : '' }) }
         case 'GET rev': { const rev = await store.rev(); return json({ rev, source: last.rev === rev ? last.source : '' }) }
         case 'POST here': {
           // chi sei lo dice il server, dalla sessione: dal browser arriva solo cosa stai guardando

@@ -79,8 +79,15 @@ export function sameOrigin(req: Request, host: string) {
   const o = req.headers.get('origin'); if (!o) return true
   try { return new URL(o).host === host } catch { return false }
 }
-/** Chi è dentro lo studio non è un visitatore: le sue visite non si contano. */
-export const insider = async () => !!(await cookies()).get(COOKIE())
+/** Chi lavora al sito non è un visitatore. Lo studio sta di solito su cms.nomedominio.it e il suo cookie di accesso, giustamente, non esce da lì:
+ *  questo è un segno a parte, senza nessun dato, che il browser mostra anche al sito pubblico. '1' = non contare, '0' = contami lo stesso. */
+const MINE = 'cms-mio'
+export async function mine(set?: boolean): Promise<boolean> {
+  const jarOf = await cookies(), old = jarOf.get(MINE)?.value, off = set ?? old !== '0', up = (process.env.CMS_HOST ?? '').split(':')[0].split('.').slice(1)
+  // si rinnova a ogni apertura dello studio, così non scade finché ci lavori
+  jarOf.set(MINE, off ? '1' : '0', { httpOnly: true, sameSite: 'lax', secure: prod(), path: '/', maxAge: 400 * 86400, ...(up.length > 1 ? { domain: up.join('.') } : {}) }); return off
+}
+export const insider = async () => { const c = await cookies(), m = c.get(MINE)?.value; return m ? m === '1' : !!c.get(COOKIE()) }
 export async function whoIs(req: Request): Promise<(Who & { user?: User }) | null> {
   const host = req.headers.get('host') ?? '', auth = req.headers.get('authorization'), key = process.env.CMS_TOKEN || ''
   if (!hostAllowed(host)) return null

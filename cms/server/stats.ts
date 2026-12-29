@@ -1,5 +1,5 @@
 import type { CmsDoc, Schema } from '../core/types.ts'
-import { brief, dayOf, daysBack, detail, digest, knownIn, only, readHit, type Dev, type Report, type Visit } from '../core/stats.ts'
+import { brief, counting, dayOf, daysBack, detail, digest, knownIn, only, readHit, type Dev, type Report, type Visit } from '../core/stats.ts'
 import { insider, ip } from './auth.ts'
 import { getPublished } from './published.ts'
 import { getStore } from './store.ts'
@@ -28,8 +28,8 @@ export async function collect(req: Request, host: string, body: (r: Request, max
     if (m && typeof m.forget === 'string' && /^[a-f0-9]{16}$/.test(m.forget)) { await store.forgetVisitor(m.forget); return nothing() }
     const hit = readHit(m, known); if (!hit) return nothing()
     const now = Date.now(), jobs: Promise<unknown>[] = []
-    // le statistiche spente nello studio non si raccolgono nemmeno se una pagina vecchia, rimasta in cache, le manda ancora
-    if (s.base !== 'off' && hit.rows.length) jobs.push(store.count(dayOf(now), hit.rows))
+    // le statistiche spente, o mai accese, nello studio non si raccolgono nemmeno se una pagina vecchia, rimasta in cache, le manda ancora
+    if (counting(s) && hit.rows.length) jobs.push(store.count(dayOf(now), hit.rows))
     if (s.detail && hit.visit) jobs.push(store.addVisit({ at: now, ...hit.visit }))
     if (now - swept > 6 * HOUR) { swept = now; jobs.push(store.sweepStats(dayOf(now - KEEP_DAYS * 24 * HOUR), now - (s.days ?? 90) * 24 * HOUR)) }
     await Promise.all(jobs)
