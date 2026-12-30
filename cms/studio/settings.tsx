@@ -12,7 +12,7 @@ const TABS: [Tab, string, LucideIcon, boolean][] = [['site', 'Sito', Globe, true
 
 function Look() {
   const { theme } = useStudio()
-  return <div className="sec"><div className="chips" role="group" aria-label="Tema dello studio">{([['auto', 'Come il sistema'], ['light', 'Chiaro'], ['dark', 'Scuro']] as const).map(([t, l]) => <button key={t} aria-pressed={theme === t} onClick={() => studio.setTheme(t)}>{l}</button>)}</div><p className="help">Cambia solo lo studio, in questo browser. Il sito resta com'è.</p></div>
+  return <div className="sec"><div className="chips" role="group" aria-label="Tema dello studio">{([['dark', 'Scuro'], ['light', 'Chiaro'], ['auto', 'Come il sistema']] as const).map(([t, l]) => <button key={t} aria-pressed={theme === t} onClick={() => studio.setTheme(t)}>{l}</button>)}</div><p className="help">Cambia solo lo studio, in questo browser. Il sito resta com'è.</p></div>
 }
 export function Settings() {
   const { lock } = useStudio(), tabs = TABS.filter(t => !lock || !t[3]), [tab, setTab] = useState<Tab>(() => { const t = settingsTab.first || tabs[0][0]; settingsTab.first = ''; return t }), cur = tabs.some(t => t[0] === tab) ? tab : tabs[0][0]

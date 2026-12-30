@@ -28,7 +28,8 @@ export type Panel = 'add' | 'pages' | 'tree' | 'components' | 'palette' | 'type'
 export type { Device }
 export type Theme = 'auto' | 'light' | 'dark'
 const dark = matchMedia('(prefers-color-scheme: dark)')
-const savedTheme = (): Theme => { try { const t = localStorage.getItem('cms-theme'); return t === 'light' || t === 'dark' ? t : 'auto' } catch { return 'auto' } }
+/** Lo studio nasce scuro; chiaro o come il sistema si scelgono in Impostazioni. */
+const savedTheme = (): Theme => { try { const t = localStorage.getItem('cms-theme'); return t === 'light' || t === 'auto' ? t : 'dark' } catch { return 'dark' } }
 export interface Job { id: string; name: string; stage: string; pct?: number }
 export interface Translating { code: string; done: number; total: number; now: string; failed: { key: string; why: string }[] }
 export interface S {

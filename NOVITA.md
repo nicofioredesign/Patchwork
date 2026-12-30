@@ -9,6 +9,8 @@ La versione installata in un sito è in `cms/versione.json`. Per aggiornarlo: `/
 - **Galleria di foto**: un campo con più immagini, da caricare insieme. L'ordine si cambia trascinando, con il mouse o con il dito, oppure da tastiera con Alt e le frecce. Riempie anche gli elenchi di foto delle sezioni.
 - La scheda dice cosa manca, propone i valori già usati e passa alla voce accanto. Ruoli e parole si aggiungono uno alla volta, i colori si scelgono.
 - **Testi uguali per tutte le voci**: lo studio avvisa quando ne cambi uno, e con un clic ogni voce ha il suo.
+- **Studio più leggero.** Titoli tutti uguali e sottili. Si apre scuro: chiaro o come il sistema si scelgono in Impostazioni.
+- **Scheda essenziale.** Ogni riga è un campo e si scrive sul posto. Chi gestisce il sito rinomina un campo dal suo nome, ne aggiunge o ne elimina senza uscire dalla voce.
 - L'importazione porta anche gallerie e colori delle voci.
 - Non si può più togliere l'ultima voce che una pagina importata si aspetta: la pagina dava errore.
 - Dal telefono la barra in alto non si sovrappone più.

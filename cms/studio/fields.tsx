@@ -176,7 +176,7 @@ export function Words({ label, value, hints, onChange }: { label: string; value:
 }
 export function Colors({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   const l = pezzi(value), put = (a: string[]) => onChange(a.join(', '))
-  return <div className="stackf">{l.map((c, i) => <ColorInput key={i} label={`${label} ${i + 1}`} value={c} onChange={v => put(v ? l.map((x, j) => j === i ? v : x) : l.filter((_, j) => j !== i))} />)}<div className="btns"><button className="mini" onClick={() => put([...l, l.at(-1) ?? '#888888'])}><Plus size={12} />Colore</button></div></div>
+  return <div className="stackf colors">{l.map((c, i) => <ColorInput key={i} label={`${label} ${i + 1}`} value={c} onChange={v => put(v ? l.map((x, j) => j === i ? v : x) : l.filter((_, j) => j !== i))} />)}<div className="btns"><button className="mini" onClick={() => put([...l, l.at(-1) ?? '#888888'])}><Plus size={12} />Colore</button></div></div>
 }
 function Voices({ f, value, onChange }: { f: Extract<Field, { type: 'list' }>; value: any[]; onChange: (v: any[]) => void }) {
   const at = useContext(At), [open, setOpen] = useState(-1), [paste, setPaste] = useState(false), words = Object.entries(f.fields).filter(([, x]) => x.type === 'text' || x.type === 'textarea')
