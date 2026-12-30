@@ -68,3 +68,16 @@ async function video(f: File, s: MediaSettings, tell: Tell): Promise<Prepared> {
     return { main, width, height, variants: [], poster, fallback: mp4 && s.keepMp4 ? f : undefined }
   } finally { input.dispose?.() }
 }
+
+/** Una copia piccola in JPEG per l'AI che scrive il testo alternativo: basta a capire la foto e costa poco. Vale anche per gli SVG. */
+export async function vista(url: string, side = 768): Promise<string> {
+  const im = new Image(); im.crossOrigin = 'anonymous'; im.src = url; await im.decode()
+  const w0 = im.naturalWidth || side, h0 = im.naturalHeight || side, k = Math.min(1, side / Math.max(w0, h0)) * (/\.svg($|\?)/i.test(url) ? Math.max(1, side / Math.max(w0, h0)) : 1), w = Math.max(1, Math.round(w0 * k)), h = Math.max(1, Math.round(h0 * k))
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true })!; x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, w, h)
+  // il JPEG non ha trasparenza: un logo chiaro va su fondo scuro, altrimenti sparirebbe
+  const d = x.getImageData(0, 0, w, h).data; let vuoti = 0, luce = 0, pieni = 0
+  for (let i = 0; i < d.length; i += 16) if (d[i + 3] < 128) vuoti++; else { pieni++; luce += d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11 }
+  x.globalCompositeOperation = 'destination-over'; x.fillStyle = vuoti && pieni && luce / pieni > 150 ? '#2b2b2b' : '#ffffff'; x.fillRect(0, 0, w, h)
+  for (const q of [.8, .6, .4]) { const b = c.toDataURL('image/jpeg', q).split(',')[1]; if (b.length < 600_000) return b }
+  throw new Error('immagine troppo grande.')
+}

@@ -1,13 +1,13 @@
 ---
 name: patchwork
-description: Porta un sito Next.js in Patchwork, il CMS visuale. Riconosce lo stack, installa il CMS, scompone le pagine in sezioni, raccoglie palette, stili di H1, H2, H3 e testi, link e contatti, e completa a mano ciò che l'importatore non legge. Vale per qualsiasi sito Next.js, anche generato con l'AI o con una skill di clonazione. Con "aggiorna" porta il motore all'ultima versione.
+description: Porta un sito Next.js in Patchwork, il CMS visuale. Riconosce lo stack, installa il CMS, importa tutte le pagine divise nei loro pezzi, raccoglie palette, misure, griglia, immagini, stili di testo, link e contatti, e completa a mano ciò che l'importatore non legge. Vale per qualsiasi sito Next.js, anche generato con l'AI o con una skill di clonazione. Con "aggiorna" porta il motore all'ultima versione.
 argument-hint: "[indirizzo di una pagina | aggiorna | controlla]"
 disable-model-invocation: true
 ---
 Porta questo sito in Patchwork e rendilo gestibile per intero dallo studio. Richiesta: $ARGUMENTS
 
 - Vuoto: tutto il sito. Un indirizzo (`/prezzi`): solo quella pagina.
-- `aggiorna`: vai ad "Aggiornare". `controlla`: solo i passi 1 e 7, senza cambiare nulla.
+- `aggiorna`: vai ad "Aggiornare". `controlla`: solo i passi 1 e 8, senza cambiare nulla.
 
 ## Regole
 - **A schermo non deve cambiare niente.** Markup, classi, animazioni e misure restano quelle. Se un passo cambia l'aspetto, torna indietro.
@@ -22,10 +22,16 @@ Il kit sta in `~/patchwork`. Se non c'è: `git clone https://github.com/nicofior
 Lancia `node ~/patchwork/cms/scripts/stack.mjs`. Leggi le righe con ✗: se dice che non può lavorarci (Pages Router, Vite, Astro, HTML, `output: 'export'`), fermati, spiegami cosa manca e proponi come arrivarci. Le righe con ! sono cose da tenere presenti nei passi dopo.
 
 ## 2. Una foto di partenza
-Installa le dipendenze, fai la build e salva uno screenshot intero di ogni pagina a 1280 e 390 px, con le animazioni ferme. È il confronto del passo 7. Se la build fallisce già ora, dimmelo prima di andare avanti.
+Installa le dipendenze, fai la build e salva uno screenshot intero di ogni pagina a 1280 e 390 px, con le animazioni ferme. È il confronto del passo 8. Se la build fallisce già ora, dimmelo prima di andare avanti.
 
 ## 3. Installa e importa
 `node ~/patchwork/install.mjs . --senza-sezioni`, poi le dipendenze, poi `npm run cms:importa -- --json`. Se l'installazione stampa "Da fare a mano", fallo prima di importare.
+
+L'importatore sceglie da solo come portare il sito, e lo scrive nel resoconto:
+- **a sezioni**: ogni sezione è un blocco suo, che si sposta e si duplica;
+- **intero**: la pagina resta com'è e i suoi pezzi sono nel Navigator. Succede quando i componenti sono uno dentro l'altro, i contenuti stanno in file di dati o c'è un indirizzo variabile (`[slug]`, che diventa una collezione). È il caso normale dei siti con molte animazioni: non spezzarli a mano.
+
+Prima di andare avanti controlla che ci sia tutto. Confronta le pagine in `app/` con quelle dello studio, le immagini di `public/` con quelle in File, telefono, email e social con i Contatti, le variabili e la griglia del CSS con Palette, Misure e Griglia. Se manca qualcosa che nel codice c'è, è un difetto del kit: dimmi quale file e quale riga.
 
 Dal risultato ricava la lista di lavoro:
 
@@ -38,7 +44,9 @@ Dal risultato ricava la lista di lavoro:
 | `link` con stato `rotto` o `vuoto` | passo 6 |
 
 ## 4. Le sezioni rimaste
-Per ognuna segui `.claude/commands/cms-adatta.md`, punti da 1 a 5: diventa un blocco suo in `blocks/`, dichiarato in `blocks/index.ts` con `defineBlock`. Non toccare quelle già fatte.
+Se il sito è entrato **intero**, qui c'è poco da fare: guarda l'elenco di ciò che è rimasto nel codice e portalo in un file di dati solo se il cliente deve cambiarlo. Una parola che il codice confronta (`if (tipo === 'Featured')`) lasciala stare. Dai nomi chiari ai pezzi e ai campi in `blocks/importati/index.ts` (`gruppo` e `label`), poi vai al passo 5.
+
+Se è entrato **a sezioni**, per ognuna di quelle rimaste segui `.claude/commands/cms-adatta.md`, punti da 1 a 5: diventa un blocco suo in `blocks/`, dichiarato in `blocks/index.ts` con `defineBlock`. Non toccare quelle già fatte.
 
 - **Pagine con una logica loro** (`usa "x", calcolato nella pagina`): stato, ref e animazioni sono scritti nella pagina e servono a più sezioni. Se una cosa serve a una sezione sola, spostala dentro il suo blocco. Se serve a più sezioni (scroll morbido, transizioni, un preloader), mettila in un componente senza grafica dichiarato come blocco, oppure nel layout, e collega le sezioni con un evento o un attributo `data-`. Prova l'animazione dopo ogni spostamento: è il punto in cui si rompe più facilmente.
 - **Sezioni fatte di altri componenti** (`non ha testi, link o immagini scritti nel codice`): i testi stanno più in basso o in un file di dati. Portali su, come campi del blocco, e passali ai componenti interni come props.
@@ -64,13 +72,21 @@ L'importatore ha già dato un nome ai colori e agli stili di testo. Qui si siste
 - Telefono, email, indirizzo e social vanno nei contatti (`set_contact`), e i link li usano con `contact:id`.
 - Moduli e statistiche: `.claude/commands/cms-adatta.md`, punti 9 e 10.
 
-## 7. Controlla
+## 7. SEO e GEO
+Quelli del sito non si importano: si rifanno nel CMS. Finché non si attiva, online restano quelli di prima; con `--attiva` su tutte le pagine escono dal codice (copia in `blocks/importati/originali`).
+
+Prima di attivare, prepara dallo studio o con i tool MCP titolo e descrizione di ogni pagina, usando solo fatti scritti nel sito, e mostrameli. Senza descrizioni il controllo segna un errore per pagina: è giusto così.
+
+### Testi alternativi
+In **Immagini** ci sono tutte le foto con il loro testo. Dopo l'importazione dimmi quante ne sono senza e proponimi `/cms-alt`, che le guarda e scrive i testi in bozza, da rileggere. Non lanciarlo senza il mio sì: su un sito grande sono molte foto. Dove il codice aveva già un testo, resta quello finché non ne scrivo uno.
+
+## 8. Controlla
 1. `npm run cms:sezioni` deve rispondere che tutte le sezioni sono nel CMS.
 2. Typecheck, lint e build come li fa il sito.
 3. Chiedimi il sì per `npm run cms:importa -- --attiva`. Poi rifai gli screenshot del passo 2 e confrontali: differenze visibili vanno corrette, non spiegate.
-4. Apri `/studio` e prova: cambia un titolo cliccandolo, aggiungi una voce a un elenco, cambia un colore della palette e un H2. Poi annulla tutto.
+4. Apri `/studio`. Ogni pagina deve vedersi per intero, non solo il menu, a 1280 e a 390 px. Poi prova: cambia un titolo cliccandolo (anche uno animato), clicca un pezzo nel Navigator e guarda che la pagina ci arrivi, cambia una foto, un contatto e un colore della palette. Poi annulla tutto.
 
-## 8. Dimmi com'è andata
+## 9. Dimmi com'è andata
 Breve, in quest'ordine: pagine e sezioni gestibili; cosa resta nel codice e perché; colori e stili di testo trovati; link senza destinazione; cosa devo decidere io. Se il sito nasce da una clonazione, ricordami testi, foto, loghi e marchi non miei da sostituire prima di metterlo online.
 
 ## Aggiornare

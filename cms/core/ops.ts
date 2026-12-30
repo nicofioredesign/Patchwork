@@ -1,3 +1,4 @@
+import { gemelle, scambia } from './images.ts'
 import { familyOf, fontChoices } from './fonts.ts'
 import type { Folder, Goal, CField, CItem, Collection, ListSource, Asset, CmsDoc, CmsNode, CmsPage, Motion, Schema, FontFamily, Locale, SharedStyle, Styles, Token, TypeStyle, Contact } from './types.ts'
 import { FOLDER_NAME } from './folders.ts'
@@ -43,7 +44,8 @@ export type Op =
   | { op: 'class.update'; id: string; name?: string; styles?: Styles }
   | { op: 'class.delete'; id: string }
   | { op: 'asset.add'; asset: Asset }
-  | { op: 'asset.update'; id: string; alt?: string; name?: string; /** null = centro */ focus?: [number, number] | null }
+  | { op: 'asset.replace'; id: string; /** il file che prende il suo posto in tutto il sito */ by: string }
+  | { op: 'asset.update'; id: string; alt?: string; /** immagine senza significato: niente testo */ deco?: boolean; /** testo proposto dall'AI, da rileggere */ ai?: boolean; name?: string; /** null = centro */ focus?: [number, number] | null }
   | { op: 'asset.move'; ids: string[]; /** null = fuori da ogni cartella */ folder: string | null }
   | { op: 'asset.delete'; id: string }
   | { op: 'folder.set'; /** nuova, rinominata o spostata */ folder: Folder }
@@ -329,6 +331,8 @@ function apply(doc: CmsDoc, o: Op, schema?: Schema): CmsDoc {
       if (kids.length && !o.deep) fail(`"${p.title}" ha ${kids.length === 1 ? 'una sottopagina' : `${kids.length} sottopagine`}: spostale oppure elimina tutto insieme.`)
       const gone = new Set([p, ...kids]), slugs = new Set([...gone].map(x => x.slug))
       doc.pages = doc.pages.filter(x => !gone.has(x))
+      // senza la sua pagina la manutenzione non si vede: lasciarla accesa svuoterebbe solo la sitemap
+      if (doc.site.closed && !doc.pages.some(x => x.utility === 'closed')) delete doc.site.closed
       doc.redirects = doc.redirects.filter(r => !slugs.has(r.to))
       return doc
     }
@@ -452,9 +456,24 @@ function apply(doc: CmsDoc, o: Op, schema?: Schema): CmsDoc {
     case 'asset.add': doc.assets = [o.asset, ...doc.assets.filter(a => a.id !== o.asset.id)]; return doc
     case 'asset.update': {
       const a = doc.assets.find(x => x.id === o.id) ?? fail('File non trovato.') as never
-      if (o.alt !== undefined) a.alt = o.alt
+      if ((o.alt !== undefined && typeof o.alt !== 'string') || (o.deco !== undefined && typeof o.deco !== 'boolean')) fail('Testo alternativo non valido.')
+      if (o.alt !== undefined || o.deco !== undefined || o.ai !== undefined) {
+        // le altre misure della stessa foto hanno lo stesso testo
+        const g = gemelle(doc.assets), c = g.get(a.id)
+        for (const x of c ? doc.assets.filter(y => g.get(y.id) === c) : [a]) {
+          // un testo scritto a mano è già riletto; un testo vero toglie il segno di decorativa
+          if (o.alt !== undefined) { x.alt = o.alt; delete x.ai; if (o.alt) delete x.deco }
+          if (o.deco !== undefined) { if (o.deco) x.deco = true; else delete x.deco; delete x.ai }
+          if (o.ai !== undefined) { if (o.ai === true) x.ai = true; else delete x.ai }
+        }
+      }
       if (o.name !== undefined) a.name = o.name
       if (o.focus !== undefined) { if (o.focus && (a.type !== 'image' || !focusOk(o.focus))) fail('Il punto focale è una coppia di percentuali tra 0 e 100, solo per le immagini.'); if (!o.focus || (o.focus[0] === 50 && o.focus[1] === 50)) delete a.focus; else a.focus = [o.focus[0], o.focus[1]] }
+      return doc
+    }
+    case 'asset.replace': {
+      const a = doc.assets.find(x => x.id === o.id) ?? fail('File non trovato.') as never, b = doc.assets.find(x => x.id === o.by) ?? fail('File non trovato.') as never
+      if (a.type !== b.type) fail('Il nuovo file deve essere dello stesso tipo.'); if (a.id !== b.id) scambia(doc, a.url, b.url)
       return doc
     }
     case 'asset.move': {
@@ -478,7 +497,7 @@ function apply(doc: CmsDoc, o: Op, schema?: Schema): CmsDoc {
       for (const a of doc.assets) if (a.folder === f.id) { if (up) a.folder = up; else delete a.folder }
       if (!doc.folders.length) delete doc.folders; return doc
     }
-    case 'asset.delete': doc.assets = doc.assets.filter(a => a.id !== o.id); return doc
+    case 'asset.delete': doc.assets = doc.assets.filter(a => a.id !== o.id); prune(doc); return doc
     case 'plugin.set': {
       const cur = doc.plugins[o.id] ?? { on: false, options: {} }
       doc.plugins[o.id] = { on: o.on ?? cur.on, options: { ...cur.options, ...o.options } }

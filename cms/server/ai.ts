@@ -1,5 +1,6 @@
 import type { Ask } from '../core/translate.ts'
 import { ASSISTANT, ASSISTANT_TOOLS } from '../core/agent.ts'
+import type { Guarda } from '../core/images.ts'
 import { AuthError } from './auth.ts'
 
 /** Il modello che traduce e che fa da assistente. La chiave resta sul server e non arriva mai al browser.
@@ -27,14 +28,22 @@ async function call(claude: () => object, other: () => object, ms: number): Prom
 const TOO_LONG = ['max_tokens', 'length', 'model_context_window_exceeded']
 
 export const ask: Ask = async (system, user) => {
-  const d = await call(() => ({ max_tokens: 16_000, system, messages: [{ role: 'user', content: user }], output_config: { format: { type: 'json_schema', schema: SCHEMA } } }), () => ({ messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }), 90_000), base = !!process.env.CMS_AI_URL
-  const stop = base ? d?.choices?.[0]?.finish_reason : d?.stop_reason
-  if (TOO_LONG.includes(stop)) throw new AuthError('Il testo è troppo lungo per una sola richiesta.', 502)
-  if (['refusal', 'schema_enforcement_failed', 'content_filter'].includes(stop)) throw new AuthError('Il modello non ha tradotto questo testo.', 502)
+  const d = await call(() => ({ max_tokens: 16_000, system, messages: [{ role: 'user', content: user }], output_config: { format: { type: 'json_schema', schema: SCHEMA } } }), () => ({ messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }), 90_000)
+  return answer(d, 'Il modello non ha tradotto questo testo.', 502)
+}
+/** Il testo della risposta, o il motivo per cui non c'è. */
+function answer(d: any, refused: string, status: number): string {
+  const base = !!process.env.CMS_AI_URL, stop = base ? d?.choices?.[0]?.finish_reason : d?.stop_reason
+  if (TOO_LONG.includes(stop)) throw new AuthError('Il testo è troppo lungo per una sola richiesta.', status)
+  if (['refusal', 'schema_enforcement_failed', 'content_filter'].includes(stop)) throw new AuthError(refused, status)
   const text = base ? d?.choices?.[0]?.message?.content : d?.content?.filter((c: any) => c.type === 'text').map((c: any) => c.text).join('')
   if (typeof text !== 'string' || !text) throw new AuthError('Il modello ha risposto senza testo.', 502)
   return text
 }
+/** Guarda le foto e risponde. Serve un modello che legge le immagini. */
+export const look: Guarda = async (system, l) => answer(await call(
+  () => ({ max_tokens: 16_000, system, messages: [{ role: 'user', content: l.flatMap(x => [{ type: 'text', text: x.testo }, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: x.data } }]) }], output_config: { format: { type: 'json_schema', schema: SCHEMA } } }),
+  () => ({ messages: [{ role: 'system', content: `${system}\nAnswer only with JSON: {"items":[{"id":1,"text":"..."}]}` }, { role: 'user', content: l.flatMap(x => [{ type: 'text', text: x.testo }, { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${x.data}` } }]) }], response_format: { type: 'json_schema', json_schema: { name: 'alt', strict: true, schema: SCHEMA } } }), 90_000), 'Il modello non ha descritto questa immagine.', 422)
 
 /* ---------- L'assistente: un passo alla volta. Il ciclo sta nello studio, che esegue gli strumenti sulla bozza ---------- */
 export interface Msg { role: 'user' | 'assistant'; content: any[] }

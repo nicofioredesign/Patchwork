@@ -1,9 +1,9 @@
 import { type CSSProperties, lazy, Suspense, useEffect, useMemo, useState, type DragEvent } from 'react'
-import { Contact as ContactIcon, ALargeSmall, TriangleAlert, GalleryVertical, Images, ChevronRight, Code2, Component as ComponentIcon, Copy, FileText, Heading, Image as ImageIcon, Link2, Minus, MousePointerClick, Pencil, Play, Plus, Square, Trash2, Type, Upload, Video, Rows3, Columns3, Grid3x3, Box as BoxIcon, PanelTop, Sparkles, Zap, type LucideIcon, Folder, House, Search, SlidersHorizontal, Construction, Database, FileX, LayoutTemplate, AlignLeft, MessageCircleQuestion, Languages as LanguagesIcon } from 'lucide-react'
+import { Contact as ContactIcon, ALargeSmall, TriangleAlert, GalleryVertical, Images, ChevronRight, Code2, Component as ComponentIcon, Copy, FileText, Heading, Image as ImageIcon, Link2, Film, SquareDashed, Minus, MousePointerClick, Pencil, Play, Plus, Square, Trash2, Type, Upload, Video, Rows3, Columns3, Grid3x3, Box as BoxIcon, PanelTop, Sparkles, Zap, type LucideIcon, Folder, House, Search, SlidersHorizontal, Construction, Database, FileX, LayoutTemplate, AlignLeft, MessageCircleQuestion, Languages as LanguagesIcon } from 'lucide-react'
 import type { Asset, BlockSchema, CmsDoc, CmsNode, CmsPage, Token } from '../core/types.ts'
 import { auditPage, auditSite } from '../core/audit.ts'
 import { descendants, pageOptions, pageTree, parentOf, parentPath, segment, type PageNode } from '../core/pages.ts'
-import { cloneNode, collectLinks, countInstances, linkState, uid } from '../core/ops.ts'
+import { find, cloneNode, collectLinks, countInstances, linkState, uid } from '../core/ops.ts'
 import { Check, FieldInput, Focus, Row, Sel, Switch, thumb, Txt } from './fields.tsx'
 import { FontPicker } from './fonts.tsx'
 import { plain } from '../core/rich.ts'
@@ -28,6 +28,7 @@ import { studio, useStudio, type Panel } from './state.ts'
 const Stats = lazy(() => import('./stats.tsx').then(m => ({ default: m.Stats })))
 const Typography = lazy(() => import('./typography.tsx').then(m => ({ default: m.Typography })))
 const Files = lazy(() => import('./files.tsx').then(m => ({ default: m.Files })))
+const ImagesPanel = lazy(() => import('./images.tsx').then(m => ({ default: m.ImagesPanel })))
 const GridPanel = lazy(() => import('./grid.tsx').then(m => ({ default: m.GridPanel })))
 const Assistant = lazy(() => import('./assistant.tsx').then(m => ({ default: m.Assistant })))
 const Collections = lazy(() => import('./collections.tsx').then(m => ({ default: m.Collections }))), LanguagesPanel = lazy(() => import('./languages.tsx').then(m => ({ default: m.LanguagesPanel }))), Access = lazy(() => import('./access.tsx').then(m => ({ default: m.Access }))), Settings = lazy(() => import('./settings.tsx').then(m => ({ default: m.Settings }))), SeoPanel = lazy(() => import('./seo.tsx').then(m => ({ default: m.SeoPanel }))), Plans = lazy(() => import('./publish.tsx').then(m => ({ default: m.Plans })))
@@ -40,12 +41,12 @@ export const dragProps = (label: string, node: () => CmsNode, pic = false) => ({
   // il messaggio di rilascio dal canvas può arrivare dopo la fine del trascinamento
   onDragEnd: () => { const d = studio.drag; setTimeout(() => { if (studio.drag === d) studio.drag = null }, 400) },
 })
-export const TITLES: Record<Panel, string> = { add: 'Aggiungi', pages: 'Pagine', tree: 'Navigator', components: 'Componenti', palette: 'Palette globale', type: 'Tipografia', grid: 'Griglia e righelli', files: 'File', contacts: 'Contatti', links: 'Link', seo: 'SEO, AEO e GEO', languages: 'Lingue', collections: 'Collezioni', stats: 'Statistiche', check: 'Controllo', plugins: 'Plugin', history: 'Versioni', access: 'Account e accessi', settings: 'Impostazioni', assistant: 'Assistente' }
+export const TITLES: Record<Panel, string> = { add: 'Aggiungi', pages: 'Pagine', tree: 'Navigator', components: 'Componenti', palette: 'Palette globale', type: 'Tipografia', grid: 'Griglia e righelli', files: 'File', images: 'Immagini', contacts: 'Contatti', links: 'Link', seo: 'SEO, AEO e GEO', languages: 'Lingue', collections: 'Collezioni', stats: 'Statistiche', check: 'Controllo', plugins: 'Plugin', history: 'Versioni', access: 'Account e accessi', settings: 'Impostazioni', assistant: 'Assistente' }
 
 export function LeftPanel() {
   const { panel, doc } = useStudio()
   if (!panel || !doc) return null
-  const W = { collections: Collections, languages: LanguagesPanel, access: Access, settings: Settings, stats: Stats }[panel as 'access']
+  const W = { collections: Collections, languages: LanguagesPanel, access: Access, settings: Settings, stats: Stats, images: ImagesPanel }[panel as 'access']
   if (W) return <Suspense fallback={<section className="settings" aria-label={TITLES[panel]} />}><W /></Suspense>
   const P = { assistant: Assistant, add: Add, pages: Pages, tree: Tree, components: Components, palette: Palette, type: Typography, grid: GridPanel, files: Files, contacts: Contacts, links: Links, seo: SeoPanel, check: CheckPanel, plugins: Plugins, history: History }[panel as 'add']
   return <section className="left" aria-label={TITLES[panel]}><h2>{TITLES[panel]}</h2><div className="scroll"><Suspense><P /></Suspense></div></section>
@@ -54,10 +55,10 @@ export function LeftPanel() {
 function Add() {
   const { schema, doc } = useStudio(), [q, setQ] = useState('')
   const ok = (l: string) => l.toLowerCase().includes(q.trim().toLowerCase())
-  const blocks = schema.blocks.filter(b => ok(b.label) && (b.group !== 'Collezioni' || shown(doc!, 'collections')) && (b.type !== 'languages' || shown(doc!, 'languages')) && (!b.plugin || doc!.plugins[b.plugin]?.on))
+  const blocks = schema.blocks.filter(b => ok(b.label) && !b.intero && b.area !== 'shell' && (b.group !== 'Collezioni' || shown(doc!, 'collections')) && (b.type !== 'languages' || shown(doc!, 'languages')) && (!b.plugin || doc!.plugins[b.plugin]?.on))
   // prima le sezioni scritte per questo sito, poi gli elementi base
   const groups = [...new Set([...blocks.filter(b => !b.primitive), ...blocks].map(b => b.group))]
-  const comps = doc!.components.filter(c => ok(c.name))
+  const comps = doc!.components.filter(c => ok(c.name) && !fisso(c.root))
   const Item = ({ label, icon: I, make }: { label: string; icon: LucideIcon; make: () => CmsNode }) => <button className="tile" {...dragProps(label, make)} onClick={() => studio.insert(make())}><I size={20} strokeWidth={1.5} /><span>{label}</span></button>
   return <>
     <div className="sec"><input type="search" placeholder="Cerca un elemento" aria-label="Cerca un elemento" value={q} onChange={e => setQ(e.target.value)} /><p className="help">Clicca per aggiungere, o trascina sulla pagina.</p></div>
@@ -181,24 +182,44 @@ function PageSettings({ p, origin, copy, sub }: { p: CmsPage; origin: string; su
     {ask && <div className="ask"><p>Eliminare {p.title}?{kids.length > 0 && ` Se ne ${kids.length === 1 ? 'va anche' : 'vanno anche'} ${n}: per tenerle, spostale prima.`} Puoi sempre annullare.</p><div className="btns"><button className="btn" onClick={() => setAsk(false)}>Annulla</button><button className="btn pri" onClick={del}>{kids.length ? 'Elimina tutto' : 'Elimina'}</button></div></div>}
   </div>
 }
+/** Menu, contatti e dati comuni di un sito importato intero: stanno fuori dalle pagine, ma si vedono in tutte. */
+const fisso = (n: CmsNode) => studio.block(n.type)?.area === 'shell'
+interface Part { /** nodo a cui appartiene, se non è quello in cui si vede */ of?: string; path: string; label: string; pic: boolean; deep: number; /** pezzo della pagina a cui appartiene */ g?: string; /** collezione da cui arriva */ coll?: string; icon?: 'link' | 'film' }
 /** Una sezione scritta a codice è un blocco solo, ma dentro ha titoli, testi, foto e voci: qui si vedono tutti. */
-function partsOf(n: CmsNode): { path: string; label: string; pic: boolean; deep: number }[] {
+function partsOf(n: CmsNode): Part[] {
   const b = studio.block(n.type); if (!b || b.container || n.type === 'component' || (b.primitive && n.type !== 'faq')) return []
   const vals = valuesOf(studio.s.doc!, studio.s.schema, { id: n.id }), text = (v: unknown, l: string) => typeof v === 'string' && v.trim() ? plain(v).slice(0, 40) : l
-  return Object.entries(b.fields).flatMap(([k, f]) => f.type === 'text' || f.type === 'textarea' ? [{ path: k, label: text(vals[k], f.label), pic: false, deep: 0 }] : f.type === 'image' ? [{ path: k, label: f.label, pic: true, deep: 0 }]
-    : f.type === 'list' && !n.lists?.[k] ? (vals[k] ?? []).slice(0, 40).flatMap((v: any, i: number) => { const main = f.itemLabel ?? Object.entries(f.fields).find(([, x]) => x.type === 'text' || x.type === 'textarea')?.[0]; return main ? [{ path: `${k}.${i}.${main}`, label: text(v[main], `${f.label} ${i + 1}`), pic: false, deep: 1 }] : [] }) : [])
+  const l: Part[] = Object.entries(b.fields).flatMap(([k, f]): Part[] => { const p = (x: Omit<Part, 'path' | 'g'> & { path?: string }): Part => ({ path: k, g: f.gruppo, ...x })
+    if (k === 'cmsSlug') return []
+    if (f.type === 'text' || f.type === 'textarea') return [p({ label: text(vals[k], f.label), pic: false, deep: 0 })]
+    if (f.type === 'image') return [p({ label: vals[k]?.alt || f.label, pic: true, deep: 0 })]
+    if (b.intero && f.type === 'video') return [p({ label: f.label, pic: false, deep: 0, icon: 'film' })]
+    if (b.intero && f.type === 'link') return [p({ label: linkName(vals[k]?.href, f.label), pic: false, deep: 0, icon: 'link' })]
+    if (f.type !== 'list') return []
+    if (n.lists?.[k]) return b.intero ? [p({ label: f.label, pic: false, deep: 0, coll: n.lists[k].collection })] : []
+    return (vals[k] ?? []).slice(0, b.intero ? 80 : 40).flatMap((v: any, i: number) => { const main = f.itemLabel ?? Object.entries(f.fields).find(([, x]) => x.type === 'text' || x.type === 'textarea')?.[0], shot = !main && b.intero ? Object.entries(f.fields).find(([, x]) => x.type === 'image')?.[0] : null; return main || shot ? [p({ path: `${k}.${i}.${main ?? shot}`, label: text(main && v[main], `${f.label} ${i + 1}`), pic: !!shot, deep: 1 })] : [] }) })
+  if (!b.intero) return l
+  // i pezzi seguono la pagina: prima quello che si incontra prima
+  const at = (g?: string) => Math.min(...l.filter(x => x.g === g).map(x => studio.s.ordine[`${n.id}|${x.path}`] ?? 1e6)), gs = [...new Set(l.map(x => x.g))].map(g => ({ g, a: at(g) })).sort((x, y) => x.a - y.a)
+  const mine = gs.flatMap(({ g }) => l.filter(x => x.g === g)); if (fisso(n)) return mine
+  // ciò che la pagina mostra ma sta nei dati comuni: i progetti, i contatti
+  const out: Part[] = [], had = new Set<string>()
+  for (const k of studio.s.visti[n.id] ?? []) { const [id, path] = k.split('|'), o = find(studio.s.doc!, id)?.node; if (!o) continue; const head = path.split('.').slice(0, 2).join('.'), p = partsOf(o).find(x => x.path === path || x.path === path.split('.')[0] || (x.deep > 0 && x.path.startsWith(head + '.'))); if (p && !had.has(id + p.path)) { had.add(id + p.path); out.push({ ...p, of: id }) } }
+  return [...mine, ...out]
 }
+const linkName = (h: string | undefined, l: string) => { const c = h && contactOf(studio.s.doc!, h); return c ? c.label || contactText(c) : l }
 function Tree() {
-  const keys = useTree(), s = useStudio(), root = studio.root(), [shut, setShut] = useState<Set<string>>(new Set())
+  const keys = useTree(), s = useStudio(), root = studio.root(), [shut, setShut] = useState<Set<string>>(new Set()), [wide, setWide] = useState<Set<string>>(new Set())
   useEffect(() => { document.querySelector('.tree [aria-selected=true]')?.scrollIntoView({ block: 'nearest' }) }, [s.sel])
   const at = new Map<string, { n: CmsNode; up: CmsNode | null; i: number; d: number }>(), index = (n: CmsNode, up: CmsNode | null, i: number, d: number) => { at.set(n.id, { n, up, i, d }); n.children?.forEach((k, j) => index(k, n, j, d + 1)) }; if (root) index(root, null, 0, 0)
+  const fissi = s.view.kind === 'page' ? s.doc!.components.map(c => c.root).filter(fisso) : []; fissi.forEach(n => index(n, null, 0, 0))
   const opened = (id: string) => setShut(s => { const x = new Set(s); x.delete(id); return x }), pad = (d: number) => 8 + d * 14
   const voice = (key: string) => { const [id, path] = key.split('|'); return path ? entryOf(s.doc!, s.schema, id, null, path) : null }, vname = (e: Entry, i: number, id: string) => partsOf(at.get(id)!.n).find(p => p.path.startsWith(`${e.list}.${i}.`))?.label ?? `voce ${i + 1}`
   const dnd = useDrag({
     name: k => { if (s.lock || s.role === 'view') return null; const [id, path] = k.split('|'), e = path && !s.locale ? voice(k) : null; return path ? e && e.items.length > 1 ? vname(e, e.index, id) : null : at.get(id)?.up ? studio.label(at.get(id)!.n) : null },
     open: opened,
     spot: (from, over, y, x) => {
-      const [id, path] = over.split('|'), t = at.get(id); if (!t) return null
+      const [id, path] = over.split('|'), t = at.get(id); if (!t || (fisso(t.n) && !from.includes('|'))) return null
       if (from.includes('|')) { // una voce si sposta solo nel suo elenco
         const e = voice(from), o = path && id === from.split('|')[0] ? voice(over) : null; if (!e || !o || o.list !== e.list) return null
         const slot = o.index + (y < .5 ? 0 : 1), to = slot > e.index ? slot - 1 : slot; if (to === e.index) return null
@@ -221,15 +242,21 @@ function Tree() {
   })
   if (!root) return null
   const line = (key: string) => { const { over, ...r } = dnd.row(key) as ReturnType<typeof dnd.row> & { over?: number }; return { r, v: { '--in': over === undefined ? undefined : over + 'px' } as CSSProperties } }
+  const part = (n: CmsNode, d: number, x: Part, free: boolean) => { const id = x.of ?? n.id, k = `${id}|${x.path}`, { r, v } = line(k), I = x.coll ? Database : x.pic ? ImageIcon : x.icon === 'link' ? Link2 : x.icon === 'film' ? Film : Type
+    return <div key={x.path} className="node part" role="treeitem" aria-level={d + 2 + x.deep} {...r} aria-selected={s.sel === id && s.path === x.path} style={{ paddingLeft: pad(d + 1 + x.deep), ...v }}><span className="tw" /><button className="grow" onClick={() => { if (x.coll) return studio.openItem(x.coll); studio.set({ sel: id, inner: null, path: x.pic && !studio.block(n.type)?.intero ? null : x.path, tab: 'content' }); studio.post({ t: 'scroll', id, path: x.path }) }}><I size={12} /><span>{x.label}</span></button>{free && x.deep > 0 && !s.locale && <Grip />}</div> }
+  /** I pezzi di una pagina importata intera: Testata, Prezzi, Domande… ognuno con i suoi testi dentro. */
+  const rows = (n: CmsNode, d: number, parts: Part[], free: boolean) => { const gs = [...new Set(parts.map(x => x.g))]; if (gs.length < 2) return parts.map(x => part(n, d, x, free))
+    return gs.map(g => { const l = parts.filter(x => x.g === g), k = `${n.id}#${g}`, mine = !!s.path && l.some(x => (x.of ?? n.id) === s.sel && (x.path === s.path || (x.deep > 0 && s.path!.startsWith(x.path.split('.').slice(0, 2).join('.') + '.')))), on = wide.has(k) !== mine, flip = () => { const x = new Set(wide); x.has(k) ? x.delete(k) : x.add(k); setWide(x) }
+      return <div key={k}><div className="node" role="treeitem" aria-level={d + 2} aria-expanded={on} aria-selected={false} style={{ paddingLeft: pad(d + 1) }}><button className="tw" aria-label={on ? 'Chiudi' : 'Apri'} onClick={flip}><ChevronRight size={12} className={on ? 'turn' : ''} /></button><button className="grow" onClick={() => { if (!on) flip(); studio.post({ t: 'scroll', id: l[0].of ?? n.id, path: l[0].path }) }}><SquareDashed size={13} /><span>{g ?? 'Altro'}</span></button><small>{l.length}</small></div>{on && l.map(x => part(n, d + 1, x, free))}</div> }) }
   const render = (n: CmsNode, d: number, parent: CmsNode | null): React.ReactNode => {
     const I = iconOf(n.type), kids = n.children ?? [], parts = partsOf(n), more = kids.length > 0 || parts.length > 0, { r, v } = line(n.id), free = !s.lock && s.role !== 'view'
     return <div key={n.id}><div className="node" role="treeitem" aria-level={d + 1} aria-expanded={more ? !shut.has(n.id) : undefined} aria-selected={s.sel === n.id && !s.path} data-comp={n.type === 'component' || undefined} {...r} style={{ paddingLeft: pad(d), ...v }}>
       {more ? <button className="tw" aria-label={shut.has(n.id) ? 'Apri' : 'Chiudi'} onClick={() => { const x = new Set(shut); x.has(n.id) ? x.delete(n.id) : x.add(n.id); setShut(x) }}><ChevronRight size={12} className={shut.has(n.id) ? '' : 'turn'} /></button> : <span className="tw" />}
       <button className="grow" onClick={() => studio.select(n.id, true)}><I size={13} /><span>{studio.label(n)}</span></button>
       {n.motion?.length ? <Zap size={11} aria-label="Ha interazioni" /> : null}{n.hidden?.[s.device] ? <small>nascosto</small> : null}{free && parent && <Grip />}
-    </div>{!shut.has(n.id) && kids.map(k => render(k, d + 1, n))}{!shut.has(n.id) && parts.map(x => { const k = `${n.id}|${x.path}`, { r, v } = line(k); return <div key={x.path} className="node part" role="treeitem" aria-level={d + 2 + x.deep} {...r} aria-selected={s.sel === n.id && s.path === x.path} style={{ paddingLeft: pad(d + 1 + x.deep), ...v }}><span className="tw" /><button className="grow" onClick={() => { studio.set({ sel: n.id, inner: null, path: x.pic ? null : x.path, tab: 'content' }); studio.post({ t: 'scroll', id: n.id, path: x.path }) }}>{x.pic ? <ImageIcon size={12} /> : <Type size={12} />}<span>{x.label}</span></button>{free && x.deep > 0 && !s.locale && <Grip />}</div> })}</div>
+    </div>{!shut.has(n.id) && kids.map(k => render(k, d + 1, n))}{!shut.has(n.id) && rows(n, d, parts, free)}</div>
   }
-  return <><div className="tree" {...keys} {...dnd.box} aria-label="Navigator">{render(root, 0, null)}</div>{dnd.ghost}</>
+  return <><div className="tree" {...keys} {...dnd.box} aria-label="Navigator">{render(root, 0, null)}{fissi.length > 0 && <><h3 className="tree-h">In tutte le pagine</h3>{fissi.map(n => render(n, 0, null))}</>}</div>{dnd.ghost}</>
 }
 
 function Components() {
@@ -238,7 +265,7 @@ function Components() {
   return <>
     <div className="sec">{name === null ? <button className="btn pri" disabled={!can} onClick={() => setName(studio.label(hit!.node))}><Plus size={13} />Crea dalla selezione</button> : <form className="inline" onSubmit={e => { e.preventDefault(); if (name.trim()) studio.toComponent(name.trim()); setName(null) }}><input autoFocus aria-label="Nome del componente" value={name} onChange={e => setName(e.target.value)} /><button className="btn pri">Crea</button></form>}
       {!can && <p className="help">Seleziona un elemento della pagina per trasformarlo in componente.</p>}</div>
-    <div className="rows">{doc!.components.map(c => { const n = countInstances(doc!, c.id); return <div className="line" key={c.id} aria-current={view.kind === 'component' && view.id === c.id || undefined}>
+    <div className="rows">{doc!.components.filter(c => !fisso(c.root)).map(c => { const n = countInstances(doc!, c.id); return <div className="line" key={c.id} aria-current={view.kind === 'component' && view.id === c.id || undefined}>
       <button className="grow" {...dragProps(c.name, () => studio.makeInstance(c.id))} title="Clicca per inserirlo, o trascinalo" onClick={() => studio.insert(studio.makeInstance(c.id))}><ComponentIcon size={14} /><span>{c.name}<small>{n === 1 ? '1 istanza' : `${n} istanze`}</small></span></button>
       <button className="ic" title="Modifica" aria-label={`Modifica ${c.name}`} onClick={() => studio.open({ kind: 'component', id: c.id }, c.root.id)}><Pencil size={13} /></button>
       <button className="ic" title={n ? 'Ancora in uso' : 'Elimina'} aria-label={`Elimina ${c.name}`} disabled={!!n} onClick={() => { if (view.id === c.id) studio.open({ kind: 'page', id: doc!.pages[0].id }); studio.run([{ op: 'component.delete', id: c.id }]) }}><Trash2 size={13} /></button></div> })}</div>

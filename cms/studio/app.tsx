@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Bot, ChartNoAxesColumn, Contact, ALargeSmall, Blocks, SquareSplitHorizontal, Languages as LanguagesIcon, Database, Moon, Sun, UsersRound, ArrowLeft, Lock, LockOpen, Component as ComponentIcon, FileText, FolderOpen, History as HistoryIcon, Link2, ListTree, Monitor, Palette as PaletteIcon, Play, Plus, Puzzle, Redo2, Search, Settings, SlidersHorizontal, Smartphone, Square, Tablet, ShieldCheck, Tv, Undo2, Ruler, type LucideIcon } from 'lucide-react'
+import { Bot, ChartNoAxesColumn, Contact, ALargeSmall, Blocks, SquareSplitHorizontal, Languages as LanguagesIcon, Database, Moon, Sun, UsersRound, ArrowLeft, Lock, LockOpen, Component as ComponentIcon, FileText, Images, FolderOpen, History as HistoryIcon, Link2, ListTree, Monitor, Palette as PaletteIcon, Play, Plus, Puzzle, Redo2, Search, Settings, SlidersHorizontal, Smartphone, Square, Tablet, ShieldCheck, Tv, Undo2, Ruler, type LucideIcon } from 'lucide-react'
 import { BREAKPOINTS } from '../core/types.ts'
 import { find } from '../core/ops.ts'
 import { openSettings, until } from './common.ts'
@@ -19,11 +19,11 @@ import { peerColor, studio, useStudio, type S, type Device, type Panel } from '.
 
 const HeatBar = lazy(() => import('./stats.tsx').then(m => ({ default: m.HeatBar })))
 const Publish = lazy(() => import('./publish.tsx').then(m => ({ default: m.Publish })))
-const RAIL: ([Panel, LucideIcon] | null)[] = [['add', Plus], ['pages', FileText], ['collections', Database], ['tree', ListTree], ['components', ComponentIcon], null, ['palette', PaletteIcon], ['type', ALargeSmall], ['grid', Ruler], ['files', FolderOpen], null, ['contacts', Contact], ['links', Link2], ['seo', Search], ['languages', LanguagesIcon], ['check', ShieldCheck], ['stats', ChartNoAxesColumn], null, ['assistant', Bot], ['plugins', Puzzle]]
+const RAIL: ([Panel, LucideIcon] | null)[] = [['add', Plus], ['pages', FileText], ['collections', Database], ['tree', ListTree], ['components', ComponentIcon], null, ['palette', PaletteIcon], ['type', ALargeSmall], ['grid', Ruler], ['files', FolderOpen], ['images', Images], null, ['contacts', Contact], ['links', Link2], ['seo', Search], ['languages', LanguagesIcon], ['check', ShieldCheck], ['stats', ChartNoAxesColumn], null, ['assistant', Bot], ['plugins', Puzzle]]
 /** In fondo a sinistra: versioni e impostazioni. */
 const BOTTOM: [Panel, LucideIcon][] = [['history', HistoryIcon], ['access', UsersRound], ['settings', Settings]]
 /** Col design bloccato restano solo i pannelli dei contenuti. */
-const SAFE: Panel[] = ['assistant', 'pages', 'collections', 'files', 'contacts', 'links', 'seo', 'languages', 'check', 'stats', 'history', 'access', 'settings']
+const SAFE: Panel[] = ['assistant', 'pages', 'collections', 'files', 'images', 'contacts', 'links', 'seo', 'languages', 'check', 'stats', 'history', 'access', 'settings']
 const DEVICES: [Device, LucideIcon][] = [['wide', Tv], ['base', Monitor], ['tablet', Tablet], ['landscape', Smartphone], ['mobile', Smartphone]]
 
 export function App() {

@@ -62,7 +62,7 @@ await writeFile(join(to, 'CMS.md'), await copy('CMS.md')); done.push('CMS.md')
 await put('.env.example', await copy('.env.example'))
 // i comandi sono del kit, come CMS.md: seguono la sua versione
 await mkdir(join(to, '.claude/skills/patchwork'), { recursive: true }); await writeFile(join(to, '.claude/skills/patchwork/SKILL.md'), await copy('skills/patchwork/SKILL.md')); done.push('.claude/skills/patchwork/SKILL.md')
-for (const f of ['cms-adatta', 'cms-traduci', 'cms-visibilita'].map(n => `.claude/commands/${n}.md`)) { await mkdir(join(to, '.claude/commands'), { recursive: true }); await writeFile(join(to, f), await copy(f)); done.push(f) }
+for (const f of ['cms-adatta', 'cms-alt', 'cms-traduci', 'cms-visibilita'].map(n => `.claude/commands/${n}.md`)) { await mkdir(join(to, '.claude/commands'), { recursive: true }); await writeFile(join(to, f), await copy(f)); done.push(f) }
 
 const mcpFile = join(to, '.mcp.json'), mcp = (await has(mcpFile)) ? JSON.parse(await readFile(mcpFile, 'utf8')) : {}
 if (!mcp.mcpServers?.cms) { const ours = JSON.parse(await copy('.mcp.json')).mcpServers.cms; ours.args = [join(base, 'cms/mcp/server.mjs')]; mcp.mcpServers = { ...mcp.mcpServers, cms: ours }; await writeFile(mcpFile, JSON.stringify(mcp, null, 2)); done.push('.mcp.json') }
@@ -130,7 +130,7 @@ const got = fresh ? run('import.mjs') : null, seen = run('sections.mjs')
 if (got?.status === 0 && got.stdout) console.log(`\nHo portato nello studio le sezioni del sito:${got.stdout}`)
 else if (got) { console.log(/next\/dist|Cannot find/.test(got.stderr) ? '\nPer importare le sezioni servono le dipendenze: installale, poi lancia cms:importa' : `\nNon sono riuscito a importare le sezioni: ${got.stderr.trim().split('\n')[0]}`) }
 else if (seen.status === 1 && seen.stdout) console.log(`\nLe sezioni che ho trovato nel sito:${seen.stdout.replace(/\n\n\d+ da sistemare[^]*/, '')}`)
-console.log(`\nOra:\n  1. ${stack.pm} install\n  2. ${stack.pm} run dev e apri /studio\n  3. in Claude Code: /patchwork, per completare ciò che resta\n  Per vedere a che punto è: ${stack.pm} run cms:sezioni`)
+console.log(`\nOra:\n  1. ${stack.pm} install${got?.status === 0 ? '' : `\n     poi ${stack.pm} run cms:importa, che porta nello studio pagine, colori, immagini e contatti`}\n  2. ${stack.pm} run dev e apri /studio\n  3. in Claude Code: /patchwork, per completare ciò che resta\n  Per vedere a che punto è: ${stack.pm} run cms:sezioni`)
 if (stack.notes.length) console.log(`\nDa sapere:\n  ${stack.notes.join('\n  ')}`)
 if (stack.clone) console.log('\nIl sito nasce da una clonazione: prima di metterlo online sostituisci testi, foto e marchi che non sono tuoi.')
 if (todo.length) console.log(`\nDa fare a mano:\n  ${todo.join('\n  ')}`)

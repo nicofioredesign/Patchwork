@@ -1,6 +1,7 @@
 import type { CmsDoc, CmsPage } from './types.ts'
 import { collectLinks, linkState } from './ops.ts'
 import { reachable } from './css.ts'
+import { altOf } from './images.ts'
 
 export interface Issue { level: 'errore' | 'avviso'; area: 'SEO' | 'Link' | 'Immagini' | 'Mobile'; text: string; pageId?: string; nodeId?: string }
 
@@ -20,7 +21,7 @@ export function auditPage(doc: CmsDoc, p: CmsPage): Issue[] {
   const imgs = (v: any, id: string) => {
     if (Array.isArray(v)) v.forEach(x => imgs(x, id))
     else if (v && typeof v === 'object') {
-      if ('src' in v) { if (v.src && !v.alt) add('avviso', 'Immagini', `Immagine senza testo alternativo: ${String(v.src).startsWith('data:') ? 'file incorporato' : v.src}`, id) }
+      if ('src' in v) { if (v.src && !altOf(doc, v) && !doc.assets.find(a => a.url === v.src)?.deco) add('avviso', 'Immagini', `Immagine senza testo alternativo: ${String(v.src).startsWith('data:') ? 'file incorporato' : v.src}`, id) }
       else Object.values(v).forEach(x => imgs(x, id))
     }
   }

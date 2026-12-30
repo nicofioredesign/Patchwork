@@ -6,6 +6,8 @@ import { uid, usesAsset } from '../core/ops.ts'
 import { Grip, useDrag } from './drag.tsx'
 import { Focus, Row, Sel, thumb, Txt } from './fields.tsx'
 import { useTree } from './keys.tsx'
+import { immagini } from '../core/images.ts'
+import { AltEdit } from './alt.tsx'
 import { dragProps } from './left.tsx'
 import { studio, useStudio } from './state.ts'
 
@@ -31,7 +33,7 @@ export function FileInspector() {
     {one.type === 'image' && <div className="sec"><Focus url={one.url} open /></div>}
     <div className="sec"><Row label="Nome" stack><Txt label="Nome del file" commit value={one.name} onChange={v => v.trim() && studio.run([{ op: 'asset.update', id: one.id, name: v.trim() }])} /></Row>
       {flat.length > 0 && <Row label="Cartella" stack><Sel label="Cartella" value={known ? one.folder! : ''} onChange={v => moveFiles([one.id], v)} options={places} /></Row>}
-      {one.type === 'image' && <Row label="Testo alternativo" stack><Txt label="Testo alternativo" value={one.alt ?? ''} onChange={alt => studio.run([{ op: 'asset.update', id: one.id, alt }], one.id)} /></Row>}</div>
+      {one.type === 'image' && <Row label="Testo alternativo" stack help="Vale in ogni punto del sito in cui compare questa foto."><AltEdit a={one} /></Row>}</div>
     <div className="sec"><button className="btn" disabled={uses > 0} title={uses ? 'Prima toglilo dalle pagine' : ''} onClick={drop}><Trash2 size={13} />Togli dalla libreria</button></div>
   </div></aside>
 }
@@ -41,6 +43,7 @@ export function Files() {
   const tree = folderTree(doc), flat = folderList(doc), rest = loose(doc), here = flat.find(n => n.folder.id === at), where = here || at === NONE ? at : ALL, open = (id: string) => setShut(x => { const y = new Set(x); y.delete(id); return y })
   const words = q.trim().toLowerCase(), pool = words || where === ALL ? doc.assets : where === NONE ? rest : here!.own
   const list = useMemo(() => pool.filter(a => (!words || `${a.name} ${a.alt ?? ''}`.toLowerCase().includes(words)) && (kind === 'free' ? a.type !== 'font' && !usesAsset(doc, a.url) : !kind || a.type === kind)), [doc, words, kind, where])
+  const manca = useMemo(() => new Set(immagini(doc).filter(f => f.stato === 'manca').flatMap(f => [f.a, ...f.misure].map(a => a.id))), [doc])
   const chosen = doc.assets.filter(a => picks.includes(a.id)), into = here ? here.folder.id : undefined
   const go = (id: string) => { setAt(id); setPicks([]); setQ('') }, view = (v: boolean) => { setRows(v); try { localStorage.setItem('cms-files', v ? 'list' : 'grid') } catch { /* vale solo per ora */ } }
   const nameOf = (id?: string) => flat.find(n => n.folder.id === id)?.folder.name, move = (ids: string[], folder: string) => moveFiles(ids, folder)
@@ -82,14 +85,15 @@ export function Files() {
   }
   const base = (id: string, label: string, n: number, I: typeof Images) => { const { over, ...r } = dnd.row(id) as ReturnType<typeof dnd.row> & { over?: number }; return <div className="pg fo" role="treeitem" aria-level={1} aria-selected={where === id} {...r} data-over={hot === id ? 'in' : r['data-over']} style={{ paddingLeft: pad(0) }} {...land(id)}><i className="tw" /><button className="grow" onClick={() => go(id)}><I size={14} /><span>{label}</span></button><em className="tag">{n}</em></div> }
   const item = (a: Asset) => {
-    const on = picks.includes(a.id), node = a.type === 'image' ? () => ({ ...studio.makeNode(studio.block('image') as BlockSchema), props: { image: { src: a.url, alt: a.alt ?? '' } } }) : a.type === 'video' ? () => ({ ...studio.makeNode(studio.block('video') as BlockSchema), props: { src: a.url, autoplay: true } }) : null, d = node ? dragProps(a.name, node, a.type === 'image') : null
+    const on = picks.includes(a.id), node = a.type === 'image' ? () => ({ ...studio.makeNode(studio.block('image') as BlockSchema), props: { image: { src: a.url, alt: '' } } }) : a.type === 'video' ? () => ({ ...studio.makeNode(studio.block('video') as BlockSchema), props: { src: a.url, autoplay: true } }) : null, d = node ? dragProps(a.name, node, a.type === 'image') : null
     return <div key={a.id} className="fi" role="option" aria-selected={on} tabIndex={0} title={a.name} draggable={free} onClick={e => pick(a.id, e)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); pick(a.id, e, e.key === ' ') } }}
       onDragStart={e => { if (d) d.onDragStart(e); else e.dataTransfer.setData('text/plain', a.name); e.dataTransfer.effectAllowed = 'copyMove'; moving.current = on ? picks : [a.id] }} onDragEnd={() => { d?.onDragEnd(); moving.current = null; setHot('') }}>
-      <span className="thumb">{a.type === 'image' || a.poster ? <img src={thumb(a)} alt="" loading="lazy" draggable={false} /> : <span>{a.type === 'font' ? 'Ag' : a.name.split('.').pop()!.toUpperCase()}</span>}{a.type === 'image' && !a.alt && <TriangleAlert className="warn" size={13} aria-label="Manca il testo alternativo" />}<i className="fi-c" onClick={e => { e.stopPropagation(); pick(a.id, {}, true) }}>{on && <Check size={11} strokeWidth={3} />}</i></span>
+      <span className="thumb">{a.type === 'image' || a.poster ? <img src={thumb(a)} alt="" loading="lazy" draggable={false} /> : <span>{a.type === 'font' ? 'Ag' : a.name.split('.').pop()!.toUpperCase()}</span>}{manca.has(a.id) && <TriangleAlert className="warn" size={13} aria-label="Manca il testo alternativo" />}<i className="fi-c" onClick={e => { e.stopPropagation(); pick(a.id, {}, true) }}>{on && <Check size={11} strokeWidth={3} />}</i></span>
       <span className="fi-n">{a.name}{rows && <small>{kb(a.size)}{a.width ? `, ${a.width} × ${a.height}` : ''}{words && nameOf(a.folder) ? `, in ${nameOf(a.folder)}` : ''}</small>}</span></div>
   }
   const under = here ? here.total - here.own.length : 0
   return <>
+    <div className="sec"><button className="btn" onClick={() => studio.set({ panel: 'images' })}><Images size={13} />Immagini e testi alternativi</button></div>
     <h3 className="pgs-h fo-h">Cartelle{free && <button className="mini" onClick={() => setEdit({ id: uid('d') })}><FolderPlus size={12} />Cartella</button>}</h3>
     <div className="pgs" {...keys} {...dnd.box} aria-label="Cartelle">{base(ALL, 'Tutti i file', doc.assets.length, Images)}{tree.map(n => line(n, 0, []))}{edit && !edit.parent && !nameOf(edit.id) && field('', 0)}{tree.length > 0 && rest.length > 0 && base(NONE, 'Senza cartella', rest.length, FolderIcon)}</div>{dnd.ghost}
     <div className="sec fi-top" data-hot={hot === 'zona' || undefined} onDragOver={e => { if (moving.current) return; e.preventDefault(); setHot('zona') }} onDragLeave={() => setHot('')} onDrop={e => { if (moving.current) return; e.preventDefault(); e.stopPropagation(); setHot(''); studio.upload([...e.dataTransfer.files], into) }}>

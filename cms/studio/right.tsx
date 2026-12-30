@@ -29,6 +29,8 @@ export function Inspector() {
   if (s.role === 'view') return <aside className="right"><div className="empty"><p>Stai guardando la bozza.</p><p>Con questo accesso non puoi cambiare nulla.</p></div></aside>
   if (!hit) return <aside className="right"><div className="empty"><p>Clicca un elemento nella pagina per modificarlo.</p><p>Su un testo il cursore entra subito: scrivi e premi Invio.</p></div></aside>
   const { node, parent } = hit, comp = node.type === 'component', count = (studio.target()?.node.motion ?? node.motion)?.length
+  // una pagina importata intera non ha un riquadro da vestire: lo stile si dà ai suoi testi. Quelli del layout non hanno interazioni
+  const def = studio.block(node.type), nude = !!def?.intero && !s.path, tab = nude || (def?.area === 'shell' && s.tab === 'motion') ? 'content' : s.tab
   if (s.locale) return <Translation node={node} />
   if (s.lock) return <aside className="right"><header className="sel-h"><strong>{studio.label(node)}</strong></header><div className="scroll" key={node.id}>{comp ? <InstanceFields node={node} /> : <Content node={node} canComponent={false} />}</div></aside>
   return <aside className="right">
@@ -40,11 +42,11 @@ export function Inspector() {
       <button className="ic" title="Elimina (Canc)" aria-label="Elimina" disabled={!parent} onClick={() => studio.remove()}><Trash2 size={14} /></button>
     </header>
     <PartPick node={node} />
-    <Tabs id="prop" label="Proprietà" value={s.tab} onChange={tab => studio.set({ tab })} list={([['content', 'Contenuto'], ['style', 'Stile'], ['motion', `Interazioni${count ? ` ${count}` : ''}`]] as const).filter(([t]) => t !== 'motion' || allowed(s.doc!, 'motion'))} />
-    <div className="scroll" key={node.id} {...panelOf('prop', s.tab)}>
-      {s.tab === 'content' && <><Arrange key={'a' + node.id} node={node} />{comp ? <InstanceFields node={node} /> : <Content node={node} canComponent={!!parent && allowed(s.doc!, 'components')} />}<ElementSettings node={node} /></>}
-      {(s.tab === 'style' || (s.tab === 'motion' && !allowed(s.doc!, 'motion'))) && <><Columns node={node} /><StyleTab node={node} /></>}
-      {s.tab === 'motion' && allowed(s.doc!, 'motion') && <MotionTab key={node.id + s.inner + s.path} />}
+    <Tabs id="prop" label="Proprietà" value={tab} onChange={tab => studio.set({ tab })} list={([['content', 'Contenuto'], ['style', 'Stile'], ['motion', `Interazioni${count ? ` ${count}` : ''}`]] as const).filter(([t]) => t === 'content' || (!nude && (t !== 'motion' || (allowed(s.doc!, 'motion') && def?.area !== 'shell'))))} />
+    <div className="scroll" key={node.id} {...panelOf('prop', tab)}>{nude && <p className="help" style={{ padding: '10px 14px 0' }}>Per cambiare lo stile, clicca un testo nella pagina.</p>}
+      {tab === 'content' && <><Arrange key={'a' + node.id} node={node} />{comp ? <InstanceFields node={node} /> : <Content node={node} canComponent={!!parent && allowed(s.doc!, 'components')} />}<ElementSettings node={node} /></>}
+      {(tab === 'style' || (tab === 'motion' && !allowed(s.doc!, 'motion'))) && <><Columns node={node} /><StyleTab node={node} /></>}
+      {tab === 'motion' && allowed(s.doc!, 'motion') && <MotionTab key={node.id + s.inner + s.path} />}
     </div>
   </aside>
 }
@@ -84,12 +86,15 @@ const DESIGN = ['tag', 'anchor', 'css', 'level', 'priority', 'embed', 'sizes']
 const content = <T,>(f: Record<string, T>) => Object.fromEntries(Object.entries(f).filter(([k]) => !DESIGN.includes(k)))
 
 function Content({ node, canComponent }: { node: CmsNode; canComponent: boolean }) {
-  const b = studio.block(node.type), { lock, path } = useStudio()
+  const b = studio.block(node.type), { lock, path, ordine } = useStudio()
   const [name, setName] = useState<string | null>(null)
   if (!b) return <div className="sec"><p className="help bad">Questo blocco non è più nel codice del sito.</p></div>
+  // una pagina importata intera ha molti campi: divisi per pezzo, aperto quello scelto
+  const shown = Object.entries(lock ? content(b.fields) : b.fields).filter(([k]) => k !== 'cmsSlug' || !node.bind?.cmsSlug), seen = (g: string) => Math.min(1e6, ...Object.entries(ordine).filter(([k]) => { const [id, at] = k.split('|'); return id === node.id && (b.fields[at.split('.')[0]]?.gruppo ?? 'Altro') === g }).map(([, i]) => i)), groups = b.intero ? [...new Set(shown.map(([, f]) => f.gruppo ?? 'Altro'))].map(g => ({ g, i: seen(g) })).sort((x, y) => x.i - y.i).map(x => x.g) : [], cur = path ? b.fields[path.split('.')[0]]?.gruppo : undefined
+  const one = ([k, f]: [string, Field]) => <Bindable key={k} node={node} k={k} f={f}><Fields cur={path?.split('.')[0]} fields={{ [k]: f }} values={{ ...b.defaults, ...node.props }} onChange={(k, v) => studio.run([{ op: 'node.update', id: node.id, props: { [k]: v } }], node.id + k)} /></Bindable>
   return <>
     {node.type === 'collection-list' && <ListSettings node={node} />}
-    {node.type !== 'collection-list' && <div className="sec">{Object.keys(lock ? content(b.fields) : b.fields).length ? Object.entries(lock ? content(b.fields) : b.fields).map(([k, f]) => <Bindable key={k} node={node} k={k} f={f}><Fields cur={path?.split('.')[0]} fields={{ [k]: f }} values={{ ...b.defaults, ...node.props }} onChange={(k, v) => studio.run([{ op: 'node.update', id: node.id, props: { [k]: v } }], node.id + k)} /></Bindable>) : <p className="help">Qui non ci sono testi, link o immagini.</p>}</div>}
+    {node.type !== 'collection-list' && <div className="sec">{shown.length ? groups.length > 1 ? groups.map(g => <details key={g} className="fgroup" open={g === cur || undefined}><summary>{g}</summary>{shown.filter(([, f]) => (f.gruppo ?? 'Altro') === g).map(one)}</details>) : shown.map(one) : <p className="help">Qui non ci sono testi, link o immagini.</p>}</div>}
     {canComponent && <div className="sec">{name === null ? <button className="btn" onClick={() => setName(studio.label(node))}><ComponentIcon size={14} />Crea componente</button>
       : <form className="inline" onSubmit={e => { e.preventDefault(); if (name.trim()) studio.toComponent(name.trim()) }}><input autoFocus aria-label="Nome del componente" value={name} onChange={e => setName(e.target.value)} /><button className="btn pri">Crea</button></form>}</div>}
   </>

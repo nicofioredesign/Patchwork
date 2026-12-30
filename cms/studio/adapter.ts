@@ -3,6 +3,7 @@ import type { Op } from '../core/ops.ts'
 import type { Role } from '../core/guard.ts'
 import type { Report } from '../core/stats.ts'
 import type { Result } from '../core/translate.ts'
+import type { Scritti, Vista } from '../core/images.ts'
 
 export interface Me { id: string; email: string; name: string; role: 'full' | 'content' | 'view'; owner: boolean; twoFactor: boolean; lastLogin?: string }
 export interface GuestLink { id: string; name: string; role: 'view' | 'content'; publish: boolean; exp: number; once: boolean; by: string; at: string; uses: number; lastUse?: string }
@@ -23,6 +24,8 @@ export interface Adapter {
   bye?(tab: string): void
   /** traduce un gruppo di testi; il risultato lo salva lo studio, così si può annullare */
   translate?(locale: string, keys: string[], review: boolean, signal: AbortSignal): Promise<Result>
+  /** testi alternativi dalle foto, un lotto alla volta */
+  alt?(items: Vista[], signal: AbortSignal): Promise<Scritti>
   /** l'assistente: exec esegue uno strumento sulla bozza e ne riporta il risultato. Restituisce la risposta finale */
   assist?(o: { system: string; turns: { who: 'you' | 'ai'; text: string }[]; exec: (name: string, input: any) => Promise<{ content: string; is_error?: boolean }>; signal: AbortSignal }): Promise<string>
   /** pick = solo queste parti (vedi core/publish.ts); at = programma per dopo */
@@ -69,6 +72,7 @@ export function httpAdapter(base = '/api/cms'): Adapter {
     load: () => call('doc'), rev: () => call('rev'), history: () => call('history'),
     ops: (ops, baseRev) => call('ops', { ops, baseRev }),
     here: p => call('here', p), bye: tab => { void fetch(`${base}/here`, { method: 'POST', keepalive: true, headers: { 'x-cms': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ tab, bye: true }) }).catch(() => {}) },
+    alt: (items, signal) => call('alt', { items }, signal),
     translate: (locale, keys, review, signal) => call('translate', { locale, keys, review }, signal),
     // la conversazione riparte leggera a ogni richiesta: solo le parole, non le letture vecchie, che non valgono più
     async assist({ turns, exec, signal }) {

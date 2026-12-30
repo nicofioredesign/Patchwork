@@ -20,10 +20,11 @@ import { listCard } from '../core/starters.ts'
 import { loadView, type View } from '../core/view.ts'
 import { codeOf, langName, localize } from '../core/i18n.ts'
 import { plan } from '../core/translate.ts'
+import { gemelle, LOTTO } from '../core/images.ts'
 import { presetOf, screenOf } from '../core/devices.ts'
-import { prepare } from './media.ts'
+import { prepare, vista } from './media.ts'
 
-export type Panel = 'add' | 'pages' | 'tree' | 'components' | 'palette' | 'type' | 'grid' | 'files' | 'contacts' | 'links' | 'seo' | 'collections' | 'languages' | 'check' | 'plugins' | 'history' | 'access' | 'settings' | 'assistant' | 'stats'
+export type Panel = 'add' | 'pages' | 'tree' | 'components' | 'palette' | 'type' | 'grid' | 'files' | 'images' | 'contacts' | 'links' | 'seo' | 'collections' | 'languages' | 'check' | 'plugins' | 'history' | 'access' | 'settings' | 'assistant' | 'stats'
 export type { Device }
 export type Theme = 'auto' | 'light' | 'dark'
 const dark = matchMedia('(prefers-color-scheme: dark)')
@@ -39,8 +40,8 @@ export interface S {
   device: Device; state: StateKey | null; mode: 'edit' | 'play'
   role: Role; lock: boolean; theme: Theme
   save: 'saved' | 'saving' | 'error'; login: boolean; fatal: string
-  toast: { text: string; bad?: boolean; n: number } | null
-  chat: Chat; undo: Step[]; redo: Step[]; peers: Peer[]; /** voce mostrata nella pagina modello, per collezione */ item: Record<string, string>; /** collezione e voce aperte nel pannello */ coll: { id: string; item?: string } | null; canvas: View; domIssues: (Issue & { device: Device })[] | null; checking: boolean; jobs: Job[]; me: Me | null; host: string | null; hosting: string; stack: Stack | null; storage: string; access: boolean; canPublish: boolean; ai: string; /** le visite di questo browser non si contano */ mine: boolean; /** periodo e dispositivo scelti nelle statistiche */ span: { days: number; dev: Dev | ''; vs: boolean }; /** mappa aperta sopra la pagina online */ heat: { online: CmsDoc; page: string; draw: Heat | null; /** il filtro da rimettere quando si chiude */ was: Dev | '' } | null; /** il banner del consenso si vede nella pagina mentre lo si stilizza */ banner: boolean; /** confronto aperto tra sito online e bozza */ compare: { online: CmsDoc; show: 'online' | 'draft'; at: number } | null; /** cambia quando cambiano le pubblicazioni programmate */ plansAt: number; /** lingua mostrata nel canvas; vuoto = la principale */ locale: string; tr: Translating | null; guest: { name: string; exp: number } | null; linksWhy: string | null
+  toast: { text: string; bad?: boolean; n: number } | null; /** testi alternativi in scrittura */ alt: { done: number; total: number } | null
+  /** campi delle sezioni importate intere, nell'ordine in cui si vedono nella pagina */ ordine: Record<string, number>; /** dati comuni che una sezione mostra */ visti: Record<string, string[]>; chat: Chat; undo: Step[]; redo: Step[]; peers: Peer[]; /** voce mostrata nella pagina modello, per collezione */ item: Record<string, string>; /** collezione e voce aperte nel pannello */ coll: { id: string; item?: string } | null; canvas: View; domIssues: (Issue & { device: Device })[] | null; checking: boolean; jobs: Job[]; me: Me | null; host: string | null; hosting: string; stack: Stack | null; storage: string; access: boolean; canPublish: boolean; ai: string; /** le visite di questo browser non si contano */ mine: boolean; /** periodo e dispositivo scelti nelle statistiche */ span: { days: number; dev: Dev | ''; vs: boolean }; /** mappa aperta sopra la pagina online */ heat: { online: CmsDoc; page: string; draw: Heat | null; /** il filtro da rimettere quando si chiude */ was: Dev | '' } | null; /** il banner del consenso si vede nella pagina mentre lo si stilizza */ banner: boolean; /** confronto aperto tra sito online e bozza */ compare: { online: CmsDoc; show: 'online' | 'draft'; at: number } | null; /** cambia quando cambiano le pubblicazioni programmate */ plansAt: number; /** lingua mostrata nel canvas; vuoto = la principale */ locale: string; tr: Translating | null; guest: { name: string; exp: number } | null; linksWhy: string | null
 }
 export type Found = { device: Device; tags: { tag: string; n: number; css: Record<string, string> }[] }[]
 /** Con cosa è fatto il sito, letto dal codice quando si installa Patchwork o con npm run cms:stack. */
@@ -58,7 +59,7 @@ export { deviceAt }
 type Drag = { node: () => CmsNode; label: string }
 
 export class Studio {
-  s: S = { chat: NO_CHAT, doc: null, schema: { /* gli elementi base ci sono sempre; quelli del sito arrivano con la pagina */ blocks: PRIMITIVES, plugins: [] }, rev: 0, publishedRev: 0, view: { kind: 'page', id: '' }, sel: null, inner: null, path: null, computed: null, pickFont: 0, panel: 'add', inspector: true, tab: 'style', device: 'base', state: null, mode: 'edit', role: 'full', lock: false, theme: savedTheme(), save: 'saved', login: false, fatal: '', toast: null, undo: [], redo: [], peers: [], item: {}, coll: null, canvas: loadView(), domIssues: null, checking: false, jobs: [], me: null, host: null, hosting: '', stack: null, storage: '', access: false, canPublish: true, ai: '', mine: true, span: { days: 30, dev: '', vs: true }, heat: null, banner: false, compare: null, plansAt: 0, locale: '', tr: null, guest: null, linksWhy: null }
+  s: S = { ordine: {}, visti: {}, chat: NO_CHAT, doc: null, schema: { /* gli elementi base ci sono sempre; quelli del sito arrivano con la pagina */ blocks: PRIMITIVES, plugins: [] }, rev: 0, publishedRev: 0, view: { kind: 'page', id: '' }, sel: null, inner: null, path: null, computed: null, pickFont: 0, panel: 'add', inspector: true, tab: 'style', device: 'base', state: null, mode: 'edit', role: 'full', lock: false, theme: savedTheme(), save: 'saved', login: false, fatal: '', toast: null, alt: null, undo: [], redo: [], peers: [], item: {}, coll: null, canvas: loadView(), domIssues: null, checking: false, jobs: [], me: null, host: null, hosting: '', stack: null, storage: '', access: false, canPublish: true, ai: '', mine: true, span: { days: 30, dev: '', vs: true }, heat: null, banner: false, compare: null, plansAt: 0, locale: '', tr: null, guest: null, linksWhy: null }
   frame: HTMLIFrameElement | null = null
   zoom = 1
   drag: Drag | null = null
@@ -143,7 +144,9 @@ export class Studio {
       this.rev = doc.rev; this.base = doc
       const mine = this.replay(doc)
       const keep = (this.s.view.kind === 'page' ? mine.pages : mine.components).some(x => x.id === this.s.view.id)
-      this.set({ doc: mine, role, me, host, hosting, stack, storage, access, canPublish, ai, guest, mine: own, linksWhy: links, ...(role !== 'full' ? { lock: true, panel: this.s.lock ? this.s.panel : 'pages' } : {}), rev: doc.rev, publishedRev, login: false, fatal: '', save: this.queue.length ? 'saving' : 'saved', ...(keep ? {} : { view: { kind: 'page', id: doc.pages[0].id }, sel: null }) })
+      // un lavoro lungo (traduzioni, testi alternativi) resta un solo Annulla anche se il sito si ricarica a metà: ciò che è arrivato da altri entra nel "prima"
+      const last = this.s.undo.at(-1), undo = last && this.lastMerge.key[0] === '!' && last.after === this.s.doc ? [...this.s.undo.slice(0, -1), { ...last, before: merge3(last.after, mine, last.before).doc, after: mine }] : this.s.undo
+      this.set({ undo, doc: mine, role, me, host, hosting, stack, storage, access, canPublish, ai, guest, mine: own, linksWhy: links, ...(role !== 'full' ? { lock: true, panel: this.s.lock ? this.s.panel : 'pages' } : {}), rev: doc.rev, publishedRev, login: false, fatal: '', save: this.queue.length ? 'saving' : 'saved', ...(keep ? {} : { view: { kind: 'page', id: doc.pages[0].id }, sel: null }) })
     } catch (e: any) { e instanceof HttpError && e.status === 401 ? this.set({ login: true }) : this.set({ fatal: e.message }) }
   }
 
@@ -260,6 +263,35 @@ export class Studio {
     } catch (e: any) { this.toast(stop.signal.aborted ? `Fermata. ${ok} testi già salvati.` : `${e.message}${ok ? ` ${ok} testi sono già salvati.` : ''}`, !stop.signal.aborted) }
     this.stopper = null; this.set({ tr: null })
   }
+  private altStop: AbortController | null = null
+  stopAlt() { this.altStop?.abort(); this.altCoda = [] }
+  private altCoda: string[] = []
+  /** Scrive i testi alternativi guardando le foto. Ognuno è salvato appena pronto, segnato "da rileggere"; un solo Annulla li toglie tutti. */
+  async writeAlt(ids: string[]) {
+    if (!this.api.alt || !this.s.ai || this.s.role === 'view' || !ids.length) return
+    if (this.s.alt) { this.altCoda.push(...ids); return this.set({ alt: { ...this.s.alt, total: this.s.alt.total + ids.length } }) }
+    const stop = this.altStop = new AbortController(), key = `!alt${Date.now()}`, capo = gemelle(this.s.doc!.assets), todo = [...new Set(ids.map(id => capo.get(id) ?? id))], no: string[] = []; let ok = 0, done = 0, first = ''
+    this.set({ alt: { done: 0, total: todo.length } })
+    const lotto = async () => {
+      while (!stop.signal.aborted) {
+        const doc = this.s.doc!, l = todo.splice(0, LOTTO).flatMap(id => doc.assets.find(a => a.id === id && a.type === 'image') ?? []); if (!l.length) { if (!todo.length) return; continue }
+        const era = new Map(l.map(a => [a.id, a.alt ?? ''])), viste = (await Promise.all(l.map(async a => { try { return { id: a.id, data: await vista(a.variants?.find(v => v.w >= 700)?.url ?? a.url) } } catch { no.push(a.id); return null } }))).filter(v => v !== null)
+        const r = viste.length ? await this.api.alt!(viste, stop.signal) : { alt: {}, no: [] }; if (stop.signal.aborted) return
+        no.push(...r.no)
+        // chi nel frattempo ha scritto a mano ha ragione
+        const ops = Object.entries(r.alt).filter(([id]) => { const a = this.s.doc!.assets.find(x => x.id === id); return a && (a.alt ?? '') === era.get(id) }).map(([id, alt]) => alt ? { op: 'asset.update' as const, id, alt, ai: true } : { op: 'asset.update' as const, id, deco: true, ai: true })
+        if (ops.length && !this.run(ops, key)) return stop.abort(); ok += ops.length; done += l.length
+        todo.push(...this.altCoda.splice(0)); this.set({ alt: { done, total: Math.max(this.s.alt?.total ?? 0, done) } })
+      }
+    }
+    try {
+      // il server prende il contesto da ciò che ha salvato
+      await this.settled(); await Promise.all([lotto(), lotto()].map(p => p.catch(e => { if (!stop.signal.aborted) { first = e.message; stop.abort() } })))
+      const what = ok === 1 ? '1 testo scritto' : `${ok} testi scritti`
+      this.toast(first ? `${first}${ok ? ` ${what}, già salvati.` : ''}` : stop.signal.aborted ? `Fermata. ${what}.` : `${what}, da rileggere.${no.length ? ` ${no.length === 1 ? 'Un\'immagine è' : `${no.length} immagini sono`} da descrivere a mano.` : ''}`, !!first || (!ok && !stop.signal.aborted))
+    } catch (e: any) { this.toast(e.message, true) }
+    this.altStop = null; this.altCoda = []; this.set({ alt: null })
+  }
   setCanvas(p: Partial<View>) { const canvas = { ...this.s.canvas, ...p }; try { localStorage.setItem('cms-canvas', JSON.stringify(canvas)) } catch { /* vale solo per ora */ } this.set({ canvas }) }
 
   /** Aspetta che tutto ciò che hai fatto sia arrivato al server. */
@@ -331,7 +363,7 @@ export class Studio {
   /** Le foto prendono il posto di quella indicata; le altre riempiono i segnaposto vuoti che seguono. */
   async fillPics(r: Ref & { from?: { collection: string; item: string; key: string } }, files: File[]) {
     const l = (await this.upload(files)).filter(a => a.type === 'image'); if (!l.length) return
-    this.putPics(r, l.map(a => ({ src: a.url, alt: a.alt })))
+    this.putPics(r, l.map(a => ({ src: a.url })))
   }
   putPics(r: Ref & { from?: { collection: string; item: string; key: string } }, l: { src: string; alt?: string }[]) {
     const { doc, schema } = this.s; if (!doc) return
@@ -373,6 +405,7 @@ export class Studio {
       } catch (e: any) { this.toast(`${f.name}: ${e.message}`, true) }
       tell(id, null)
     }
+    if (this.s.doc?.site.media?.alt) void this.writeAlt(out.filter(a => a.type === 'image' && !a.alt).map(a => a.id))
     return out
   }
 
@@ -411,6 +444,7 @@ export class Studio {
     if (m.t === 'grid') this.set({ grid: m.grid })
     if (m.t === 'lists' && JSON.stringify([m.lists, m.slots]) !== JSON.stringify([this.s.lists, this.s.slots])) this.set({ lists: m.lists, slots: m.slots })
     if (m.t === 'playing') this.set({ playing: { id: m.id, n: Date.now() } })
+    if (m.t === 'ordine') { const l = m.list as [string, string][], visti: S['visti'] = {}; for (const [k, h] of l) if (h && !k.startsWith(h + '|')) (visti[h] ??= []).push(k); this.set({ ordine: Object.fromEntries(l.map(([k], i) => [k, i] as const).reverse()), visti }) }
     if (m.t === 'computed') this.set({ computed: m.values })
     if (m.t === 'style') this.style(m.props)
     if (m.t === 'fonts') this.set({ inspector: true, tab: 'style', pickFont: this.s.pickFont + 1 })

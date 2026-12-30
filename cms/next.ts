@@ -1,7 +1,9 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { Server } from 'node:http'
 import type { NextConfig } from 'next'
 
+/** Vale solo con npm run dev: quando i contenuti stanno altrove, il tondo resta spento. */
+function badge(): boolean { for (const f of ['content/draft.json', 'content/site.json']) try { return JSON.parse(readFileSync(f, 'utf8')).site?.devBadge === true } catch { /* il prossimo */ } return false }
 /** Avvolge la configurazione di Next: sottodominio dello studio e intestazioni di sicurezza.
  *  Usa solo rewrites e headers, senza middleware, così funziona anche su Cloudflare. CMS_HOST va impostata anche durante la build. */
 export function withCms(config: NextConfig = {}): NextConfig {
@@ -16,6 +18,8 @@ export function withCms(config: NextConfig = {}): NextConfig {
   const cloudflare = ['wrangler.jsonc', 'wrangler.json', 'wrangler.toml'].some(f => existsSync(f))
   return {
     poweredByHeader: false,
+    // il tondo di Next in basso a sinistra copre il sito e il canvas. Gli errori si vedono comunque; si riaccende da Impostazioni, Sito
+    ...(badge() ? {} : { devIndicators: false as const }),
     ...config,
     env: { ...config.env, CMS_TARGET: cloudflare ? 'cloudflare' : '' },
     ...(host?.includes('.localhost') ? { allowedDevOrigins: [...(config.allowedDevOrigins ?? []), host.split(':')[0]] } : {}),

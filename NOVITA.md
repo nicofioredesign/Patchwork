@@ -2,6 +2,22 @@
 
 La versione installata in un sito è in `cms/versione.json`. Per aggiornarlo: `/patchwork aggiorna` in Claude Code.
 
+## 0.3.0
+- L'importazione porta nel CMS anche i siti fatti di componenti dentro altri componenti, con i contenuti nei file di dati o nelle animazioni: la pagina entra intera e nel Navigator è divisa nei suoi pezzi, nell'ordine in cui si vedono.
+- Entrano tutte le pagine. Quelle con indirizzo variabile (`/project/[slug]`) diventano una collezione con la sua pagina modello.
+- Menu, piè di pagina e ciò che sta nel layout si modificano da "In tutte le pagine". I dati usati in più punti si scrivono una volta sola.
+- Colori, misure e griglia si leggono anche dal CSS senza Tailwind. Tutte le immagini di `public/` finiscono in File, i contatti si trovano in qualsiasi testo.
+- SEO e GEO del sito non si importano: si rifanno dallo studio. Quando tutte le pagine passano al CMS, titoli, descrizioni, dati strutturati, robots, sitemap e llms.txt scritti nel codice escono; la copia resta in `blocks/importati/originali`.
+- **Immagini**: un pannello con tutte le foto, i testi alternativi, le pagine in cui compaiono e il peso. Il testo si scrive una volta e vale ovunque. Una foto si sostituisce in tutto il sito in un colpo.
+- I testi alternativi li può scrivere l'AI guardando le foto: dallo studio (con `CMS_AI_KEY`), al caricamento, o da Claude Code con `/cms-alt`. Restano da rileggere finché non li approvi, e si traducono come gli altri testi.
+- Un lavoro lungo dell'AI, traduzioni comprese, si toglie sempre con un solo Annulla.
+- Passando le pagine al CMS le icone del sito e i codici di verifica del layout restano al loro posto.
+- Si può cliccare un testo anche se sopra c'è un'animazione o una galleria 3D.
+- Il tondo di Next.js in basso a sinistra non compare più in sviluppo. Si riaccende in Impostazioni, Sito.
+- Da Claude Code un font si sostituisce anche col nome e una collezione si trova anche dall'indirizzo.
+- `cms:importa` si può rilanciare: le pagine già nello studio restano come sono.
+- Eliminando la pagina di manutenzione il sito riapre del tutto, sitemap compresa.
+
 ## 0.2.0
 - Skill `/patchwork` per Claude Code: porta un sito in Patchwork e lo aggiorna.
 - Riconosce lo stack e si adatta: Tailwind 3 e 4, shadcn/ui, ESLint, Prettier, TypeScript severo, gestore di pacchetti, hosting. `npm run cms:stack` lo mostra.

@@ -21,7 +21,7 @@ export function Settings() {
 }
 
 function Site() {
-  const site = useStudio().doc!.site, put = (s: Partial<CmsDoc['site']>, k: string) => studio.run([{ op: 'site.update', site: s }], 'site' + k)
+  const { doc, storage } = useStudio(), site = doc!.site, put = (s: Partial<CmsDoc['site']>, k: string) => studio.run([{ op: 'site.update', site: s }], 'site' + k)
   return <div className="sec form">
     <Row label="Nome" stack><Txt label="Nome del sito" value={site.name} onChange={name => put({ name }, 'n')} /></Row>
     <Row label="Dominio pubblico" stack help="Serve per sitemap, canonical e condivisione."><Txt label="Dominio" commit value={site.url} onChange={url => put({ url: /^https?:\/\//.test(url) ? url : 'https://' + url }, 'u')} /></Row>
@@ -30,6 +30,7 @@ function Site() {
     <Row label="Descrizione di riserva" stack><Txt label="Descrizione di riserva" area value={site.description} onChange={description => put({ description }, 'd')} /></Row>
     <Row label="Favicon" stack help="SVG, oppure PNG quadrato da almeno 180 px."><FilePick kind="image" value={site.favicon ?? ''} onPick={favicon => put({ favicon }, 'f')} /></Row>
     <Row label="Immagine di condivisione di riserva" stack><FilePick kind="image" value={site.image ?? ''} onPick={image => put({ image }, 'i')} /></Row>
+    {storage === 'file' && <><Check label="Mostra l'indicatore di Next.js in sviluppo" value={!!site.devBadge} onChange={devBadge => put({ devBadge }, 'b')} /><p className="help">È il tondo in basso a sinistra. Chi visita il sito non lo vede mai. Cambia al prossimo avvio di npm run dev.</p></>}
   </div>
 }
 /** Meno cose sullo schermo: ogni sito mostra solo gli strumenti che gli servono. */
@@ -42,12 +43,13 @@ function Modules() {
     <div className="sec mods">{MODULES.map(x => { const on = shown(doc, x.id), used = x.used(doc); return <div className="mod" key={x.id}><span><strong>{x.name}</strong><small>{x.help}{!on && used ? ' Il sito lo usa già: lì continua a funzionare.' : ''}</small></span><Switch label={x.name} on={on} onChange={v => put({ ...(m ?? Object.fromEntries(MODULES.map(y => [y.id, true]))), [x.id]: v })} /></div> })}</div></>
 }
 function Media() {
-  const m = { ...MEDIA_DEFAULT, ...useStudio().doc!.site.media }, put = (p: Partial<typeof m>) => studio.run([{ op: 'site.update', site: { media: { ...m, ...p } } }], 'media' + Object.keys(p))
+  const { doc, ai } = useStudio(), m = { ...MEDIA_DEFAULT, ...doc!.site.media }, put = (p: Partial<typeof m>) => studio.run([{ op: 'site.update', site: { media: { ...m, ...p } } }], 'media' + Object.keys(p))
   return <><div className="sec form"><h3>Immagini</h3>
     <Check label="Converti in WebP" value={m.webp} onChange={webp => put({ webp })} />
     <p className="help">JPG e PNG diventano WebP al caricamento, con versioni più piccole per telefono e tablet. SVG, GIF e AVIF restano come sono. Dati di posizione e fotocamera vengono tolti.</p>
     {m.webp && <><Row label="Qualità"><div className="range"><input type="range" aria-label="Qualità" min={50} max={95} value={m.quality} onChange={e => put({ quality: +e.target.value })} /><output>{m.quality}</output></div></Row>
-    <Row label="Larghezza max"><select aria-label="Larghezza massima" value={m.maxWidth} onChange={e => put({ maxWidth: +e.target.value })}>{[1600, 1920, 2560, 3840].map(n => <option key={n} value={n}>{n} px</option>)}</select></Row></>}</div>
+    <Row label="Larghezza max"><select aria-label="Larghezza massima" value={m.maxWidth} onChange={e => put({ maxWidth: +e.target.value })}>{[1600, 1920, 2560, 3840].map(n => <option key={n} value={n}>{n} px</option>)}</select></Row></>}
+    <h3>Testi alternativi</h3><Check label="Scrivili con l'AI quando carico" value={!!m.alt} onChange={alt => put({ alt })} /><p className="help">{ai ? 'Ogni foto che carichi riceve una descrizione, segnata da rileggere.' : 'Funziona dopo aver messo CMS_AI_KEY tra le variabili del sito.'} Li trovi tutti in Immagini.</p></div>
     <div className="sec form"><h3>Video</h3><Check label="Converti in WebM" value={m.webm} onChange={webm => put({ webm })} />
     <p className="help">MP4 e MOV diventano WebM (VP9), al massimo 1920 px, con copertina automatica. La conversione gira nel tuo browser: un video lungo richiede tempo, tieni aperta la scheda.</p>
     {m.webm && <><Check label="Tieni anche l'MP4 di riserva" value={m.keepMp4} onChange={keepMp4 => put({ keepMp4 })} /><p className="help">Consigliato: gli iPhone meno aggiornati non aprono i WebM. Il browser scarica solo uno dei due.</p></>}</div></>

@@ -18,7 +18,7 @@ function owners(d: CmsDoc) {
   const at = new Map<string, string>()
   for (const p of d.pages) walk(p.root, n => at.set(n.id, `p:${p.id}`))
   for (const c of d.components) walk(c.root, n => at.set(n.id, `k:${c.id}`))
-  return (key: string) => { const [k, a, b] = key.split('.'); return k === 'p' ? `p:${a}` : k === 'c' ? `c:${a}` : k === 'i' ? `i:${a}/${b}` : k === 's' ? 'site' : at.get(a) }
+  return (key: string) => { const [k, a, b] = key.split('.'); return k === 'p' ? `p:${a}` : k === 'c' ? `c:${a}` : k === 'i' ? `i:${a}/${b}` : k === 's' ? 'site' : k === 'f' ? 'focus' : at.get(a) }
 }
 /** Le traduzioni di ogni parte, solo nelle lingue già online: le altre viaggiano con la lingua quando la attivi. */
 function translated(d: CmsDoc, langs: Set<string>) {
@@ -27,12 +27,12 @@ function translated(d: CmsDoc, langs: Set<string>) {
   return (u: string) => (out.get(u) ?? []).sort((a, b) => a[0] < b[0] ? -1 : 1)
 }
 // gli obiettivi si leggono solo nello studio: cambiarli non è una modifica al sito
-const bare = ({ locales: _l, glossary: _g, modules: _m, grid: _r, stats, ...s }: CmsDoc['site']): Omit<CmsDoc['site'], 'locales' | 'glossary' | 'modules' | 'grid'> => { const { goals: _o, ...rest } = stats ?? {}; return Object.keys(rest).length ? { ...s, stats: rest } : s }
+const bare = ({ devBadge: _d, locales: _l, glossary: _g, modules: _m, grid: _r, stats, ...s }: CmsDoc['site']): Omit<CmsDoc['site'], 'devBadge' | 'locales' | 'glossary' | 'modules' | 'grid'> => { const { goals: _o, ...rest } = stats ?? {}; return Object.keys(rest).length ? { ...s, stats: rest } : s }
 const look = (d: CmsDoc) => [d.tokens, d.type ?? [], d.classes ?? [], d.fonts ?? []]
 const shape = (c: Collection, shared: Set<string>) => [c.name, c.singular, c.slug, c.fields, c.items.map(i => i.id).filter(i => shared.has(i))]
 
 /** Solo le immagini che ci sono da entrambe le parti: una nuova porta già con sé il suo punto. */
-const focuses = (d: CmsDoc, o: CmsDoc) => d.assets.filter(a => o.assets.some(x => x.id === a.id)).map(a => [a.id, a.focus ?? 0]).sort((a, b) => a[0] < b[0] ? -1 : 1)
+const focuses = (d: CmsDoc, o: CmsDoc) => d.assets.filter(a => o.assets.some(x => x.id === a.id)).map(a => [a.id, a.focus ?? 0, a.deco ? 0 : a.alt ?? '']).sort((a, b) => a[0] < b[0] ? -1 : 1)
 /** Cosa è diverso tra il sito online e la bozza, una riga per parte. */
 export function changes(online: CmsDoc, draft: CmsDoc): Change[] {
   const out: Change[] = [], langs = new Set([...onLangs(online)].filter(c => onLangs(draft).has(c))), ta = translated(online, langs), tb = translated(draft, langs)
@@ -56,7 +56,7 @@ export function changes(online: CmsDoc, draft: CmsDoc): Change[] {
   one('style', 'Stile globale', 'Palette, tipografia, font, stili condivisi', look(online), look(draft))
   one('site', 'Impostazioni del sito', 'Nome, dominio, robot, chi siete', [bare(online.site), ta('site')], [bare(draft.site), tb('site')])
   one('langs', 'Lingue', 'Quali lingue sono online', [online.site.locales ?? []].map(l => l.filter(x => x.on)), [draft.site.locales ?? []].map(l => l.filter(x => x.on)))
-  one('focus', 'Punto focale delle immagini', 'Dove si ritagliano', focuses(online, draft), focuses(draft, online))
+  one('focus', 'Immagini', 'Testi alternativi e punto focale', [focuses(online, draft), ta('focus')], [focuses(draft, online), tb('focus')])
   one('plugins', 'Plugin', 'Accesi, spenti e opzioni', online.plugins, draft.plugins)
   return out
 }
@@ -96,7 +96,7 @@ export function compose(online: CmsDoc, draft: CmsDoc, wanted: Iterable<string> 
   const style = on('style'), langs = on('langs')
   const out: CmsDoc = structuredClone({
     ...online,
-    site: { ...bare(on('site') ? draft.site : online.site), ...((langs ? draft : online).site.locales ? { locales: (langs ? draft : online).site.locales } : {}), ...(draft.site.glossary ? { glossary: draft.site.glossary } : {}), ...(draft.site.modules ? { modules: draft.site.modules } : {}), ...(draft.site.grid ? { grid: draft.site.grid } : {}), ...(((s, g) => Object.keys(s ?? {}).length || g ? { stats: { ...s, ...(g ? { goals: g } : {}) } } : {})(bare(on('site') ? draft.site : online.site).stats, draft.site.stats?.goals)) } as CmsDoc['site'],
+    site: { ...bare(on('site') ? draft.site : online.site), ...((langs ? draft : online).site.locales ? { locales: (langs ? draft : online).site.locales } : {}), ...(draft.site.devBadge ? { devBadge: true } : {}), ...(draft.site.glossary ? { glossary: draft.site.glossary } : {}), ...(draft.site.modules ? { modules: draft.site.modules } : {}), ...(draft.site.grid ? { grid: draft.site.grid } : {}), ...(((s, g) => Object.keys(s ?? {}).length || g ? { stats: { ...s, ...(g ? { goals: g } : {}) } } : {})(bare(on('site') ? draft.site : online.site).stats, draft.site.stats?.goals)) } as CmsDoc['site'],
     // aggiungere un colore o uno stile che manca non cambia nulla di ciò che è già online
     tokens: style ? draft.tokens : fill(online.tokens, draft.tokens, t => t.cssVar), type: style ? draft.type : fill(online.type ?? [], draft.type ?? [], t => t.id), classes: style ? draft.classes : fill(online.classes ?? [], draft.classes ?? [], t => t.id), fonts: fill(style ? draft.fonts ?? [] : online.fonts ?? [], draft.fonts ?? [], f => f.id),
     // un contatto nuovo serve ai link che lo usano già
@@ -109,7 +109,7 @@ export function compose(online: CmsDoc, draft: CmsDoc, wanted: Iterable<string> 
     const a = online.collections?.find(x => x.id === c.id)?.items ?? [], b = draft.collections?.find(x => x.id === c.id)?.items ?? [], mine = on(`c:${c.id}`), keys = new Set(c.fields.map(f => f.key))
     const m = from(`i:${c.id}/`, a, b); return { ...c, items: (mine ? order(m, b, a) : order(m, a, b)).map(i => ({ ...i, values: Object.fromEntries(Object.entries(i.values).filter(([k]) => keys.has(k))) })) }
   })); if (!out.collections.length) delete out.collections; if (!out.contacts?.length) delete out.contacts; if (!out.folders) delete out.folders
-  if (!on('focus')) for (const a of out.assets) { const o = online.assets.find(x => x.id === a.id); if (o) { if (o.focus) a.focus = o.focus; else delete a.focus } }
+  if (!on('focus')) for (const a of out.assets) { const o = online.assets.find(x => x.id === a.id); if (o) { for (const k of ['focus', 'alt', 'deco', 'ai'] as const) { if (o[k] === undefined) delete a[k]; else (a as any)[k] = o[k] } } }
   // il modello segue sempre l'indirizzo della sua collezione
   for (const p of out.pages) if (p.collection) p.slug = `${out.collections?.find(c => c.id === p.collection)?.slug ?? ''}/*`
 

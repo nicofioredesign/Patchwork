@@ -91,10 +91,10 @@ export interface SharedStyle { id: string; name: string; styles: Styles }
 export interface Token { id: string; kind: 'color' | 'font' | 'size'; name: string; cssVar: string; value: string }
 /** Una cartella della libreria. parent = la cartella che la contiene. */
 export interface Folder { id: string; name: string; parent?: string }
-export interface Asset { id: string; name: string; url: string; /** id della cartella */ folder?: string; type: 'image' | 'video' | 'font' | 'file'; size: number; alt?: string; width?: number; height?: number; /** immagini: versioni più piccole */ variants?: { w: number; url: string }[]; /** video: copertina e formato di riserva */ poster?: string; fallback?: string; /** peso del file originale */ from?: number; /** punto che deve restare visibile quando l'immagine viene ritagliata, in percentuale da sinistra e dall'alto */ focus?: [number, number] }
+export interface Asset { id: string; name: string; url: string; /** id della cartella */ folder?: string; type: 'image' | 'video' | 'font' | 'file'; size: number; alt?: string; /** decorativa: resta senza testo di proposito */ deco?: boolean; /** testo scritto dall'AI e non ancora riletto */ ai?: boolean; width?: number; height?: number; /** immagini: versioni più piccole */ variants?: { w: number; url: string }[]; /** video: copertina e formato di riserva */ poster?: string; fallback?: string; /** peso del file originale */ from?: number; /** punto che deve restare visibile quando l'immagine viene ritagliata, in percentuale da sinistra e dall'alto */ focus?: [number, number] }
 /** Un font di Google installato nel sito. faces = file copiati nel sito; senza, si carica da Google. */
 export interface FontFamily { id: string; family: string; category: 'sans' | 'serif' | 'mono'; weights: number[]; variable: boolean; italic: boolean; faces?: { url: string; weight: string; style: string; range?: string }[]; /** quanto adattare Arial o Times finché il font non arriva, in %: così il testo non si sposta */ fit?: [size: number, up: number, down: number] }
-export interface MediaSettings { webp: boolean; webm: boolean; quality: number; maxWidth: number; keepMp4: boolean }
+export interface MediaSettings { webp: boolean; webm: boolean; quality: number; maxWidth: number; keepMp4: boolean; /** scrive da solo il testo alternativo di ciò che carichi */ alt?: boolean }
 export const MEDIA_DEFAULT: MediaSettings = { webp: true, webm: true, quality: 82, maxWidth: 2560, keepMp4: true }
 
 /** Una lingua oltre a quella principale. on = online; slugs: false = gli indirizzi restano quelli originali. */
@@ -119,7 +119,7 @@ export const EVENTS = { ViewContent: 'Ha visto un prodotto o un servizio', Lead:
 export interface CmsDoc {
   version: 1
   rev: number
-  site: { /** colonne guida scelte a mano nello studio; senza, si leggono dalla pagina */ grid?: Partial<Record<Device, { cols?: number; gap?: number; side?: number }>>; /** parti dello studio da mostrare, vedi core/modules.ts */ modules?: Record<string, boolean> | null; name: string; url: string; lang: string; titleTemplate: string; description: string; image?: string; favicon?: string; media?: MediaSettings; /** tutto il sito mostra la pagina di manutenzione */ closed?: boolean; locales?: Locale[]; /** parole da rendere sempre così, e tono: valgono per ogni traduzione */ glossary?: string; entity?: Entity; bots?: Bots; /** percorsi vietati a tutti i robot */ disallow?: string[]; track?: Track; stats?: SiteStats; banner?: Banner }
+  site: { /** colonne guida scelte a mano nello studio; senza, si leggono dalla pagina */ grid?: Partial<Record<Device, { cols?: number; gap?: number; side?: number }>>; /** parti dello studio da mostrare, vedi core/modules.ts */ modules?: Record<string, boolean> | null; name: string; url: string; lang: string; titleTemplate: string; description: string; image?: string; favicon?: string; media?: MediaSettings; /** solo in sviluppo: mostra il tondo di Next in basso a sinistra */ devBadge?: boolean; /** tutto il sito mostra la pagina di manutenzione */ closed?: boolean; locales?: Locale[]; /** parole da rendere sempre così, e tono: valgono per ogni traduzione */ glossary?: string; entity?: Entity; bots?: Bots; /** percorsi vietati a tutti i robot */ disallow?: string[]; track?: Track; stats?: SiteStats; banner?: Banner }
   tokens: Token[]
   type?: TypeStyle[]
   classes?: SharedStyle[]
@@ -139,12 +139,13 @@ export interface CmsDoc {
   lastmod?: Record<string, string>
 }
 
-export type Field =
-  | { type: 'text' | 'textarea' | 'color' | 'link' | 'image' | 'video'; label: string; help?: string; /** accetta grassetto, colori e link: il componente riceve testo già formattato */ rich?: boolean }
+/** gruppo = il pezzo di pagina a cui appartiene (Testata, Prezzi…), per il Navigator */
+export type Field = { gruppo?: string } & (
+  | { type: 'text' | 'textarea' | 'color' | 'link' | 'image' | 'video'; label: string; help?: string; /** accetta grassetto, colori e link: il componente riceve testo già formattato */ rich?: boolean; /** solo video: qui può stare anche una foto */ foto?: boolean }
   | { type: 'number'; label: string; min?: number; max?: number; step?: number; help?: string }
   | { type: 'boolean'; label: string; help?: string }
   | { type: 'select'; label: string; options: { value: string; label: string }[]; help?: string }
-  | { type: 'list'; label: string; itemLabel?: string; fields: Record<string, Field>; help?: string }
+  | { type: 'list'; label: string; itemLabel?: string; fields: Record<string, Field>; help?: string })
 
 export interface BlockSchema {
   type: string
@@ -153,8 +154,10 @@ export interface BlockSchema {
   fields: Record<string, Field>
   defaults: Record<string, any>
   styles?: Styles
-  /** testata o piè di pagina del sito: restano fuori da <main>, e prima arriva il link "Vai al contenuto" */
-  area?: 'header' | 'footer'
+  /** testata o piè di pagina del sito: restano fuori da <main>, e prima arriva il link "Vai al contenuto". shell: menu e dati del layout, uguali in tutte le pagine */
+  area?: 'header' | 'footer' | 'shell'
+  /** una pagina o un suo pezzo importati con tutto il loro codice: i valori arrivano ai componenti da runtime/sito.tsx */
+  intero?: boolean
   /** può contenere altri elementi */
   container?: boolean
   /** se presente, il blocco compare solo col plugin attivo */

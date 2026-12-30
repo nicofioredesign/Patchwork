@@ -1,3 +1,4 @@
+import { AltQui } from './alt.tsx'
 import { folderList } from '../core/folders.ts'
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode, type KeyboardEvent, type PointerEvent } from 'react'
 import { ArrowDown, ArrowUp, Image as ImageIcon, Plus, Trash2, ClipboardList, Crosshair, Upload } from 'lucide-react'
@@ -87,18 +88,18 @@ export function LinkInput({ value, onChange }: { value: LinkValue; onChange: (v:
 
 /** Nei pannelli basta la versione più piccola. */
 export const thumb = (a: Asset) => a.type === 'video' ? a.poster ?? '' : a.variants?.[0]?.url ?? a.url
-export function FilePick({ value, kind, onPick }: { value: string; kind: 'image' | 'video'; onPick: (url: string, alt?: string) => void }) {
+export function FilePick({ value, kind, foto, onPick }: { value: string; kind: 'image' | 'video'; /** va bene anche una foto */ foto?: boolean; onPick: (url: string, alt?: string) => void }) {
   const { doc } = useStudio(), [open, setOpen] = useState(false), id = useId(), [dir, setDir] = useState('')
-  const list = doc!.assets.filter(a => a.type === kind), dirs = open ? folderList(doc!) : [], shown = dir ? list.filter(a => a.folder === dir) : list
+  const list = doc!.assets.filter(a => a.type === kind || (foto && a.type === 'image')), dirs = open ? folderList(doc!) : [], shown = dir ? list.filter(a => a.folder === dir) : list
   return <div className="stackf">
     <div className="pick">
-      <button className="thumb" onClick={() => setOpen(!open)} aria-label="Scegli dai file">{value && (kind === 'image' || list.find(a => a.url === value)?.poster) ? <img src={(x => x ? thumb(x) : value)(list.find(a => a.url === value))} alt="" /> : <ImageIcon size={18} />}</button>
+      <button className="thumb" onClick={() => setOpen(!open)} aria-label="Scegli dai file">{value && (kind === 'image' || list.find(a => a.url === value && (a.type === 'image' || a.poster))) ? <img src={(x => x ? thumb(x) : value)(list.find(a => a.url === value))} alt="" /> : <ImageIcon size={18} />}</button>
       <div><button className="mini" onClick={() => setOpen(!open)}>{value ? 'Cambia' : 'Scegli'}</button>
-        <label className="mini" htmlFor={id}><Upload size={12} />Carica</label><input id={id} hidden type="file" accept={`${kind}/*`} onChange={async e => { const f = [...e.target.files!]; e.target.value = ''; const [a] = await studio.upload(f); if (a) onPick(a.url, a.alt) }} />
+        <label className="mini" htmlFor={id}><Upload size={12} />Carica</label><input id={id} hidden type="file" accept={foto ? 'image/*,video/*' : `${kind}/*`} onChange={async e => { const f = [...e.target.files!]; e.target.value = ''; const [a] = await studio.upload(f); if (a) onPick(a.url, a.alt) }} />
         {value && <button className="mini" onClick={() => onPick('')}>Togli</button>}</div>
     </div>
     {open && dirs.length > 0 && <Sel label="Cartella" value={dir} onChange={setDir} options={[{ value: '', label: 'Tutte le cartelle' }, ...dirs.map(n => ({ value: n.folder.id, label: `${'\u2003'.repeat(n.depth)}${n.folder.name}` }))]} />}
-    {open && <div className="grid3">{shown.map(a => <button key={a.id} className="thumb" title={a.name} onClick={() => { onPick(a.url, a.alt); setOpen(false) }}>{kind === 'image' || a.poster ? <img src={thumb(a)} alt={a.name} /> : a.name}</button>)}{!shown.length && <p className="help">Ancora nessun file.</p>}</div>}
+    {open && <div className="grid3">{shown.map(a => <button key={a.id} className="thumb" title={a.name} onClick={() => { onPick(a.url, a.alt); setOpen(false) }}>{a.type === 'image' || a.poster ? <img src={thumb(a)} alt={a.name} /> : a.name}</button>)}{!shown.length && <p className="help">Ancora nessun file.</p>}</div>}
   </div>
 }
 
@@ -118,9 +119,9 @@ export function Focus({ url, open: start = false }: { url: string; open?: boolea
 export const At = createContext(''), under = (at: string, k: string | number) => at ? `${at}.${k}` : String(k)
 function ImageInput({ value, onChange }: { value: any; onChange: (v: any) => void }) {
   const at = useContext(At), { slots, sel, device, doc } = useStudio(), src: string = value?.src ?? '', slot = at && sel ? slots?.[at] ?? (at === 'image' ? slots?.[''] : undefined) : undefined
-  return <><FilePick kind="image" value={src} onPick={(src, alt) => onChange({ src, alt: value?.alt || alt || '' })} />
+  return <><FilePick kind="image" value={src} onPick={src => onChange({ src, alt: '' })} />
     {slot && <Guide slot={slot} device={BREAKPOINTS[device].label} a={doc!.assets.find(x => x.url === src)} max={doc!.site.media?.maxWidth ?? MEDIA_DEFAULT.maxWidth} />}
-    {src && <Txt label="Testo alternativo" placeholder="Descrivi l'immagine per chi non la vede" value={value.alt ?? ''} onChange={alt => onChange({ ...value, alt })} />}{src && <Focus url={src} />}</>
+    {src && <AltQui src={src} value={value.alt ?? ''} onChange={alt => onChange({ ...value, alt })} />}{src && <Focus url={src} />}</>
 }
 /** Che foto ci vuole qui. È un consiglio: si può caricare qualsiasi cosa. */
 function Guide({ slot, device, a, max }: { slot: Slot; device: string; a?: Asset; max: number }) {
@@ -137,7 +138,7 @@ export function FieldInput({ f, value, onChange }: { f: Field; value: any; onCha
     case 'select': return <Sel label={f.label} value={value ?? ''} options={f.options} onChange={onChange} />
     case 'color': return <ColorInput label={f.label} value={value ?? ''} onChange={onChange} />
     case 'link': return <LinkInput value={value ?? { href: '#' }} onChange={onChange} />
-    case 'video': return <FilePick kind="video" value={value ?? ''} onPick={onChange} />
+    case 'video': return <FilePick kind="video" foto={f.foto} value={value ?? ''} onPick={onChange} />
     case 'image': return <ImageInput value={value} onChange={onChange} />
     case 'list': return <ListInput f={f} value={value ?? []} onChange={onChange} />
   }

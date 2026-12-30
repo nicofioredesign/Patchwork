@@ -55,7 +55,7 @@ Non funziona con Pages Router, Vite, Astro, HTML o `output: 'export'`: l'install
 
 ## Il sito diviso in sezioni
 
-Un sito entra nel CMS a pezzi, non intero: testata, apertura, ogni sezione e piè di pagina diventano blocchi separati, che poi sposti, duplichi e modifichi.
+Un sito entra nel CMS diviso in pezzi: testata, apertura, ogni sezione e piè di pagina. Se le sezioni sono indipendenti diventano blocchi separati, che poi sposti, duplichi e modifichi. Se vivono insieme (una scena, uno scroll o uno stato in comune) la pagina resta un blocco solo e i pezzi li trovi nel Navigator.
 
 ### Importazione automatica
 
@@ -66,14 +66,21 @@ npm run cms:importa               # crea le sezioni e compone le pagine; il sito
 npm run cms:importa -- --attiva   # le pagine passano al CMS; gli originali vanno in blocks/importati/originali
 ```
 
+- **Due modi, scelti da solo**: *a sezioni*, quando ogni sezione si può staccare; *intero*, quando la pagina è fatta di componenti dentro altri componenti, ha contenuti nei file di dati o un indirizzo variabile. Per deciderlo tu alla prima importazione: `npm run cms:importa -- --intero` oppure `-- --a-sezioni`.
+- **Pagina intera**: markup, CSS e animazioni non cambiano. Nel Navigator trovi i pezzi nell'ordine della pagina, con testi, foto e voci; con un clic la pagina ci arriva. I pezzi si modificano ma non si spostano né si tolgono: l'ordine è nel codice.
+- **In tutte le pagine**: menu, piè di pagina e altre parti del layout, più i dati usati in più punti ("Dati del sito").
+- **Pagine con indirizzo variabile** (`/project/[slug]`): diventano una collezione e una pagina modello, con gli stessi indirizzi.
 - **Cosa diventa modificabile**: titoli, testi (grassetti compresi), link, immagini, anche quelle importate con `import foto from`, ed elenchi scritti nel codice o in un file di dati. In un elenco le icone diventano una scelta tra quelle usate e le parole (`tags`) un campo separato da virgole. Valgono anche schede, nastri con le voci ripetute, elenchi dentro altri elenchi, sfondi e video.
+- **Misure e griglia**: corpi e spazi ripetuti nel CSS diventano misure con lo stesso valore; colonne, spazio e margini della griglia entrano nel pannello Griglia, per ogni dispositivo. Se il sito non ha una griglia nel CSS, il pannello resta com'è.
+- **Immagini**: tutte quelle di `public/` sono in File, con le stesse cartelle.
+- **SEO e GEO**: non si importano, si rifanno dallo studio. Finché non attivi, online resta quello di prima. Quando tutte le pagine sono passate al CMS escono dal codice titoli, descrizioni, dati strutturati, robots, sitemap e llms.txt; icone, manifest e verifiche restano. Gli originali sono in `blocks/importati/originali`.
 - **Palette**: le variabili di colore che il sito usa davvero, più i colori scritti a mano nelle classi (`bg-[#14211c]`), che nelle sezioni importate diventano variabili con lo stesso valore. Restano nel codice quelle che cambiano col tema scuro o sui dispositivi.
 - **Testi**: con Tailwind ogni variante di H1, H2, H3 e paragrafo diventa uno stile in Tipografia (H2, H2 grande, H2 piccolo). Parte dalle classi del sito, quindi a schermo non cambia nulla; ciò che imposti tu ha la precedenza. Senza Tailwind li porti dentro da Tipografia, "Usa gli stili del sito".
 - **Link**: sono tutti nel pannello Link. Quelli interni seguono la pagina se ne cambi l'indirizzo.
-- **Cosa resta uguale**: classi, CSS, contenitori, animazioni GSAP, titoli e descrizioni per Google. Ogni sezione è una copia in `blocks/importati/`: puoi rinominare campi ed etichette in `index.ts`.
+- **Cosa resta uguale**: classi, CSS, contenitori, animazioni GSAP. Ogni sezione è una copia in `blocks/importati/`: puoi rinominare campi ed etichette in `index.ts`.
 - **Testata e piè di pagina** diventano componenti. Escono dal layout solo quando tutte le pagine sono passate al CMS.
-- **Contatti**: telefono, email e social trovati nei link finiscono nel pannello Contatti.
-- **Cosa non importa**, e te lo dice con il motivo: sezioni che leggono dati dal server, sezioni che ricevono valori calcolati, pagine con indirizzo variabile (`[slug]`, meglio una collezione). Segnala anche le regole CSS sui figli diretti (`main > section`), da ricontrollare. Una pagina con sezioni mancanti non si attiva, a meno di aggiungere `--comunque`.
+- **Contatti**: telefono, email e social trovati nei link e nei testi finiscono nel pannello Contatti.
+- **Cosa non importa**, e te lo dice con il motivo: sezioni che leggono dati dal server, testi disegnati dentro un canvas o in file troppo grandi da copiare, parole che il codice usa per decidere cosa fare. Segnala anche le regole CSS sui figli diretti (`main > section`), da ricontrollare. Una pagina con sezioni mancanti non si attiva, a meno di aggiungere `--comunque`.
 
 Prima di `--attiva` salva il lavoro in git, poi confronta le pagine.
 
@@ -333,11 +340,27 @@ Cartelle e sottocartelle, senza limiti di livelli. Spostare un file non cambia i
 - **Trascina** i file sulle cartelle, una cartella dentro un'altra, o i file dal computer direttamente su una cartella.
 - **Più file insieme**: spunta quelli che vuoi, o ⇧ clic per un intervallo. A destra li sposti o li togli; quelli usati nelle pagine restano.
 - **Cerca** in tutta la libreria, filtra per tipo o per **Non usati**, passa da griglia a elenco.
-- **A destra** i dettagli del file scelto: punto focale, nome, cartella, testo alternativo.
+- **A destra** i dettagli del file scelto: punto focale, nome, cartella, testo alternativo (vedi sotto).
 - L'importazione di un sito porta qui le foto di `public/`, con le stesse cartelle.
 - Via MCP: `move_files` (crea da solo le cartelle che mancano), `move_folder`, `delete` con `folder`.
 
 **Che foto ci vuole.** Scegliendo un'immagine nella pagina, nella scheda Contenuto trovi formato e pixel consigliati per quel posto, misurati dalla pagina sul dispositivo aperto, e come sta la foto che c'è: perfetta, sfocata, tagliata e di quanto. È un consiglio: si carica qualsiasi file.
+
+## Testi alternativi delle immagini
+**Immagini**, sotto File, mostra tutte le foto del sito con il loro testo alternativo, le misure, il peso e le pagine in cui compaiono.
+
+- Il testo si scrive **una volta sola**, sul file, e vale ovunque compaia la foto, anche nelle parti disegnate dal codice importato. Dentro un elemento puoi scriverne uno solo per quel posto.
+- La stessa foto in più misure (`foto-512.webp`, `foto@2x.png`) conta come una. Le anteprime sfocate (`foto-blur.webp`) restano fuori.
+- **È decorativa**: sfondi e ornamenti restano senza testo di proposito, e il Controllo non li segnala più.
+- **Sostituisci** cambia una foto in tutto il sito. Quella di prima resta nei file.
+- Con più lingue, i testi entrano tra quelli da tradurre, nel gruppo Immagini.
+
+Farli scrivere all'AI:
+- **Dallo studio**: "Scrivi i testi che mancano", o una foto alla volta. Serve `CMS_AI_KEY`, con un modello che legge le immagini. All'AI arriva una copia piccola della foto (768 px al massimo), con nome del file, pagina e parole vicine. Restano segnati "Da rileggere" finché non li approvi o li correggi; un solo Annulla toglie tutto il lavoro.
+- **Al caricamento**: Impostazioni, Immagini e video, "Scrivili con l'AI quando carico". Di partenza è spento.
+- **Da Claude Code**, con `/cms-alt`. Non serve nessuna chiave in più.
+
+Sono in bozza come il resto: vanno online con Pubblica, alla voce Immagini. Le foto disegnate su canvas, WebGL o come sfondo CSS non hanno un posto dove mettere il testo.
 
 ## Contatti
 
@@ -471,7 +494,7 @@ Anche le sezioni a codice con un elenco in griglia mostrano **Colonne di…** ne
 
 ## MCP
 
-Per visibilità e lingue: `audit`, `set_site`, `set_language`, `set_glossary`, `list_translations`, `save_translations`. Comandi pronti: `/cms-visibilita` e `/cms-traduci en`.
+Per visibilità e lingue: `audit`, `set_site`, `set_language`, `set_glossary`, `list_translations`, `save_translations`. Per i testi alternativi: `image_library`, `update_file` e `replace_file`. Comandi pronti: `/cms-visibilita`, `/cms-alt` e `/cms-traduci en`.
 
 Per le statistiche: `get_stats` (solo somme), `set_goal`, `delete_goal`. Esempio: "Quale sezione della home perde più persone?".
 

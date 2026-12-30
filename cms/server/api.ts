@@ -10,8 +10,9 @@ import { hosting } from './hosting.ts'
 import { extras, getStore, storage } from './store.ts'
 import { collect, stats, statsMap } from './stats.ts'
 import { report } from '../core/report.ts'
-import { aiModel, aiReady, ask, assist, okMessages } from './ai.ts'
-import { KEY, progress, rows, wrong } from '../core/i18n.ts'
+import { aiModel, aiReady, ask, assist, look as guarda, okMessages } from './ai.ts'
+import { LOTTO, PESO, scrivi, vistaOk } from '../core/images.ts'
+import { KEY, langName, progress, rows, wrong } from '../core/i18n.ts'
 import { translate } from '../core/translate.ts'
 import stack from '../stack.json'
 import { stamp } from '../core/visibility.ts'
@@ -207,6 +208,13 @@ export function createCmsApi(cms: Cms) {
           const b = await read(req, 200_000), doc = await store.draft(), code = lang(doc, b.locale); spend(who.id)
           if (!Array.isArray(b.keys) || !b.keys.length || b.keys.length > 80 || b.keys.some((k: unknown) => typeof k !== 'string' || !KEY.test(k))) return json({ error: 'Richiesta non valida.' }, 400)
           return json(await translate(ask, doc, cms.schema, code, b.keys, b.review !== false).catch(e => { if (e instanceof AuthError) throw e; throw new AuthError(e.message, 502) }))
+        }
+        case 'POST alt': {
+          // le foto arrivano già piccole dal browser: così funziona su ogni hosting, anche con gli SVG. Qui non si salva nulla
+          if (role === 'ai' || role === 'view' || who.guest) return json({ error: 'Questa funzione usa il credito AI del sito: serve un account che può modificare.' }, 403)
+          const b = await read(req, LOTTO * PESO + 10_000); if (!Array.isArray(b.items) || !b.items.length || b.items.length > LOTTO || !b.items.every(vistaOk)) return json({ error: 'Richiesta non valida.' }, 400)
+          const doc = await store.draft(); spend(who.id)
+          return json(await scrivi(guarda, doc, b.items, `${langName(doc.site.lang, 'en')} (${doc.site.lang})`).catch(e => { if (e instanceof AuthError) throw e; throw new AuthError('Il modello ha dato una risposta che non riesco a leggere. Riprova.', 502) }))
         }
         case 'GET history': return json(await store.history())
         case 'POST assist': {

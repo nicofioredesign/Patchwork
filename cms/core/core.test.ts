@@ -23,6 +23,7 @@ import { folderAt, folderList, loose } from './folders.ts'
 import { contactHref, contactText, readContact, strayContacts, entityOf } from './contacts.ts'
 import { layout, readManifest, remap, siteFiles } from './backup.ts'
 import { unzip, zip } from './zip.ts'
+import { altOf, gemelle, immagini, mappaAlt, pulito, scrivi, vistaOk } from './images.ts'
 import type { CmsDoc } from './types.ts'
 
 const schema = { blocks: PRIMITIVES, plugins: [] }
@@ -542,4 +543,78 @@ test('stili di testo: H2 non cambia le sue varianti', async () => {
   const { typeSelector } = await import('./typography.ts')
   assert.equal(typeSelector('h2'), 'h2,.t-h2'); assert.equal(typeSelector('h2', ['h2', 'h3-2']), 'h2,.t-h2')
   assert.equal(typeSelector('h2', ['h2', 'h2-2']), 'h2:where(:not([class*="t-h2-"])),.t-h2'); assert.equal(typeSelector('h2-2', ['h2', 'h2-2']), '.t-h2-2')
+})
+
+test('importazione intera: i dati del codice diventano campi e tornano uguali', async () => {
+  const { dato, distendi, leggi } = await import('./forma.ts')
+  const progetti = { uno: { title: 'Uno', desktop: { src: '/a.avif', blur: '/a-blur.avif', w: 3 }, codice: 'x-1' }, due: { title: 'Due', desktop: { src: '/b.avif' } }, tre: { title: 'Tre', desktop: { src: '/c.avif' } } }
+  const p = leggi(progetti, 'progetti')!; assert.equal(p.field.type, 'list'); assert.equal(p.value[1]._k, 'due')
+  // senza modifiche torna lo stesso oggetto: le animazioni non ripartono
+  assert.equal(dato({ progetti: p.value }, 'progetti', progetti), progetti)
+  const v = structuredClone(p.value); v[0].title = 'Nuovo'; v[0].desktop = { src: '/z.avif', alt: '' }
+  const r = dato({ progetti: v }, 'progetti', progetti); assert.equal(r.uno.title, 'Nuovo'); assert.equal(r.uno.desktop.src, '/z.avif'); assert.equal(r.uno.desktop.blur, '/z.avif'); assert.equal(r.uno.codice, 'x-1'); assert.equal(r.due, progetti.due)
+  // riordinare, togliere e aggiungere voci
+  const l = [{ id: 'a', t: 'x' }, { id: 'b', t: 'y' }], voci = [{ _i: 1, t: 'y' }, { _i: 0, t: 'x' }, { t: 'z' }]
+  assert.deepEqual(dato({ l: voci }, 'l', l).map((x: any) => x.id), ['b', 'a', 'a-3'])
+  // foto e video nello stesso elenco, con l'anteprima e il segno che li seguono
+  const s = [{ src: '/a.mp4', blur: '/a.png', video: true }, { src: '/b.avif', blur: '/b.png' }], m = leggi(s, 's')!; assert.deepEqual(m.value, [{ _i: 0, src: '/a.mp4' }, { _i: 1, src: '/b.avif' }])
+  assert.deepEqual(dato({ s: [{ _i: 0, src: '/n.avif' }, { _i: 1, src: '/b.avif' }] }, 's', s)[0], { src: '/n.avif', blur: '/n.avif', video: false })
+  // una frase spezzata tiene i suoi spazi, il codice non diventa testo
+  assert.deepEqual(dato({ w: [{ _i: 0, testo: 'Ciao' }, { _i: 1, testo: 'a tutti' }] }, 'w', ['Hello ', 'all']), ['Ciao ', 'a tutti'])
+  assert.deepEqual(Object.keys(distendi({ email: 'a@b.it', ease: 'power2.out', query: '(max-width: 550px)', font: "'Inter', sans-serif", citta: 'Bari' }).fields), ['email', 'citta'])
+})
+const conFoto = (): CmsDoc => { const d = base(); d.assets = [{ id: 'f1', name: 'a.webp', url: '/m/a.webp', type: 'image', size: 1 }, { id: 'f2', name: 'b.webp', url: '/m/b.webp', type: 'image', size: 1 }, { id: 'f3', name: 'c.webp', url: '/m/c.webp', type: 'image', size: 1 }]
+  find(d, 'c')!.node.children = [{ id: 'i1', type: 'image', props: { image: { src: '/m/a.webp', alt: '' } } }, { id: 'i2', type: 'image', props: { image: { src: '/m/a.webp', alt: 'Solo qui' } } }, { id: 'i3', type: 'image', props: { image: { src: '/m/b.webp', alt: '' } }, styles: { base: { 'background-image': 'url("/m/c.webp")' } } }]; return d }
+test('testi alternativi: il file vale ovunque, il posto può averne uno suo', () => {
+  let d = applyOps(conFoto(), [{ op: 'asset.update', id: 'f1', alt: 'Una sedia rossa', ai: true }], schema); const img = (id: string) => find(d, id)!.node.props.image as any
+  assert.equal(altOf(d, img('i1')), 'Una sedia rossa'); assert.equal(altOf(d, img('i2')), 'Solo qui'); assert.equal(altOf(d, img('i3')), '')
+  assert.deepEqual(immagini(d).map(f => f.stato), ['ai', 'manca', 'manca']); assert.deepEqual(immagini(d).map(f => f.usi.map(u => u.foto)), [[true, true], [true], [false]]); assert.equal(immagini(d)[0].usi[0].dove, 'Home')
+  // correggerlo a mano lo rende riletto; decorativa spegne anche il testo del posto
+  d = applyOps(d, [{ op: 'asset.update', id: 'f1', alt: 'Una sedia' }], schema); assert.equal(d.assets[0].ai, undefined); assert.equal(immagini(d)[0].stato, 'ok')
+  d = applyOps(d, [{ op: 'asset.update', id: 'f1', deco: true }], schema); assert.equal(altOf(d, img('i2')), ''); assert.equal(immagini(d)[0].stato, 'deco'); assert.equal(problem(d, schema), null)
+  d = applyOps(d, [{ op: 'asset.update', id: 'f1', alt: 'Di nuovo' }], schema); assert.equal(d.assets[0].deco, undefined)
+  const bad = structuredClone(d); (bad.assets[0] as any).deco = 'si'; assert.ok(problem(bad, schema)); assert.throws(() => applyOps(d, [{ op: 'asset.update', id: 'f1', alt: 3 as any }], schema))
+})
+test('testi alternativi: pubblicazione parziale, traduzioni, codice importato', () => {
+  const on = conFoto(), d = applyOps(on, [{ op: 'asset.update', id: 'f1', alt: 'Una sedia', ai: true }], schema); assert.deepEqual(changes(on, d).map(c => c.id), ['focus'])
+  // il segno "da rileggere" serve solo allo studio
+  assert.deepEqual(changes(d, applyOps(d, [{ op: 'asset.update', id: 'f1', ai: false }], schema)), [])
+  const e = applyOps(d, [{ op: 'page.update', id: 'chi', title: 'Z' }], schema); assert.equal(compose(on, e, ['p:chi']).assets[0].alt, undefined); assert.equal(compose(on, e, ['focus']).assets[0].alt, 'Una sedia')
+  const l = structuredClone(d); l.site.locales = [{ code: 'en', on: true }]; assert.ok(rows(l, schema, 'en').some(g => g.units.some(u => u.key === 'f.f1.alt')))
+  const t = applyOps(l, [{ op: 'i18n.set', locale: 'en', entries: { 'f.f1.alt': 'A chair' } }], schema); assert.equal(problem(t, schema), null); assert.equal(altOf(localize(t, 'en'), { src: '/m/a.webp' }), 'A chair'); assert.equal(altOf(localize(t, 'it'), { src: '/m/a.webp' }), 'Una sedia')
+  assert.equal(applyOps(t, [{ op: 'asset.delete', id: 'f1' }], schema).i18n?.en?.['f.f1.alt'], undefined)
+  // una foto che per il codice è solo un indirizzo; quella che nessun campo nomina arriva comunque
+  const m = applyOps(d, [{ op: 'asset.add', asset: { id: 'f4', name: 'd', url: '/m/d.webp', type: 'image', size: 1, alt: 'Dal codice' } }], schema)
+  assert.deepEqual(mappaAlt(m, { l: ['/m/a.webp'] }), { '/m/d.webp': 'Dal codice', '/m/a.webp': 'Una sedia' }); assert.deepEqual(mappaAlt(m, { l: [{ src: '/m/a.webp', alt: 'Solo qui' }] })['/m/a.webp'], 'Solo qui')
+})
+test('la stessa foto in più misure ha un testo solo', () => {
+  const f = (id: string, url: string, width?: number, height?: number) => ({ id, name: id, url, type: 'image' as const, size: 1, width, height }), d = conFoto()
+  d.assets = [f('p512', '/m/p-512.webp', 512, 256), f('p', '/m/p.webp', 2048, 1024), f('l2', '/m/l@2x.png'), f('l', '/m/l.png'), f('y1', '/m/y-2023.jpg'), f('y2', '/m/y-2024.jpg'), f('q6', '/m/q-600.jpg', 600, 400), f('q8', '/m/q-800.jpg', 800, 1200)]
+  assert.deepEqual([...gemelle(d.assets)].filter(([a, b]) => a !== b), [['p512', 'p'], ['l2', 'l']]); assert.deepEqual(immagini(d).map(x => x.a.id), ['p', 'l', 'y1', 'y2', 'q6', 'q8'])
+  const s = conFoto(); s.assets = [f('b', '/m/p-blur.webp', 50, 25), f('p', '/m/p.webp', 2048, 1024), f('s', '/m/sola-blur.webp', 50, 25)]; assert.deepEqual(immagini(s).map(x => x.a.id), ['p', 's']); assert.deepEqual(mappaAlt(s, { x: ['/m/p-blur.webp'] }), { '/m/p-blur.webp': '' })
+  const e = applyOps(d, [{ op: 'asset.update', id: 'p', alt: 'Un porto', ai: true }], schema); assert.deepEqual(e.assets.filter(a => a.alt === 'Un porto' && a.ai).map(a => a.id), ['p512', 'p'])
+  e.site.locales = [{ code: 'en', on: true }]; const t = applyOps(e, [{ op: 'i18n.set', locale: 'en', entries: { 'f.p.alt': 'A harbour' } }], schema); assert.equal(altOf(localize(t, 'en'), { src: '/m/p-512.webp' }), 'A harbour')
+})
+test('sostituire un file ovunque', () => {
+  const d = conFoto(); d.assets.push({ id: 'n', name: 'n', url: '/m/a.webp.bak', type: 'image', size: 1 }); find(d, 'h')!.node.props.text = 'Vedi /m/a.webp e /m/a.webp.bak'
+  const r = applyOps(d, [{ op: 'asset.replace', id: 'f1', by: 'f2' }, { op: 'asset.replace', id: 'f3', by: 'f2' }], schema), p = (id: string) => find(r, id)!.node
+  assert.deepEqual([p('i1').props.image, p('i2').props.image], [{ src: '/m/b.webp', alt: '' }, { src: '/m/b.webp', alt: '' }]); assert.equal(p('i3').styles!.base!['background-image'], 'url("/m/b.webp")'); assert.equal(p('h').props.text, 'Vedi /m/b.webp e /m/a.webp.bak')
+  assert.throws(() => applyOps(d, [{ op: 'asset.replace', id: 'f1', by: 'nessuno' }], schema))
+})
+test('testi alternativi scritti dall\'AI', async () => {
+  const d = conFoto(), v = (id: string) => ({ id, data: 'x' }), err = (status: number) => Object.assign(new Error('x'), { status }); let chieste: string[] = []
+  const r = await scrivi(async (s, l) => { assert.match(s, /Italian/); chieste = l.map(x => x.testo); return JSON.stringify({ items: [{ id: 2, text: '' }, { id: 1, text: ' "Una sedia rossa." ' }] }) }, d, [v('f1'), v('f2'), v('zzz')], 'Italian (it)')
+  assert.deepEqual(r, { alt: { f1: 'Una sedia rossa', f2: '' }, no: ['zzz'] }); assert.match(chieste[0], /"pages":\["Home"\]/)
+  // una foto rifiutata non ferma le altre; una chiave sbagliata ferma tutto
+  const s = await scrivi(async (_, l) => { if (l.length > 1 || l[0].testo.includes('b.webp')) throw err(422); return '{"items":[{"id":1,"text":"Ok"}]}' }, d, [v('f1'), v('f2')], 'it'); assert.deepEqual(s, { alt: { f1: 'Ok' }, no: ['f2'] })
+  await assert.rejects(scrivi(async () => { throw err(502) }, d, [v('f1')], 'it')); assert.equal(pulito('a'.repeat(300)), null)
+  assert.ok(vistaOk({ id: 'a', data: '/9j/' + 'A'.repeat(200) })); assert.ok(!vistaOk({ id: 'a', data: 'iVBO' + 'A'.repeat(200) })); assert.ok(!vistaOk({ id: 'a', data: '/9j/' + 'A'.repeat(700_000) }))
+})
+
+test('font per nome, collezione per indirizzo, manutenzione senza pagina, indicatore di Next', () => {
+  const k = new Draft(base(), schema); use('add_font', { family: 'Lora' }, k); use('add_font', { family: 'Karla' }, k); use('replace_font', { from: 'Lora', to: 'Karla' }, k)
+  use('create_collection', { name: 'Diario', singular: 'Voce', slug: '/diario', fields: [{ key: 'titolo', label: 'Titolo', type: 'text' }] }, k); use('save_item', { collection: 'diario', name: 'Uno' }, k); assert.equal(k.doc.collections!.find(c => c.slug === '/diario')!.items.length, 1)
+  let d = base(); const p = utilityPage(d, 'closed'); d = applyOps(d, [{ op: 'page.create', page: p }, { op: 'site.update', site: { closed: true } }], schema); assert.equal(d.site.closed, true)
+  assert.equal(applyOps(d, [{ op: 'page.delete', id: p.id }], schema).site.closed, undefined)
+  const b = applyOps(base(), [{ op: 'site.update', site: { devBadge: true } }], schema); assert.equal(changes(base(), b).length, 0); assert.equal(compose(base(), b, new Set()).site.devBadge, true); assert.match(problem({ ...b, site: { ...b.site, devBadge: 'si' as any } }, schema)!, /Indicatore/)
 })

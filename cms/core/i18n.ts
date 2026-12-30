@@ -1,3 +1,4 @@
+import { gemelle } from './images.ts'
 import type { BlockSchema, CmsDoc, CmsNode, CmsPage, Field, Schema, Tr } from './types.ts'
 import { collectionOf, templateOf } from './collections.ts'
 import { roots, walk } from './ops.ts'
@@ -7,8 +8,8 @@ import { parseRich, STYLE_MARKS } from './rich.ts'
  *  Design, immagini e link restano unici: cambi una volta e vale ovunque.
  *
  *  Chiavi: n.<elemento>.<campo>  o.<istanza>.<elemento interno>.<campo>  p.<pagina>.title|slug|seo.title|seo.description
- *          c.<collezione>.slug  i.<collezione>.<voce>.$name|$slug|<campo>  s.description|entity.description */
-export const KEY = /^[nopcis](\.[\w$-]+)+$/, CODE = /^[a-z]{2}(-[a-z]{2})?$/
+ *          c.<collezione>.slug  i.<collezione>.<voce>.$name|$slug|<campo>  s.description|entity.description  f.<file>.alt */
+export const KEY = /^[nopcisf](\.[\w$-]+)+$/, CODE = /^[a-z]{2}(-[a-z]{2})?$/
 export type UnitKind = 'testo' | 'formattato' | 'lungo' | 'immagine' | 'seo' | 'nome' | 'indirizzo'
 export interface Unit { key: string; text: string; kind: UnitKind; label: string }
 export interface Group { id: string; name: string; kind: 'pagina' | 'componente' | 'voce' | 'sito'; units: Unit[] }
@@ -54,6 +55,7 @@ export function groups(doc: CmsDoc, schema: Schema, code?: string): Group[] {
   }
   const site: Unit[] = [['description', doc.site.description, 'Descrizione del sito'], ['entity.description', doc.site.entity?.description, 'Chi siete']].filter(x => words(x[1])).map(([k, text, label]) => ({ key: `s.${k}`, text: text!, kind: 'seo', label: label! }))
   if (site.length) out.push({ id: 's', name: 'Sito', kind: 'sito', units: site })
+  const capo = gemelle(doc.assets), pics = doc.assets.filter(a => a.type === 'image' && (capo.get(a.id) ?? a.id) === a.id && !a.deco && words(a.alt)).map(a => ({ key: `f.${a.id}.alt`, text: a.alt!, kind: 'immagine' as const, label: a.name })); if (pics.length) out.push({ id: 'f', name: 'Immagini', kind: 'sito', units: pics })
   for (const p of doc.pages) {
     const l: Unit[] = [], hidden = p.kind === 'collection' || p.utility === 'notfound' || p.utility === 'closed'
     if (p.kind !== 'collection' && words(p.title)) l.push({ key: `p.${p.id}.title`, text: p.title, kind: 'nome', label: 'Nome della pagina' })
@@ -103,13 +105,14 @@ export function sourceText(doc: CmsDoc, key: string): string | undefined {
   if (!KEY.test(key)) return
   const [k, id, ...p] = key.split('.'), at = (o: any, path: string[]) => { const v = path.reduce((x, s) => x !== null && typeof x === 'object' && Object.hasOwn(x, s) ? x[s] : undefined, o); return typeof v === 'string' ? v : undefined }
   if (k === 's') return at(doc.site, [id, ...p])
+  if (k === 'f') return at(doc.assets.find(a => a.id === id), p)
   if (k === 'p') { const g = doc.pages.find(x => x.id === id); return p[0] === 'slug' ? g && seg(g.slug) : p[0] === 'title' || p[0] === 'seo' ? at(g, p) : undefined }
   if (k === 'c') { const c = collectionOf(doc, id); return c && p[0] === 'slug' ? seg(c.slug) : undefined }
   if (k === 'i') { const i = collectionOf(doc, id)?.items.find(x => x.id === p[0]); return !i ? undefined : p[1] === '$name' ? i.name : p[1] === '$slug' ? i.slug : at(i.values, p.slice(1)) }
   let n: CmsNode | undefined; for (const { root } of roots(doc)) walk(root, x => { if (x.id === id) n = x })
   return k === 'n' ? at(n?.props, p) : at(n?.overrides, p)
 }
-const ownerGone = (doc: CmsDoc) => { const ids = new Set<string>(); roots(doc).forEach(r => walk(r.root, n => ids.add(n.id))); doc.pages.forEach(p => ids.add(p.id)); doc.collections?.forEach(c => { ids.add(c.id); c.items.forEach(i => ids.add(`${c.id}.${i.id}`)) }); return (key: string) => { const [k, a, b] = key.split('.'); return k !== 's' && !ids.has(k === 'i' ? `${a}.${b}` : a) } }
+const ownerGone = (doc: CmsDoc) => { const ids = new Set<string>(); roots(doc).forEach(r => walk(r.root, n => ids.add(n.id))); doc.pages.forEach(p => ids.add(p.id)); doc.assets.forEach(a => ids.add(a.id)); doc.collections?.forEach(c => { ids.add(c.id); c.items.forEach(i => ids.add(`${c.id}.${i.id}`)) }); return (key: string) => { const [k, a, b] = key.split('.'); return k !== 's' && !ids.has(k === 'i' ? `${a}.${b}` : a) } }
 /** Toglie le traduzioni di elementi eliminati. */
 export function prune(doc: CmsDoc) { const gone = ownerGone(doc); for (const tr of Object.values(doc.i18n ?? {})) for (const k of Object.keys(tr)) if (gone(k)) delete tr[k] }
 
@@ -148,12 +151,13 @@ export function localize(doc: CmsDoc, code: string): CmsDoc {
   const props = (o: Record<string, any>, base: string) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, FIXED.includes(k) ? v : deep(v, `${base}.${k}`)]))
   const node = (n: CmsNode): CmsNode => ({ ...n, props: n.type === 'component' ? n.props : props(n.props, `n.${n.id}`), ...(n.overrides ? { overrides: Object.fromEntries(Object.entries(n.overrides).map(([i, o]) => [i, props(o, `o.${n.id}.${i}`)])) } : {}), ...(n.children ? { children: n.children.map(node) } : {}) })
   const page = (p: CmsPage): CmsPage => { const root = node(p.root); return { ...p, title: tx(`p.${p.id}.title`, p.title), slug: p.kind === 'collection' ? `${loc(p.slug.slice(0, -2))}/*` : loc(p.slug), seo: { ...p.seo, title: tx(`p.${p.id}.seo.title`, p.seo.title), description: tx(`p.${p.id}.seo.description`, p.seo.description), ...(p.seo.canonical?.startsWith('/') ? { canonical: loc(p.seo.canonical) } : {}) }, root: { ...root, attrs: { ...root.attrs, lang: code, ...(isRtl(code) ? { dir: 'rtl' } : {}) } } } }
+  const capo = gemelle(doc.assets)
   const known = new Set([...addresses(doc, doc.site.lang).values()]), moved: CmsDoc['redirects'] = []
   // chi arriva con l'indirizzo originale dopo /en trova comunque la pagina giusta
   const plain = (p: string) => `/${code}${p === '/' ? '' : p}`; for (const p of known) if (loc(p) !== plain(p)) moved.push({ from: plain(p), to: loc(p) })
   const out: CmsDoc = {
     ...doc, site: { ...doc.site, lang: code, description: tx('s.description', doc.site.description), ...(doc.site.entity ? { entity: { ...doc.site.entity, description: tx('s.entity.description', doc.site.entity.description) } } : {}) },
-    components: doc.components.map(c => ({ ...c, root: node(c.root) })), pages: doc.pages.map(page),
+    assets: doc.assets.map(a => a.alt ? { ...a, alt: tx(`f.${capo.get(a.id) ?? a.id}.alt`, a.alt) } : a), components: doc.components.map(c => ({ ...c, root: node(c.root) })), pages: doc.pages.map(page),
     collections: doc.collections?.map(c => ({ ...c, slug: loc(c.slug), old: undefined, items: c.items.map(i => { const b = `i.${c.id}.${i.id}`, s = loc(`${c.slug}/${i.slug}`); return { ...i, name: tx(`${b}.$name`, i.name), slug: seg(s), old: undefined, values: Object.fromEntries(Object.entries(i.values).map(([k, v]) => [k, deep(v, `${b}.${k}`)])) } }) })),
     redirects: [...doc.redirects.filter(r => codeOf(doc, r.from, true)), ...moved, ...doc.redirects.filter(r => !codeOf(doc, r.from, true)).map(r => ({ from: plain(r.from), to: loc(r.to) }))],
   }

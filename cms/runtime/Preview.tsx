@@ -12,7 +12,7 @@ import { EditingContext } from './editing.tsx'
 import { MotionRunner } from './Motion.tsx'
 import { startInline } from './inline.ts'
 import { motionItems, runMotions } from './motion-engine.ts'
-import { collectionOf, sourceOf, type ItemRef } from '../core/collections.ts'
+import { collectionOf, itemUrl, sourceOf, type ItemRef } from '../core/collections.ts'
 import { localize } from '../core/i18n.ts'
 import { SEEN, type View, deviceAt } from '../core/view.ts'
 import { listGrid, slotsIn } from './measure.ts'
@@ -20,6 +20,9 @@ import { startOverlay, VIEW_CSS } from './overlay.ts'
 import { startHeat, type Heat } from './heat.ts'
 import { BannerView } from './Banner.tsx'
 import { RenderNode } from './Render.tsx'
+import { rect, segna, smarca, solido, sotto, voci } from './segna.ts'
+import { valori } from './valori.ts'
+import { mostra } from './sito.tsx'
 
 /** Il canvas dell'editor: il sito vero, con i suoi CSS e i suoi componenti, comandato dallo studio via postMessage. */
 interface State { /** mappa di clic e attenzione */ heat?: Heat | null; /** il banner da stilizzare */ banner?: { stats: boolean; marketing: boolean; others: boolean } | null; doc: CmsDoc; /** lingua mostrata; vuoto = la principale */ locale?: string; view: { kind: 'page' | 'component'; id: string }; sel: string | null; /** testo preciso dentro la sezione o il componente selezionato */ inner?: string | null; path?: string | null; mode: 'edit' | 'play'; lock?: boolean; readonly?: boolean; /** confronto: niente riquadro al passaggio */ quiet?: boolean; /** tema dello studio, per la barra del testo */ light?: boolean; /** voce che riempie la pagina modello */ item?: ItemRef; canvas?: View; /** stato mostrato sull'elemento selezionato */ state?: StateKey | null; peers?: Mate[] }
@@ -29,9 +32,12 @@ const send = (m: Record<string, any>) => window.parent.postMessage({ cms: true, 
 const q = (id: string) => document.querySelector<HTMLElement>(`[data-n="${CSS.escape(id)}"]`)
 /** L'elemento vero del testo selezionato; durante la scrittura è la sua copia. */
 const sub = (id: string, inner?: string | null, path?: string | null) => {
+  // un testo importato con il codice intero porta con sé il nome del suo blocco, ovunque si trovi
+  if (path && !inner) { const own = document.querySelector<HTMLElement>(`[data-n="${CSS.escape(id)}"][data-field="${CSS.escape(path)}"]`); if (own) return own }
   let el = q(id); if (el && inner) el = el.querySelector<HTMLElement>(`[data-i="${CSS.escape(inner)}"]`) ?? el
   return el && path ? el.querySelector<HTMLElement>(`[data-field="${CSS.escape(path)}"]`) ?? el : el
 }
+const boxOf = (id: string) => { const e = q(id); return e ? rect(e) : undefined }
 const fieldOf = (cms: Cms, type: string, path: string) => { const p = path.split('.'); let f: any = cms.schema.blocks.find(b => b.type === type)?.fields[p[0]]; for (let k = 2; k < p.length; k += 2) f = f?.fields?.[p[k]]; return f }
 const getPath = (o: any, p: string) => p.split('.').reduce((v, k) => v?.[k], o)
 /** Il riquadro di una voce d'elenco dentro una sezione: il più grande che contiene solo quella voce. */
@@ -79,7 +85,7 @@ export function CmsPreview({ cms, anyOrigin = false }: { cms: Cms; anyOrigin?: b
       const m = e.data
       // la traduzione si calcola qui: i link e il menu delle lingue devono sapere da quale documento arrivano
       if (m.t === 'state') { const s: State = m.state, doc = localize(s.doc, s.locale ?? ''), c = s.item && doc.collections?.find(x => x.id === s.item!.collection.id), item = c?.items.find(i => i.id === s.item!.item.id); setSt({ ...s, doc, item: c && item ? { collection: c, item } : undefined }) }
-      if (m.t === 'scroll') (m.path && sub(m.id, m.inner, m.path) || q(m.id))?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      if (m.t === 'scroll') (m.path && sub(m.id, m.inner, m.path) || solido(q(m.id)))?.scrollIntoView({ block: 'center', behavior: 'smooth' })
       // una voce appena aggiunta: il cursore è già dentro
       if (m.t === 'write') requestAnimationFrame(() => { const el = sub(m.id, m.inner, m.path); if (!el?.matches('[data-field]')) return; const r = el.getBoundingClientRect(); if (r.top < 60 || r.bottom > innerHeight - 60) el.scrollIntoView({ block: 'center' }); window.focus(); tap(el) })
       if (m.t === 'commit') dispatchEvent(new Event('cms-commit'))
@@ -119,7 +125,7 @@ export function CmsPreview({ cms, anyOrigin = false }: { cms: Cms; anyOrigin?: b
     let raf = 0
     const place = (box: HTMLDivElement | null, id: string | null | undefined, inner?: string | null, path?: string | null) => {
       if (!box) return
-      const el = id ? sub(id, inner, path) : null, r = el?.getBoundingClientRect(), s = stRef.current
+      const el = id ? sub(id, inner, path) : null, r = el ? rect(el) : undefined, s = stRef.current
       if (!r || !s || editing.current || (!r.width && !r.height)) { box.style.display = 'none'; return }
       const n = find(s.doc, id!)?.node
       box.style.cssText = `display:block;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`
@@ -128,7 +134,7 @@ export function CmsPreview({ cms, anyOrigin = false }: { cms: Cms; anyOrigin?: b
       if (n && m) box.firstElementChild!.textContent = path ? fieldOf(cms, m.type, path)?.label ?? label(m, s.doc) : label(m, s.doc)
     }
     // il pulsante sta sul bordo di tutto l'elemento, anche quando ne hai scelto un testo o ci stai scrivendo
-    const add = () => { const b = addBox.current, v = voice.current, r = b && stRef.current?.sel ? (v && v.index >= 0 ? voiceEl(hostOf(v.id, v.inner), v.list, v.index) : q(stRef.current.sel))?.getBoundingClientRect() : null; if (b) b.style.cssText = r?.width ? `display:block;border:0;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px` : 'display:none'
+    const add = () => { const b = addBox.current, v = voice.current, on = b && stRef.current?.sel ? (v && v.index >= 0 ? voiceEl(hostOf(v.id, v.inner), v.list, v.index) : q(stRef.current.sel)) : null, r = on ? rect(on) : null; if (b) b.style.cssText = r?.width ? `display:block;border:0;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px` : 'display:none'
       // appena sotto l'elemento, senza coprirne il testo; se il bordo è fuori dallo schermo resta comunque a portata di mano
       const a = b?.querySelector<HTMLElement>('.cms-acts'), z = 1 / Math.max(zoom.current, .1); if (a && r) a.style.top = `${Math.max(4 * z, Math.min(r.height + 5 * z, innerHeight - r.top - 32 * z))}px` }
     const tick = () => { add(); place(selBox.current, stRef.current?.sel, stRef.current?.inner, stRef.current?.path); hint.current ? place(hovBox.current, ...hint.current) : place(hovBox.current, hover.current !== stRef.current?.sel ? hover.current : null); people(); raf = requestAnimationFrame(tick) }
@@ -156,6 +162,23 @@ export function CmsPreview({ cms, anyOrigin = false }: { cms: Cms; anyOrigin?: b
     return () => { document.removeEventListener('animationstart', hold, true); clearInterval(t); held.forEach(a => { try { a.play() } catch { /* l'elemento non c'è più */ } }) }
   }, [edit])
   const heat = !!st?.heat; useEffect(() => heat ? startHeat(() => ({ heat: stRef.current?.heat, zoom: zoom.current })) : undefined, [heat])
+
+  // i siti importati interi: menu e parti fisse vedono la bozza, e i testi della pagina si riconoscono dal loro contenuto
+  useEffect(() => {
+    if (!st) return
+    const p = st.view.kind === 'page' ? st.doc.pages.find(x => x.id === st.view.id) : null
+    mostra({ v: valori(st.doc, cms.schema, undefined, undefined, true), path: (st.item && itemUrl(st.doc, st.item.collection, st.item.item)) || p?.slug || '/', go: h => { if (stRef.current?.mode !== 'edit') send({ t: 'navigate', href: h }) } })
+  }, [st, cms])
+  useEffect(() => () => mostra(null), [])
+  useEffect(() => {
+    const r = st && rootOf(st); if (!edit || !st || !r) return
+    const l = voci(st.doc, cms.schema, r, st.item); if (!l.length) return
+    let t: any = 0, was = ''
+    const run = () => { t = 0; if (editing.current) return; const o = segna(l), j = o.join(); if (j !== was) { was = j; send({ t: 'ordine', list: o }) } }, soon = () => { t ||= setTimeout(run, 250) }
+    soon(); const m = new MutationObserver(soon); m.observe(document.body, { childList: true, characterData: true, subtree: true })
+    return () => { m.disconnect(); clearTimeout(t) }
+  }, [st, edit, cms])
+  useEffect(() => { if (!edit) smarca() }, [edit])
 
   // una pagina nuova si apre dall'inizio, non dal punto in cui eri nell'altra
   const shown = st && `${st.view.id}/${st.item?.item.id ?? ''}`
@@ -198,7 +221,7 @@ export function CmsPreview({ cms, anyOrigin = false }: { cms: Cms; anyOrigin?: b
   useEffect(() => {
     if (!edit || !st) return
     const id = requestAnimationFrame(() => {
-      document.querySelectorAll<HTMLElement>('[data-n] [data-field]:empty').forEach(f => { const h = f.closest<HTMLElement>('[data-n]')!, inn = f.closest<HTMLElement>('[data-i]'), n = find(st.doc, inn && h.contains(inn) ? inn.dataset.i! : h.dataset.n!)?.node, d = n && fieldOf(cms, n.type, f.dataset.field!); if (d && f.tagName !== 'IMG') f.setAttribute('data-blank', d.label) })
+      document.querySelectorAll<HTMLElement>('[data-n] [data-field]:empty:not([data-cms-auto])').forEach(f => { const h = f.closest<HTMLElement>('[data-n]')!, inn = f.closest<HTMLElement>('[data-i]'), n = find(st.doc, inn && h.contains(inn) ? inn.dataset.i! : h.dataset.n!)?.node, d = n && fieldOf(cms, n.type, f.dataset.field!); if (d && f.tagName !== 'IMG') f.setAttribute('data-blank', d.label) })
       if (!st.readonly && !st.locale) document.querySelectorAll<HTMLElement>('[data-n] img,[data-placeholder="Immagine"]').forEach(i => { if (!i.hasAttribute('data-cms-shot') && shotOf(i)) i.setAttribute('data-cms-shot', '') })
     })
     return () => cancelAnimationFrame(id)
@@ -215,9 +238,9 @@ export function CmsPreview({ cms, anyOrigin = false }: { cms: Cms; anyOrigin?: b
       const a = (e.target as Element).closest?.('a')
       if (edit) {
         e.preventDefault(); e.stopPropagation()
-        const host = target(e), t = e.target as Element, inn = t.closest<HTMLElement>('[data-i]'), fld = t.closest<HTMLElement>('[data-field]'), isComp = host && find(st.doc, host.dataset.n!)?.node.type === 'component'
+        const t = sotto(e.clientX, e.clientY, e.target as Element) ?? e.target as Element, host = t.closest?.<HTMLElement>('[data-n]') ?? null, inn = t.closest<HTMLElement>('[data-i]'), fld = t.closest<HTMLElement>('[data-field]'), isComp = host && find(st.doc, host.dataset.n!)?.node.type === 'component'
         send({ t: 'select', id: host?.dataset.n ?? null, inner: isComp && inn && host.contains(inn) ? inn.dataset.i : null, path: fld && host?.contains(fld) && !isPic(st.doc, host, fld) ? fld.dataset.field : null })
-        if (!e.shiftKey && !st.readonly) write(e)
+        if (!e.shiftKey && !st.readonly) write(e, t)
       }
       else if (a) { const h = a.getAttribute('href') ?? ''; if (!h.startsWith('#') || h === '#') { e.preventDefault(); if (h.startsWith('/')) send({ t: 'navigate', href: h }) } }
     }
@@ -226,8 +249,8 @@ export function CmsPreview({ cms, anyOrigin = false }: { cms: Cms; anyOrigin?: b
     const leave = () => { hover.current = null }
 
     /** Un clic su un testo ci mette dentro il cursore. Maiuscole + clic seleziona soltanto. */
-    const write = (e: MouseEvent) => {
-      const t = e.target as Element, host = target(e); if (!host) return
+    const write = (e: MouseEvent, t: Element) => {
+      const host = t.closest<HTMLElement>('[data-n]'); if (!host) return
       const hostNode = find(st.doc, host.dataset.n!)?.node; if (!hostNode) return
       const inner = t.closest<HTMLElement>('[data-i]')
       const node = inner && host.contains(inner) ? find(st.doc, inner.dataset.i!)?.node : hostNode
@@ -376,13 +399,13 @@ function placeFor(e: { clientX: number; clientY: number }, doc: CmsDoc, cms: Cms
   let el = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>('[data-n]') ?? q(root.id)
   if (!el) return null
   let hit = find(doc, el.dataset.n!); if (!hit) return null
-  const r = el.getBoundingClientRect()
+  const r = rect(el)
   // vicino ai bordi alto/basso di un contenitore si inserisce prima/dopo, non dentro
   const edge = Math.min(14, r.height / 4)
   if (!isBox(hit.node) || (hit.parent && (e.clientY < r.top + edge || e.clientY > r.bottom - edge))) { if (!hit.parent) return null; hit = find(doc, hit.parent.id)!; el = q(hit.node.id)! }
   if (!el) return null
-  const kids = (hit.node.children ?? []).map((n, i) => ({ i, r: q(n.id)?.getBoundingClientRect() })).filter(k => k.r && k.r.height) as { i: number; r: DOMRect }[]
-  const box = el.getBoundingClientRect(), parentId = hit.node.id
+  const kids = (hit.node.children ?? []).map((n, i) => ({ i, r: boxOf(n.id) })).filter(k => k.r && k.r.height) as { i: number; r: DOMRect }[]
+  const box = rect(el), parentId = hit.node.id
   if (!kids.length) return { parentId, index: hit.node.children?.length ?? 0, line: { x: box.left + 8, y: box.top + box.height / 2, w: Math.max(box.width - 16, 20), h: 3 } }
   const horizontal = kids.length > 1 ? Math.abs(kids[1].r.left - kids[0].r.left) > Math.abs(kids[1].r.top - kids[0].r.top) : getComputedStyle(el).flexDirection === 'row' && getComputedStyle(el).display.includes('flex')
   const near = kids.reduce((a, b) => dist(b.r, e) < dist(a.r, e) ? b : a)
@@ -395,9 +418,9 @@ function placeMove(x: number, y: number, id: string, doc: CmsDoc, cms: Cms, root
   const flat = (r: DOMRect, after: boolean): Line => ({ x: r.left, y: (after ? r.bottom + 4 : r.top - 6), w: r.width, h: 3 })
   for (let el: HTMLElement | null | undefined = under; el; el = el.parentElement?.closest<HTMLElement>('[data-n]')) {
     const h = find(doc, el.dataset.n!); if (!h?.parent) break
-    const r = el.getBoundingClientRect(), side = sideways(doc, h.parent), column = h.node.type === 'stack' && side && !!h.node.children?.length
+    const r = rect(el), side = sideways(doc, h.parent), column = h.node.type === 'stack' && side && !!h.node.children?.length
     // una colonna di voci: si entra tra quelle, anche nello spazio vuoto sotto l'ultima
-    if (column && h.node.children!.some(c => c.type === mine.type)) { const kids = h.node.children!.map((c, i) => ({ i, r: q(c.id)?.getBoundingClientRect() })).filter(k => k.r?.height) as { i: number; r: DOMRect }[], next = kids.find(k => y < k.r.top + k.r.height / 2), last = kids.at(-1); if (last) return { to: { parentId: h.node.id, index: next ? next.i : last.i + 1 }, line: next ? flat(next.r, false) : flat(last.r, true) } }
+    if (column && h.node.children!.some(c => c.type === mine.type)) { const kids = h.node.children!.map((c, i) => ({ i, r: boxOf(c.id) })).filter(k => k.r?.height) as { i: number; r: DOMRect }[], next = kids.find(k => y < k.r.top + k.r.height / 2), last = kids.at(-1); if (last) return { to: { parentId: h.node.id, index: next ? next.i : last.i + 1 }, line: next ? flat(next.r, false) : flat(last.r, true) } }
     if (h.node.type !== mine.type || (h.node.type === 'component' && h.node.props.ref !== mine.props.ref)) continue
     const up = (y - r.top) / r.height; if (!side) return { to: { by: h.node.id, side: up > .5 ? 'after' : 'before' }, line: flat(r, up > .5) }
     if (up > .6 || up < .2) return { to: { by: h.node.id, side: up > .6 ? 'after' : 'before' }, line: flat(r, up > .6) }
@@ -405,7 +428,7 @@ function placeMove(x: number, y: number, id: string, doc: CmsDoc, cms: Cms, root
   }
   // nello spazio vuoto sotto una voce più corta delle vicine
   const box = under && find(doc, under.dataset.n!)?.node
-  if (box && sideways(doc, box)) { const c = box.children?.map(n => ({ n, r: q(n.id)?.getBoundingClientRect() })).filter(k => k.r?.height && x >= k.r.left && x <= k.r.right && y > k.r.bottom).at(-1); if (c && c.n.id !== id && c.n.type === mine.type) return { to: { by: c.n.id, side: 'after' }, line: flat(c.r!, true) } }
+  if (box && sideways(doc, box)) { const c = box.children?.map(n => ({ n, r: boxOf(n.id) })).filter(k => k.r?.height && x >= k.r.left && x <= k.r.right && y > k.r.bottom).at(-1); if (c && c.n.id !== id && c.n.type === mine.type) return { to: { by: c.n.id, side: 'after' }, line: flat(c.r!, true) } }
   const p = placeFor({ clientX: x, clientY: y }, doc, cms, root); if (!p || me?.contains(q(p.parentId))) return null
   return { to: { parentId: p.parentId, index: p.index }, line: p.line }
 }

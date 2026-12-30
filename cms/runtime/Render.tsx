@@ -1,3 +1,4 @@
+import { altOf } from '../core/images.ts'
 import { blankEntry } from '../core/entries.ts'
 import type { ReactNode } from 'react'
 import type { CmsDoc, CmsNode, Field } from '../core/types.ts'
@@ -12,6 +13,7 @@ import { plain } from '../core/rich.ts'
 import { rich } from './rich.tsx'
 import { SearchBox } from './Search.tsx'
 import { Loop } from './Loop.tsx'
+import { valori } from './valori.ts'
 
 export interface Ctx { doc: CmsDoc; cms: Cms; edit?: boolean; /** voce della collezione mostrata qui */ item?: ItemRef; /** pagina mostrata, per il menu delle lingue */ page?: string; /** nel canvas si vedono anche le voci in bozza */ drafts?: boolean; instance?: { id: string; overrides: NonNullable<CmsNode['overrides']> }; stack?: string[] }
 
@@ -30,7 +32,7 @@ function resolve(doc: CmsDoc, v: any, f?: Field, edit?: boolean): any {
   if (f?.type === 'list' && Array.isArray(v)) return (edit ? v : v.filter(x => !blankEntry(x, f.fields))).map(x => resolveAll(doc, x, f.fields, edit))
   if (f && 'rich' in f && f.rich && typeof v === 'string') return rich(v, h => resolveHref(doc, h))
   if (Array.isArray(v)) return v.map(x => resolve(doc, x))
-  if (v && typeof v === 'object') return typeof v.href === 'string' ? linkAttrs(doc, v) : typeof v.src === 'string' ? { ...v, ...imageAttrs(doc, v.src, v.sizes), ...focusOf(doc, v.src) } : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolve(doc, x)]))
+  if (v && typeof v === 'object') return typeof v.href === 'string' ? linkAttrs(doc, v) : typeof v.src === 'string' ? { ...v, alt: altOf(doc, v), ...imageAttrs(doc, v.src, v.sizes), ...focusOf(doc, v.src) } : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolve(doc, x)]))
   return v
 }
 const resolveAll = (doc: CmsDoc, o: Record<string, any>, fields: Record<string, Field> = {}, edit?: boolean): Record<string, any> => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, resolve(doc, v, fields[k], edit)]))
@@ -84,7 +86,7 @@ export function RenderNode({ node, ctx }: { node: CmsNode; ctx: Ctx }): ReactNod
     case 'linkbox': return <a {...attrs} {...linkAttrs(doc, p.link)} data-empty={(edit && !node.children?.length) || undefined}>{kids()}</a>
     case 'image': {
       if (!p.image?.src) return edit ? <div {...attrs} data-placeholder="Immagine" /> : null
-      return <img {...cls('c-img')} src={p.image.src} alt={p.image.alt ?? ''} {...imageAttrs(doc, p.image.src, p.sizes || (p.priority ? '' : 'auto, 100vw'))} loading={p.priority ? 'eager' : 'lazy'} fetchPriority={p.priority ? 'high' : undefined} />
+      return <img {...cls('c-img')} src={p.image.src} alt={altOf(doc, p.image)} {...imageAttrs(doc, p.image.src, p.sizes || (p.priority ? '' : 'auto, 100vw'))} loading={p.priority ? 'eager' : 'lazy'} fetchPriority={p.priority ? 'high' : undefined} />
     }
     case 'video': {
       if (!p.src) return edit ? <div {...attrs} data-placeholder="Video" /> : null
@@ -93,7 +95,7 @@ export function RenderNode({ node, ctx }: { node: CmsNode; ctx: Ctx }): ReactNod
       if (p.autoplay && !p.controls && !edit) return <Loop {...cls('c-video')} {...own}>{src}</Loop>
       return <video {...cls('c-video')} {...own} {...LAZY} preload="metadata" playsInline controls={p.controls || !p.autoplay} {...(p.autoplay ? { autoPlay: true, muted: true, loop: true } : {})}>{src}</video>
     }
-    case 'richtext': return <div {...cls('c-body')}>{body(p.text, h => resolveHref(doc, h), u => imageAttrs(doc, u))}</div>
+    case 'richtext': return <div {...cls('c-body')}>{body(p.text, h => resolveHref(doc, h), u => ({ ...imageAttrs(doc, u), alt: altOf(doc, { src: u }) }))}</div>
     case 'faq': return <div {...cls('c-faq')}>{(p.items ?? []).map((x: { q?: string; a?: string }, i: number) => !edit && !x.q ? null : <details key={i} open={edit || (i === 0 && p.open) || undefined}><summary><span data-field={`items.${i}.q`}>{plain(x.q ?? '')}</span></summary><div data-field={`items.${i}.a`}>{r(x.a ?? '')}</div></details>)}</div>
     case 'languages': {
       const l = alternates(doc, ctx.item ? `${ctx.item.collection.id}/${ctx.item.item.id}` : ctx.page ?? '', ctx.drafts), now = doc.site.lang
@@ -124,5 +126,7 @@ export function RenderNode({ node, ctx }: { node: CmsNode; ctx: Ctx }): ReactNod
   }
   const C = cms.components[node.type]
   if (!C || (def?.plugin && !doc.plugins[def.plugin]?.on)) return edit ? <div {...attrs} data-placeholder={C ? `${def!.label}: plugin spento` : `Blocco "${node.type}" non trovato nel codice`} /> : null
+  if (def?.area === 'shell') return null
+  if (def?.intero) return <div {...attrs}><C v={valori(doc, cms.schema, node, ctx.item, ctx.drafts)} edit={edit} /></div>
   return <div {...attrs}><C {...resolveAll(doc, { ...def?.defaults, ...p }, def?.fields, edit)} /></div>
 }

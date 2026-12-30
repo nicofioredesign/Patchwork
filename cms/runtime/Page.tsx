@@ -20,6 +20,8 @@ import { ByLanguage } from './ByLanguage.tsx'
 import { MotionRunner } from './Motion.tsx'
 import { HIDE_ID, hiddenBefore, motionItems, type MotionItem } from './motion-engine.ts'
 import { RenderNode } from './Render.tsx'
+import { Segni } from './Segni.tsx'
+import { vociVestite } from './segna.ts'
 
 export const toSlug = (s?: string[] | string) => '/' + (Array.isArray(s) ? s.map(x => { try { return decodeURIComponent(x) } catch { return x } }).join('/') : (s ?? '').replace(/^\//, ''))
 
@@ -46,11 +48,12 @@ export async function cmsMetadata(slug: string): Promise<Metadata> {
   // le altre lingue si dichiarano solo quando sono tradotte davvero
   const id = item ? `${item.collection.id}/${item.item.id}` : page.id, src = original(doc), schema = currentSchema(), ready = (c: string) => !unready(src, c, schema).has(id), alt = page.kind === 'utility' && page.utility !== 'search' ? [] : alternates(doc, id).filter(a => ready(a.code)), hide = page.seo.noindex || !ready(doc.site.lang)
   return {
-    metadataBase: /^https?:\/\//.test(doc.site.url) ? new URL(doc.site.url) : undefined,
+    // una chiave presente ma vuota cancellerebbe quella del layout: icone e verifiche del sito devono restare
+    ...(/^https?:\/\//.test(doc.site.url) ? { metadataBase: new URL(doc.site.url) } : {}),
     title: { absolute: title }, description,
     alternates: { canonical: (!item && page.seo.canonical) || url, ...(alt.length > 1 && !hide ? { languages: { ...Object.fromEntries(alt.map(a => [a.code, a.path])), 'x-default': alt[0].path } } : {}) },
-    verification: doc.site.track?.google || doc.site.track?.meta ? { ...(doc.site.track.google ? { google: doc.site.track.google } : {}), ...(doc.site.track.meta ? { other: { 'facebook-domain-verification': doc.site.track.meta } } : {}) } : undefined,
-    icons: doc.site.favicon ? { icon: doc.site.favicon } : undefined,
+    ...(doc.site.track?.google || doc.site.track?.meta ? { verification: { ...(doc.site.track.google ? { google: doc.site.track.google } : {}), ...(doc.site.track.meta ? { other: { 'facebook-domain-verification': doc.site.track.meta } } : {}) } } : {}),
+    ...(doc.site.favicon ? { icons: { icon: doc.site.favicon } } : {}),
     robots: hide ? { index: false, follow: true } : undefined,
     openGraph: { title, description, siteName: doc.site.name, locale: doc.site.lang, type: item ? 'article' : 'website', url, images: image ? [image] : undefined },
     twitter: { card: image ? 'summary_large_image' : 'summary' },
@@ -81,6 +84,7 @@ function Body({ cms, doc, page, item }: { cms: Cms; doc: CmsDoc; page: PageT; it
   const on = (id: string) => !!doc.plugins[id]?.on
   const st = doc.site.stats ?? {}
   const items: MotionItem[] = on('gsap') ? motionItems(reachable(doc, page.root)) : []
+  const vestite = vociVestite(doc, cms.schema, page.root, item)
   const hide = hiddenBefore(items), ld = jsonLd(doc, cms.schema, page, item)
   for (const u of firstFonts(doc)) preload(u, { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' })
   if ((doc.fonts ?? []).some(f => !f.faces?.length)) preconnect('https://fonts.gstatic.com', { crossOrigin: 'anonymous' })
@@ -91,6 +95,7 @@ function Body({ cms, doc, page, item }: { cms: Cms; doc: CmsDoc; page: PageT; it
     {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldText(ld) }} />}
     {hide.length > 0 && <script dangerouslySetInnerHTML={{ __html: `if(!matchMedia("(prefers-reduced-motion: reduce)").matches){var s=document.createElement("style");s.id="${HIDE_ID}";s.textContent="${hide.join(',')}{visibility:hidden}";document.head.appendChild(s);setTimeout(function(){s.remove()},3000)}` }} />}
     <RenderNode node={page.root} ctx={{ doc, cms, item, page: page.id }} />
+    {vestite.length > 0 && <Segni voci={vestite} />}
     {items.length > 0 && <MotionRunner items={items} split={on('split')} />}
     {Object.entries(cms.effects).map(([id, Effect]) => on(id) ? <Effect key={id} {...doc.plugins[id].options} /> : null)}
     {asks(doc) && <Tracking {...trackProps(doc, page)} />}

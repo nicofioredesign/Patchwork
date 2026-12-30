@@ -6,9 +6,11 @@
 import { createRequire } from 'node:module'
 import { statSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative, sep } from 'node:path'
-import { app, attr, cwd, found, jsx, mod, parseFile, parses, place, rel, routeOf, sectionsOf, sitePages, src, tag, target, unwrap } from './read.mjs'
-import { siteStyle } from './stile.mjs'
-import { strayContacts } from '../core/contacts.ts'
+import { app, attr, count, cwd, first, found, jsx, mod, parseFile, parses, place, rel, routeOf, sectionsOf, sitePages, src, tag, target, unwrap } from './read.mjs'
+import { cssStyle, griglia, siteStyle } from './stile.mjs'
+import { intero } from './intero.mjs'
+import { senzaSeo } from './seo.mjs'
+import { KINDS, SOCIAL, strayContacts } from '../core/contacts.ts'
 import { applyOps, collectLinks, linkState, walk } from '../core/ops.ts'
 import { problem } from '../core/check.ts'
 import { PRIMITIVES } from '../core/blocks.ts'
@@ -414,12 +416,18 @@ const lay = shared.map(f => meta(mod(f))).find(x => x.title || x.description)
 // i nomi degli elementi base e dei blocchi che hai già scritto tu
 const busy = new Set([...PRIMITIVES.map(b => b.type), ...['index.ts', 'index.tsx'].flatMap(f => { try { return [...readFileSync(join(src, 'blocks', f), 'utf8').matchAll(/type:\s*['"]([\w-]+)['"]/g)].map(m => m[1]) } catch { return [] } })])
 const report = [], fresh = [], done = read(PAGES) ?? {}, layoutMain = shared.some(f => /<main[\s>]/.test(readFileSync(f, 'utf8')))
-for (const f of pages) {
+/* due modi. A sezioni: ogni pezzo della pagina diventa un blocco a sé. Intero: quando i pezzi non si possono staccare (stato condiviso, dati in altri file,
+   componenti dentro componenti) arriva tutto l'albero dei componenti. Basta una pagina che lo richiede, perché le copie devono essere le stesse ovunque */
+const manca = s => { try { const o = {}; convert(s, 'X', o); if (o.left.length) return true } catch { return true } let inner = false; each(s.node, n => { if (n.type !== 'JSXElement' || !first(tag(n))) return; const c = target(s.m, tag(n)), t = c && count(c.fn, c.m); if (t && t.testi + t.immagini + t.link) inner = true }); return inner }
+const tutto = !process.argv.includes('--a-sezioni') && !Object.keys(origin).length && (process.argv.includes('--intero') || pages.some(f => routeOf(f).includes('[') || sectionsOf(mod(f)).some(manca)) || shared.some(f => sectionsOf(mod(f)).some(s => s.comp && manca(s))))
+const inteso = tutto ? await intero({ pages, shared, site, DIR, human, kebab, uid, busy, report, defs, origin, done, fresh }) : null
+if (!tutto) for (const f of pages) {
   const route = routeOf(f), row = { pagina: route, file: rel(f), fatte: [], saltate: [], avvisi: [] }; report.push(row)
+  // entrata intera la volta prima: rifarla a sezioni la romperebbe
+  if (done[route]?.intero) { row.avvisi.push('è già nello studio'); continue }
   if (route.includes('[')) { row.avvisi.push('ha un indirizzo variabile: meglio una collezione, la prepara /patchwork'); continue }
   const m = mod(f), list = sectionsOf(m).filter(s => { const t = JSON.stringify(s.node ?? '', (k, v) => SKIP.test(k) ? undefined : v); return /JSXText|JSXElement/.test(t) }), nodes = [], miss = []; done[route] = { mancano: miss }
   if (m.main?.async) row.avvisi.push('legge dati sul server')
-  if (m.fns.has('generateMetadata')) row.avvisi.push('titolo e descrizione per Google sono calcolati dal codice: riscrivili in SEO')
   row.moduli = list.flatMap(s => formsIn(s).map(x => ({ ...x, sezione: labelOf(s) })))
   for (const s of list) bring(s, row, nodes, miss)
   /* i contenitori della pagina, con le loro classi, tornano intorno alle sezioni */
@@ -431,11 +439,10 @@ for (const f of pages) {
   if (root.children.length === 1 && root.children[0].type === 'container') { const b = root.children[0]; root.props = { ...b.props, tag: b.props.tag === 'div' && !layoutMain ? 'main' : b.props.tag === 'main' && layoutMain ? 'div' : b.props.tag }; root.children = b.children; if (b.styles) root.styles = b.styles }
   if (!list.length) row.avvisi.push('non ha sezioni: reindirizza altrove, o disegna tutto da codice')
   if (!nodes.length) continue
-  const info = meta(m), old = site.pages.find(p => p.slug === route)
+  const old = site.pages.find(p => p.slug === route)
   if (old && (old.root.children ?? []).length) { row.avvisi.push('nello studio ha già dei contenuti: le sezioni nuove sono in Aggiungi'); continue }
-  // con un modello nel layout ("%s — Nome") il titolo della pagina è solo la sua parte
-  const plainTitle = info.title && lay?.template ? info.title : '', seoTitle = plainTitle ? '' : info.title ?? (route === '/' ? lay?.title : '')
-  const page = { id: old?.id ?? (kebab(route) || 'home'), title: plainTitle || (old?.title && route === '/' ? old.title : human(route.split('/').pop() || 'Home')), slug: route, seo: { ...(seoTitle ? { title: seoTitle } : {}), ...(info.description ? { description: info.description } : {}) }, root }
+  // titoli e descrizioni per Google non si portano dietro: si scrivono da capo nello studio, in SEO
+  const page = { id: old?.id ?? (kebab(route) || 'home'), title: old?.title && route === '/' ? old.title : human(route.split('/').pop() || 'Home'), slug: route, seo: {}, root }
   if (old) Object.assign(old, page); else site.pages.push(page); row.creata = true
 }
 
@@ -480,7 +487,7 @@ function bring(s, row, nodes, miss) {
   }
 
 /* testata e piè di pagina: componenti, pronti per entrare in ogni pagina quando il CMS le gestisce tutte */
-for (const f of shared) {
+if (!tutto && !Object.values(done).some(d => d?.intero)) for (const f of shared) {
   const row = { pagina: 'tutte le pagine', file: rel(f), fatte: [], saltate: [], avvisi: [] }, nodes = [], miss = []; report.push(row); done.layout = { mancano: miss, parti: [] }
   for (const s of sectionsOf(mod(f))) if (/JSXText/.test(JSON.stringify(s.node, (k, v) => SKIP.test(k) ? undefined : v)) || s.comp) bring(s, row, nodes, miss)
   for (const { s, node } of nodes) { const name = defs[node.type].label, id = 'c-' + node.type; if (!site.components.some(c => c.id === id)) site.components.push({ id, name, root: node }); done.layout.parti.push({ id, name, key: s.key, dopo: after(mod(f), s) }) }
@@ -490,9 +497,13 @@ function after(m, s) { let at = Infinity; each(m.main, n => { if (n.type === 'JS
 
 /* ---------- palette, stili di testo e link ---------- */
 const pkg = read(join(cwd, 'package.json')) ?? {}, deps = { ...pkg.dependencies, ...pkg.devDependencies }, major = +(deps.tailwindcss?.match(/\d+/)?.[0] ?? 0) || (deps['@tailwindcss/postcss'] || deps.tailwindcss ? 4 : 0)
-const newPages = new Set(report.filter(r => r.creata).map(r => r.pagina)), wraps = []; for (const p of site.pages) if (newPages.has(p.slug)) walk(p.root, n => { if (n.props?.css) wraps.push(n.props) })
+const newPages = new Set(report.filter(r => r.creata).flatMap(r => r.create ?? [r.pagina])), wraps = []; for (const p of site.pages) if (newPages.has(p.slug)) walk(p.root, n => { if (n.props?.css) wraps.push(n.props) })
 const look = fresh.length ? siteStyle({ files: fresh, src, cwd, tokens: site.tokens, types: site.type ?? [], known: read(STYLE)?.testi ?? {}, tailwind: major, deps, wraps }) : null
 if (look) { for (const [f, t] of look.out) if (!parses(t)) writeFileSync(f, t); site.tokens = [...site.tokens, ...look.add]; site.type = look.types; writeFileSync(STYLE, JSON.stringify({ testi: look.given }, null, 1)) }
+// i colori e le misure scritti nei fogli di stile: stesso valore, ma con un nome che si cambia dallo studio
+const sheet = fresh.length ? cssStyle({ src, cwd, tokens: site.tokens }) : null
+if (sheet) { for (const [f, t] of sheet.out) writeFileSync(f, t); site.tokens = [...site.tokens, ...sheet.add] }
+if (fresh.length && !site.site.grid) { const g = griglia({ src, cwd }); if (Object.keys(g).length) site.site.grid = g }
 /** /prezzi diventa un collegamento alla pagina: se ne cambi l'indirizzo, i link la seguono. */
 const toPage = v => { if (Array.isArray(v)) return v.forEach(toPage); if (!v || typeof v !== 'object') return; if (typeof v.href === 'string' && /^\/(?!\/)/.test(v.href) && !v.href.includes('?')) { const [path, hash] = v.href.split('#'), p = site.pages.find(p => p.slug === (path.replace(/(.)\/$/, '$1') || '/')); if (p) v.href = `page:${p.id}${hash ? '#' + hash : ''}` } Object.values(v).forEach(toPage) }
 if (newPages.size && site.site.modules?.links === undefined) site.site.modules = { ...site.site.modules, links: true } // un sito appena arrivato: i suoi link si vedono subito tutti insieme
@@ -500,10 +511,17 @@ for (const r of [...site.pages.filter(p => newPages.has(p.slug)), ...(fresh.leng
 
 /* ---------- dati comuni ---------- */
 let doc = site
-if (lay) { if (!site.site.description && lay.description) site.site.description = lay.description; if (lay.template?.includes('%s')) site.site.titleTemplate = lay.template; if (lay.title && site.site.name === read(join(cwd, 'package.json'))?.name) site.site.name = lay.title.split(/\s[|—–-]\s/)[0] }
+// del vecchio SEO resta solo il nome del sito, che non è un titolo per Google
+if (lay?.title && site.site.name === read(join(cwd, 'package.json'))?.name) { const l = lay.title.split(/\s+[|—–·-]\s+/); site.site.name = l.length > 1 && l[0].length > l.at(-1).length ? l.at(-1) : l[0]; site.site.titleTemplate = `%s — ${site.site.name}` }
 // i contatti di testata e piè di pagina, anche se restano nel layout
 const loose = []; for (const f of shared) for (const s of sectionsOf(mod(f))) each(s.node, n => { if (n.type === 'JSXElement') { const h = attr(n, 'href'); if (h) loose.push({ href: h, label: n.children.map(c => c.type === 'JSXText' ? jsxText(c.value) : '').join('').trim() }) } })
-const contacts = strayContacts(doc, [...collectLinks(doc), ...loose]); if (contacts.length && !doc.contacts?.length) doc = applyOps(doc, contacts.map(c => ({ op: 'contact.set', contact: { ...c.contact, id: uid() }, hrefs: c.hrefs })))
+// anche quelli scritti in mezzo a un testo, o in un dato che non è un link
+const scan = v => { if (typeof v === 'string') { for (const m of v.match(/[\w.+-]+@[\w-]+(\.[\w-]+)*\.[a-z]{2,}/gi) ?? []) if (!/\.(png|jpe?g|webp|svg|gif|avif)$/i.test(m)) loose.push({ href: `mailto:${m}`, label: '' }) } else if (v && typeof v === 'object') Object.values(v).forEach(scan) }
+for (const p of doc.pages) walk(p.root, n => scan(n.props)); for (const c of doc.components) walk(c.root, n => scan(n.props)); for (const c of doc.collections ?? []) c.items.forEach(i => scan(i.values))
+const contacts = strayContacts(doc, [...collectLinks(doc), ...loose])
+// un profilo ancora senza nome (https://instagram.com/) è un posto già pronto: si completa dal pannello Contatti
+for (const l of [...collectLinks(doc), ...loose]) { let u; try { u = new URL(l.href) } catch { continue } const kind = u.pathname === '/' && SOCIAL.find(k => KINDS[k].host.test(u.hostname)); if (kind && !contacts.some(c => c.contact.kind === kind)) contacts.push({ contact: { kind, value: l.href }, hrefs: [l.href] }) }
+if (contacts.length && !doc.contacts?.length) doc = applyOps(doc, contacts.map(c => ({ op: 'contact.set', contact: { ...c.contact, id: uid() }, hrefs: c.hrefs })))
 
 // le foto e i video del sito entrano in File, con le stesse cartelle di public/. Restano dove sono: qui c'è solo l'elenco
 const media = { image: /\.(png|jpe?g|webp|avif|gif|svg)$/i, video: /\.(mp4|webm|mov)$/i, file: /\.pdf$/i }, alts = new Map()
@@ -516,11 +534,11 @@ const shelf = (dir, path) => { let l = []; try { l = readdirSync(join(cwd, 'publ
     const file = join(cwd, 'public', at), size = type === 'image' ? sizeOf(file) : null, use = [url, '/' + at].find(u => alts.has(u)), to = folderAt(doc, path.join('/'), () => uid('d'))
     doc = applyOps(doc, [...to.make.map(folder => ({ op: 'folder.set', folder })), { op: 'asset.add', asset: { id: uid('f'), name: e.name.slice(0, 300), url: /^[\w./~-]+$/.test('/' + at) ? '/' + at : url, type, size: statSync(file).size, ...(size ?? {}), ...(use ? { alt: alts.get(use) } : {}), ...(to.id ? { folder: to.id } : {}) } }]); shelved++
   } }
-let shelved = 0; if (Object.keys(defs).length) { shelf('', []); doc.assets.reverse() }
+let shelved = 0; { const old = new Set(doc.assets.map(a => a.id)); shelf('', []); doc.assets = [...doc.assets.filter(a => !old.has(a.id)).reverse(), ...doc.assets.filter(a => old.has(a.id))] }
 
 if (Object.keys(defs).length) {
   mkdirSync(DIR, { recursive: true }); writeFileSync(ORIGIN, JSON.stringify(origin, null, 1)); writeFileSync(PAGES, JSON.stringify(done, null, 1)); writeFileSync(join(DIR, 'campi.json'), JSON.stringify(defs, null, 1))
-  writeFileSync(join(DIR, 'index.ts'), `import { defineBlock } from '../../cms/runtime/define.ts'\n${Object.values(defs).map(d => `import { ${d.name} } from './${d.name}.tsx'`).join('\n')}\n\n/** Le sezioni del sito portate nello studio da cms:importa. Puoi rinominare campi ed etichette; non cambiare \`type\`. */\nexport const importati = [\n${Object.entries(defs).map(([type, d]) => `  defineBlock({\n    type: '${type}', label: ${JSON.stringify(d.label)}, group: 'Sezioni del sito', component: ${d.name},${d.area ? ` area: '${d.area}',` : ''}\n    fields: ${JSON.stringify(d.fields)},\n    defaults: ${JSON.stringify(d.defaults)},\n  }),`).join('\n')}\n]\n`)
+  writeFileSync(join(DIR, 'index.ts'), `import { defineBlock } from '../../cms/runtime/define.ts'\n${Object.values(defs).filter(d => d.name).map(d => `import { ${d.name} } from './${d.name}.tsx'`).join('\n')}\n\n/** Le sezioni del sito portate nello studio da cms:importa. Puoi rinominare campi ed etichette; non cambiare \`type\`. */\nexport const importati = [\n${Object.entries(defs).map(([type, d]) => `  defineBlock({\n    type: '${type}', label: ${JSON.stringify(d.label)}, group: 'Sezioni del sito', component: ${d.name || '() => null'},${d.area ? ` area: '${d.area}',` : ''}${d.intero ? ' intero: true,' : ''}\n    fields: ${JSON.stringify(d.fields)},\n    defaults: ${JSON.stringify(d.defaults)},\n  }),`).join('\n')}\n]\n`)
   const bf = found(join(src, 'blocks/index')), t = bf && readFileSync(bf, 'utf8')
   if (t && !t.includes('importati')) { const n = t.replace(/(export const blocks[^=]*=\s*)\[/, '$1[...importati, '); if (n !== t) writeFileSync(bf, n.replace(/^/, "import { importati } from './importati/index.ts'\n").replace('[...importati, ]', '[...importati]')) ; else report.push({ avvisi: ['in blocks/index.ts aggiungi ...importati all\'elenco'] }) }
 }
@@ -532,9 +550,9 @@ const strict = new Set(), css = d => { for (const e of readdirSync(d, { withFile
 if (strict.size) report.push({ avvisi: [...strict].slice(0, 5).map(x => `CSS da ricontrollare, la regola vale sui figli diretti: ${x}`) })
 
 const made = report.reduce((n, r) => n + (r.fatte?.length ?? 0), 0)
-if (quiet) console.log(JSON.stringify({ pagine: report, contatti: doc.contacts ?? [], palette: look?.add ?? [], testi: look?.types.map(t => ({ id: t.id, nome: t.name, classi: t.css })) ?? [], avvisi: look?.warn ?? [], coloriNelCodice: Object.fromEntries([...(look?.rest ?? [])].map(([f, s]) => [rel(f), [...s]])), link: collectLinks(doc).map(l => ({ testo: l.label, verso: l.href, stato: linkState(doc, l.href) })) }, null, 1))
+if (quiet) console.log(JSON.stringify({ pagine: report, contatti: doc.contacts ?? [], palette: [...(look?.add ?? []), ...(sheet?.add ?? [])], griglia: site.site.grid ?? null, file: shelved, collezioni: (doc.collections ?? []).map(c => ({ nome: c.name, voci: c.items.length, indirizzo: c.slug })), modo: tutto ? 'intero' : 'a sezioni', testi: look?.types.map(t => ({ id: t.id, nome: t.name, classi: t.css })) ?? [], avvisi: [...(look?.warn ?? []), ...(inteso?.avvisi ?? [])], coloriNelCodice: Object.fromEntries([...(look?.rest ?? [])].map(([f, s]) => [rel(f), [...s]])), link: collectLinks(doc).map(l => ({ testo: l.label, verso: l.href, stato: linkState(doc, l.href) })) }, null, 1))
 else {
-  for (const r of report) { if (!r.pagina) { r.avvisi.forEach(a => console.log(`  ! ${a}`)); continue } console.log(`\n${r.pagina}  (${r.file})`); for (const x of r.fatte) console.log(`  ✓ ${x.nome.padEnd(24)} ${x.campi === 1 ? '1 campo ' : `${x.campi} campi`}${x.resta.length ? `; resta nel codice: ${x.resta.join(', ')}` : ''}`); for (const x of r.saltate) console.log(`  ○ ${x.nome.padEnd(24)} da completare: ${x.perche}  ${x.dove}`); for (const a of r.avvisi) console.log(`  ! ${a}`) }
+  for (const r of report) { if (!r.pagina) { r.avvisi.forEach(a => console.log(`  ! ${a}`)); continue } console.log(`\n${r.pagina}  (${r.file})`); for (const x of r.fatte) console.log(`  ✓ ${x.nome.padEnd(24)} ${x.campi === 1 ? '1 campo ' : `${x.campi} campi`}${x.resta.length ? `; resta nel codice: ${x.resta.join(', ')}` : ''}`); for (const x of r.fatte) if (x.pezzi?.length) console.log(`      ${x.pezzi.slice(0, 14).join(', ')}${x.pezzi.length > 14 ? '…' : ''}`); if (r.collezione) console.log(`  ✓ Collezione ${r.collezione}`); for (const x of r.saltate) console.log(`  ○ ${x.nome.padEnd(24)} da completare: ${x.perche}  ${x.dove}`); for (const a of r.avvisi) console.log(`  ! ${a}`) }
   const both = report.flatMap(r => r.insieme ?? []); if (both.length) console.log(`\nUguali in più pagine, ora si cambiano una volta sola: ${both.join(', ')}`)
   const mods = report.flatMap(r => (r.moduli ?? []).map(m => ({ ...m, pagina: r.pagina }))); if (mods.length) { console.log('\nModuli, per le statistiche:'); for (const m of mods) console.log(`  ${m.pagina}, ${m.sezione}: ${m.esterno ? 'servizio esterno, si conta solo quante volte si vede' : `${m.campi.length} ${m.campi.length === 1 ? 'campo' : 'campi'}${m.nome ? `, "${m.nome}"` : ', senza nome'}${m.riuscita ? '' : ', non dice quando l\'invio riesce'}`}`); if (mods.some(m => !m.esterno && !(m.nome && m.riuscita))) console.log('  Nome e segno di invio riuscito li aggiunge /patchwork.') }
   if (look) {
@@ -544,6 +562,10 @@ else {
     for (const w of look.warn) console.log(`  ! ${w}`)
     for (const [f, s] of look.rest) console.log(`  ! ${rel(f)}: usa colori della palette scritti a mano (${[...s].join(', ')})`)
   }
+  if (sheet?.add.length) { const n = k => sheet.add.filter(t => t.kind === k).length; console.log(`Dai fogli di stile: ${n('color')} colori e ${n('size')} misure, in ${sheet.out.size} file CSS`) }
+  if (site.site.grid) console.log(`Griglia: ${Object.entries(site.site.grid).map(([d, g]) => `${d} ${[g.cols && `${g.cols} colonne`, g.gap !== undefined && `spazio ${g.gap}`, g.side !== undefined && `margine ${g.side}`].filter(Boolean).join(', ')}`).join('; ')}`)
+  if (inteso?.guscio.guscio?.length) console.log(`Nel layout, ora con i testi dello studio: ${inteso.guscio.guscio.join(', ')} (${inteso.guscio.file})`)
+  for (const a of inteso?.avvisi ?? []) console.log(`  ! ${a}`)
   const ways = {}, n1 = (n, one, many) => `${n} ${n === 1 ? one : many}`; for (const l of collectLinks(doc)) { const s = linkState(doc, l.href); (ways[s] ??= []).push(l) }
   if (Object.keys(ways).length) { const say = { interno: ['interno', 'interni'], ancora: 'verso un punto della pagina', esterno: ['esterno', 'esterni'], contatto: ['contatto', 'contatti'], vuoto: 'senza destinazione', rotto: 'verso pagine che non trovo' }; console.log(`Link: ${Object.keys(say).filter(k => ways[k]).map(k => n1(ways[k].length, ...(Array.isArray(say[k]) ? say[k] : [say[k], say[k]]))).join(', ')}`); for (const l of ways.rotto ?? []) console.log(`  ! ${l.label}: ${l.href}`) }
   if (shelved) console.log(`\nFile: ${shelved} da public/${doc.folders?.length ? `, in ${doc.folders.length} ${doc.folders.length === 1 ? 'cartella' : 'cartelle'}` : ''}`)
@@ -556,7 +578,7 @@ function activate() {
   const moved = [], kept = [], store = join(DIR, 'originali'), state = read(PAGES) ?? {}, anyway = process.argv.includes('--comunque')
   const keep = f => { const to = join(store, relative(app, f)) + '.txt'; mkdirSync(dirname(to), { recursive: true }); return to }
   for (const f of pages) {
-    const route = routeOf(f), p = site.pages.find(x => x.slug === route), miss = state[route]?.mancano
+    const route = routeOf(f), base = route.replace(/\/\[\w+\]$/, ''), p = site.pages.find(x => x.slug === route || (base !== route && (x.slug === `${base}/*` || (state[route] && x.slug.startsWith(`${base}/`) && !x.slug.slice(base.length + 1).includes('/'))))), miss = state[route]?.mancano
     if (!p?.root.children?.length || !miss) { kept.push(`${route}: non è nello studio`); continue }
     if (miss.length && !anyway) { kept.push(`${route}: ${miss.length === 1 ? 'manca una sezione' : `mancano ${miss.length} sezioni`} (${miss.map(k => k.split(/[ #]/).slice(1).join(' ')).join(', ')})`); continue }
     renameSync(f, keep(f)); moved.push(route); let d = dirname(f); while (d !== app && !readdirSync(d).length) { rmdirSync(d); d = dirname(d) }
@@ -585,5 +607,6 @@ function activate() {
       const bad = problem(site); if (bad) { writeFileSync(f, text); console.error(`Testata e piè di pagina restano nel layout: ${bad}`) } else { writeFileSync(SITE, JSON.stringify(site, null, 2) + '\n'); moved.push('testata e piè di pagina') }
     }
   }
-  console.log(moved.length ? `Ora ${moved.length === 1 ? 'la gestisce' : 'le gestisce'} il CMS: ${moved.join(', ')}.\nGli originali sono in ${rel(store)}.` : 'Nessuna pagina da attivare.'); if (kept.length) console.log(`Restano com'erano:\n  ${kept.join('\n  ')}`)
+  const via = moved.length && !kept.length ? senzaSeo({ shared, keep, DIR }) : []
+  console.log(moved.length ? `Ora ${moved.length === 1 ? 'la gestisce' : 'le gestisce'} il CMS: ${moved.join(', ')}.\nGli originali sono in ${rel(store)}.` : 'Nessuna pagina da attivare.'); if (via.length) console.log(`Tolto il vecchio SEO/GEO, si rifà nello studio in SEO:\n  ${via.join('\n  ')}`); if (kept.length) console.log(`Restano com'erano:\n  ${kept.join('\n  ')}`)
 }
