@@ -1,10 +1,11 @@
 import { AltQui } from './alt.tsx'
 import { folderList } from '../core/folders.ts'
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode, type KeyboardEvent, type PointerEvent } from 'react'
-import { ArrowDown, ArrowUp, Image as ImageIcon, Plus, Trash2, ClipboardList, Crosshair, Upload, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Image as ImageIcon, Plus, Trash2, ClipboardList, Crosshair, Upload, X } from 'lucide-react'
 import { BREAKPOINTS, MEDIA_DEFAULT, type Asset, type Field, type LinkValue } from '../core/types.ts'
 import { advise, type Slot } from '../core/fitting.ts'
 import { PasteBox } from './paste.tsx'
+import { Grip, useDrag } from './drag.tsx'
 import { linkState } from '../core/ops.ts'
 import { hasMarkup } from '../core/rich.ts'
 import { rich } from '../runtime/rich.tsx'
@@ -151,15 +152,19 @@ function ListInput(p: { f: Extract<Field, { type: 'list' }>; value: any[]; onCha
 type Pic = { src: string; alt?: string }
 /** Più foto in un campo solo: si caricano insieme, si trascinano per riordinarle. from = dov'era ogni foto, -1 se è nuova. */
 export function Gallery({ label, value, onChange }: { label: string; value: Pic[]; onChange: (v: Pic[], from: number[]) => void }) {
-  const { doc } = useStudio(), [sel, setSel] = useState(-1), [open, setOpen] = useState(false), [hot, setHot] = useState(false), drag = useRef(-1), id = useId(), now = useRef(value); now.current = value
+  const { doc } = useStudio(), [sel, setSel] = useState(-1), [open, setOpen] = useState(false), [hot, setHot] = useState(false), id = useId(), now = useRef(value); now.current = value
   const at = (n: number) => value.map((_, i) => i).filter(i => i !== n), mini = (src: string) => { const a = doc!.assets.find(x => x.url === src); return a ? thumb(a) || src : src }
-  const move = (a: number, b: number) => { if (a === b || b < 0 || b >= value.length) return; const o = at(a); o.splice(b, 0, a); onChange(o.map(i => value[i]), o); setSel(b) }
+  const move = (a: number, b: number) => { if (a === b || b < 0 || b >= value.length) return; const o = at(a); o.splice(b, 0, a); onChange(o.map(i => value[i]), o); setSel(o.indexOf(sel)) }
+  const drag = useDrag({ grid: true, name: k => value[+k] ? `Foto ${+k + 1}` : null, spot: (from, over, x) => { const a = +from, dopo = x > .5; let to = +over + (dopo ? 1 : 0); if (a < to) to--; return a === to ? null : { row: over, pos: dopo ? 'after' : 'before', text: `Posizione ${to + 1}`, run: () => move(a, to) } } })
+  // la chiave segue la foto e non il posto: spostandola da tastiera resta scelta
+  const chiave = (p: Pic, i: number) => `${p.src} ${value.slice(0, i).filter(x => x.src === p.src).length}`
   // il caricamento dura: si aggiunge a ciò che c'è alla fine, non a com'era all'inizio
   const add = async (l: File[] | Pic[]) => { const p: Pic[] = l[0] instanceof File ? (await studio.upload((l as File[]).filter(f => f.type.startsWith('image/')))).map(a => ({ src: a.url, alt: '' })) : l as Pic[], v = now.current; if (p.length) onChange([...v, ...p], [...v.map((_, i) => i), ...p.map(() => -1)]) }
   const cur = value[sel]
-  return <div className="stackf gal" data-hot={hot || undefined} onDragOver={e => { e.preventDefault(); if (drag.current < 0) setHot(true) }} onDragLeave={() => setHot(false)} onDrop={e => { e.preventDefault(); e.stopPropagation(); setHot(false); if (e.dataTransfer.files.length) void add([...e.dataTransfer.files]) }}>
-    {value.length > 0 && <div className="grid3" role="group" aria-label={label}>{value.map((p, i) => <button key={`${p.src}${i}`} className="thumb" draggable aria-pressed={sel === i} aria-label={`Foto ${i + 1}${p.alt ? `: ${p.alt}` : ''}`} onClick={() => setSel(sel === i ? -1 : i)} onDragStart={() => { drag.current = i }} onDragEnd={() => { drag.current = -1 }} onDrop={e => { if (drag.current < 0) return; e.preventDefault(); e.stopPropagation(); move(drag.current, i); drag.current = -1 }}>{p.src ? <img src={mini(p.src)} alt="" draggable={false} /> : <ImageIcon size={16} />}<i>{i + 1}</i></button>)}</div>}
-    {cur && <div className="card"><div className="btns"><button className="mini" disabled={!sel} onClick={() => move(sel, sel - 1)}><ArrowUp size={12} />Prima</button><button className="mini" disabled={sel === value.length - 1} onClick={() => move(sel, sel + 1)}><ArrowDown size={12} />Dopo</button><button className="mini" onClick={() => { const o = at(sel); onChange(o.map(i => value[i]), o); setSel(-1) }}><Trash2 size={12} />Togli</button></div>{cur.src && <AltQui key={cur.src} src={cur.src} value={cur.alt ?? ''} onChange={alt => onChange(value.map((p, i) => i === sel ? { ...p, alt } : p), value.map((_, i) => i))} />}</div>}
+  return <div className="stackf gal" data-hot={hot || undefined} onDragOver={e => { e.preventDefault(); setHot(true) }} onDragLeave={() => setHot(false)} onDrop={e => { e.preventDefault(); e.stopPropagation(); setHot(false); if (e.dataTransfer.files.length) void add([...e.dataTransfer.files]) }}>
+    {value.length > 0 && <div className="grid3" role="group" aria-label={label} {...drag.box}>{value.map((p, i) => <button key={chiave(p, i)} className="thumb" {...drag.row(String(i))} aria-pressed={sel === i} aria-label={`Foto ${i + 1} di ${value.length}${p.alt ? `: ${p.alt}` : ''}`} title="Trascina per cambiare l'ordine, oppure Alt e frecce" onClick={() => setSel(sel === i ? -1 : i)} onKeyDown={e => { const d = e.altKey ? ({ ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 } as Record<string, number>)[e.key] : 0; if (d) { e.preventDefault(); const el = e.currentTarget; move(i, i + d); requestAnimationFrame(() => el.focus()) } }}>{p.src ? <img src={mini(p.src)} alt="" draggable={false} /> : <ImageIcon size={16} />}<i>{i + 1}</i>{value.length > 1 && <Grip />}</button>)}</div>}{drag.ghost}
+    {value.length > 1 && <p className="help">Sul sito appaiono in quest'ordine. Trascina una foto per spostarla.</p>}
+    {cur && <div className="card"><div className="btns"><button className="mini" disabled={!sel} onClick={() => move(sel, sel - 1)}><ArrowLeft size={12} />Prima</button><button className="mini" disabled={sel === value.length - 1} onClick={() => move(sel, sel + 1)}><ArrowRight size={12} />Dopo</button><button className="mini" onClick={() => { const o = at(sel); onChange(o.map(i => value[i]), o); setSel(-1) }}><Trash2 size={12} />Togli</button></div>{cur.src && <AltQui key={cur.src} src={cur.src} value={cur.alt ?? ''} onChange={alt => onChange(value.map((p, i) => i === sel ? { ...p, alt } : p), value.map((_, i) => i))} />}</div>}
     <div className="btns"><label className="btn" htmlFor={id}><Upload size={13} />Carica foto</label><input id={id} hidden type="file" multiple accept="image/*" onChange={e => { const f = [...e.target.files!]; e.target.value = ''; void add(f) }} /><button className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Chiudi' : 'Scegli dai file'}</button></div>
     {open && <div className="grid3">{doc!.assets.filter(a => a.type === 'image').map(a => <button key={a.id} className="thumb" title={a.name} aria-label={`Aggiungi ${a.name}`} onClick={() => void add([{ src: a.url, alt: '' }])}><img src={thumb(a)} alt="" loading="lazy" /></button>)}</div>}
   </div>

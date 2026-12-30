@@ -3,7 +3,7 @@ import { GripVertical } from 'lucide-react'
 
 /** Dove cade: su quale riga si vede la linea, a che rientro, e come dirlo a parole. */
 export interface Spot { row: string; pos: 'before' | 'in' | 'after'; indent?: number; text: string; note?: string; run: () => void }
-interface Rules { /** nome di ciò che si sposta; null = resta dov'è */ name: (key: string) => string | null; /** y da 0 a 1 dentro la riga, x dal bordo sinistro */ spot: (from: string, over: string, y: number, x: number) => Spot | null; /** apre una riga chiusa se ci si ferma sopra */ open?: (key: string) => void }
+interface Rules { /** nome di ciò che si sposta; null = resta dov'è */ name: (key: string) => string | null; /** y da 0 a 1 dentro la riga, x dal bordo sinistro */ spot: (from: string, over: string, y: number, x: number) => Spot | null; /** foto affiancate: conta la più vicina, e y diventa da sinistra a destra */ grid?: boolean; /** apre una riga chiusa se ci si ferma sopra */ open?: (key: string) => void }
 
 /** Riordinare un elenco ad albero. Con il mouse si prende tutta la riga, con il dito la maniglia: così l'elenco scorre ancora. Esc annulla. */
 export function useDrag(rules: Rules) {
@@ -18,7 +18,8 @@ export function useDrag(rules: Rules) {
     const look = () => {
       const r = pane?.getBoundingClientRect(), out = r && (at.x < r.left - 40 || at.x > r.right + 60), rows = [...box.querySelectorAll<HTMLElement>('[data-row]')]
       let row: HTMLElement | undefined, y = 0
-      if (!out) for (const l of rows) { const b = l.getBoundingClientRect(); if (at.y >= b.top || !row) { row = l; y = Math.max(0, Math.min(1, (at.y - b.top) / b.height)) } }
+      if (!out && now.current.grid) { let d = Infinity; for (const l of rows) { const b = l.getBoundingClientRect(), n = Math.hypot(at.x - b.left - b.width / 2, at.y - b.top - b.height / 2); if (n < d) { d = n; row = l; y = Math.max(0, Math.min(1, (at.x - b.left) / b.width)) } } }
+      else if (!out) for (const l of rows) { const b = l.getBoundingClientRect(); if (at.y >= b.top || !row) { row = l; y = Math.max(0, Math.min(1, (at.y - b.top) / b.height)) } }
       const over = row?.dataset.row; spot = over ? now.current.spot(from, over, y, at.x - row!.getBoundingClientRect().left) : null
       const k = spot ? `${spot.row} ${spot.pos} ${spot.indent} ${spot.text}` : ''; if (k !== key || !on) { key = k; setDrag({ from, name, spot }) }
       const h = over && row!.getAttribute('aria-expanded') === 'false' && y > .28 && y < .72 ? over : ''; if (h !== held) { held = h; clearTimeout(wait); if (h) wait = window.setTimeout(() => now.current.open?.(h), 500) }

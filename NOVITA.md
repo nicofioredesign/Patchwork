@@ -6,7 +6,7 @@ La versione installata in un sito è in `cms/versione.json`. Per aggiornarlo: `/
 
 - **Aggiungere è veloce.** Scrivi il nome e la scheda si apre. Con più foto nasce una voce per foto; un elenco incollato diventa tante voci.
 - **Progetti in ogni sito.** Collezioni mostra anche gli elenchi scritti dentro le pagine, con gli stessi gesti: aggiungi, duplica, trascina, elimina.
-- **Galleria di foto**: un campo con più immagini, da caricare insieme e riordinare. Riempie anche gli elenchi di foto delle sezioni.
+- **Galleria di foto**: un campo con più immagini, da caricare insieme. L'ordine si cambia trascinando, con il mouse o con il dito, oppure da tastiera con Alt e le frecce. Riempie anche gli elenchi di foto delle sezioni.
 - La scheda dice cosa manca, propone i valori già usati e passa alla voce accanto. Ruoli e parole si aggiungono uno alla volta, i colori si scelgono.
 - **Testi uguali per tutte le voci**: lo studio avvisa quando ne cambi uno, e con un clic ogni voce ha il suo.
 - L'importazione porta anche gallerie e colori delle voci.
