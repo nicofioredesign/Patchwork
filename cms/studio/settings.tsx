@@ -55,7 +55,7 @@ function Media() {
 const PLACE: Record<string, string> = { cloudflare: 'Cloudflare', vercel: 'Vercel', netlify: 'Netlify', server: 'un tuo server', locale: 'questo computer' }
 const STORE: Record<string, string> = { cloudflare: 'Cloudflare: D1 per testi e utenti, R2 per i file', supabase: 'Supabase', file: 'i file del progetto' }
 function Hosting() {
-  const { host, hosting, storage, access, doc } = useStudio(), root = doc!.site.url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0], want = `cms.${root}`
+  const { host, hosting, storage, access, doc, stack } = useStudio(), root = doc!.site.url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0], want = `cms.${root}`
   const readonly = storage === 'file' && ['vercel', 'netlify'].includes(hosting)
   const dom = { cloudflare: 'Nel Worker: Settings, Domains & Routes, Add, Custom Domain.', vercel: 'Nel progetto: Settings, Domains.' }[hosting] ?? "Nel pannello del tuo hosting."
   return <>
@@ -67,6 +67,7 @@ function Hosting() {
     <div className="sec form"><h3>Sottodominio</h3>{host ? <p className="ok">Lo studio risponde solo su {host}. Sul dominio pubblico non esiste.</p> : <><p className="help">Adesso lo studio è su /studio. Con un sottodominio dedicato sparisce dal sito pubblico, e il cookie di accesso resta separato dal resto.</p>
       <ol className="steps"><li>Scrivi <code>CMS_HOST={want}</code> nel file <code>.env.production</code>.</li><li>Aggiungi <code>{want}</code> allo stesso progetto del sito. {dom}</li><li>Ripubblica e apri <code>https://{want}</code>.</li></ol><button className="btn" onClick={() => copy(`CMS_HOST=${want}`)}><Copy size={13} />Copia la variabile</button></>}</div>
     {!studio.api.demo && <div className="sec form"><h3>Come si entra</h3><p>{access ? 'Con Cloudflare Access: Google, codice via email o quello che hai scelto lì.' : 'Con email e password.'}</p>{!access && hosting === 'cloudflare' && <p className="help">Sul piano gratuito di Cloudflare conviene Access: il controllo della password supera il limite di calcolo per richiesta. I passaggi sono in CMS.md.</p>}</div>}
+    {!!stack?.list.length && <><div className="sec"><h3>Stack del sito</h3><p className="help">Riconosciuto dal codice. Patchwork si adatta a questo.</p></div><div className="rows">{stack.list.map(x => <div className="line" key={x.name}><span className="grow static"><span>{[x.name, x.version.match(/^\d+(\.\d+)?/)?.[0]].filter(Boolean).join(' ')}{x.note && <small>{x.note.charAt(0).toUpperCase() + x.note.slice(1)}</small>}</span></span></div>)}</div>{stack.notes.length > 0 && <div className="sec">{stack.notes.map(n => <p className="help" key={n}>{n}</p>)}</div>}</>}
   </>
 }
 

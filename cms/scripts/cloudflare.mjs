@@ -8,9 +8,19 @@ export async function setupCloudflare(root) {
   const pkg = JSON.parse(await readFile(at('package.json'), 'utf8')), name = (pkg.name ?? 'sito').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'sito'
   const vinext = !!(pkg.dependencies?.vinext ?? pkg.devDependencies?.vinext)
   const BIND = { d1_databases: [{ binding: 'CMS_DB', database_name: `${name}-cms` }], r2_buckets: [{ binding: 'CMS_FILES', bucket_name: `${name}-cms-files` }] }
+  // la cache di OpenNext già impostata dal sito non si tocca; quella vuota di partenza non aggiornerebbe le pagine
+  const onFile = 'open-next.config.ts', on = (await has(onFile)) ? await readFile(at(onFile), 'utf8') : '', bareCache = !vinext && /defineCloudflareConfig\(\s*(\{\s*\})?\s*\)/.test(on), cacheName = `${name}-cache`
   const old = (await Promise.all(['wrangler.jsonc', 'wrangler.json', 'wrangler.toml'].map(async f => await has(f) ? f : null))).find(Boolean)
   if (old) {
-    const t = await readFile(at(old), 'utf8')
+    let t = await readFile(at(old), 'utf8')
+    const more = bareCache ? { d1_databases: [{ binding: 'NEXT_TAG_CACHE_D1', database_name: cacheName }], r2_buckets: [{ binding: 'NEXT_INC_CACHE_R2_BUCKET', bucket_name: cacheName }] } : { d1_databases: [], r2_buckets: [] }, was = t
+    if (!t.includes('CMS_DB') && !t.includes('CMS_FILES')) {
+      const add = Object.fromEntries(Object.entries(BIND).map(([k, l]) => [k, [...l, ...more[k].filter(x => !t.includes(x.binding))]]))
+      if (old.endsWith('.toml')) t = `${t.trimEnd()}\n\n# Patchwork\n${Object.entries(add).flatMap(([k, l]) => l.map(o => `[[${k}]]\n${Object.entries(o).map(([a, v]) => `${a} = "${v}"`).join('\n')}\n`)).join('\n')}`
+      // con gli ambienti (env) o elenchi già presenti decidi tu dove metterli
+      else if (!/"(d1_databases|r2_buckets|env)"\s*:/.test(t)) t = t.replace(/\{\s*(?=["/])/, m => `{\n  ${JSON.stringify(add, null, 2).slice(4, -2)},\n  `)
+      if (t !== was) { await writeFile(at(old), t); done.push(`${old} (database e file del CMS)`) }
+    }
     if (!t.includes('CMS_DB') || !t.includes('CMS_FILES')) todo.push(old.endsWith('.toml')
       ? `Aggiungi a ${old}:\n\n[[d1_databases]]\nbinding = "CMS_DB"\ndatabase_name = "${name}-cms"\n\n[[r2_buckets]]\nbinding = "CMS_FILES"\nbucket_name = "${name}-cms-files"\n`
       : `Aggiungi a ${old}, unendoli a quelli che ci sono già:\n\n${JSON.stringify(BIND, null, 2).slice(2, -2)}\n`)
@@ -25,7 +35,7 @@ export async function setupCloudflare(root) {
       r2_buckets: [...BIND.r2_buckets, { binding: 'NEXT_INC_CACHE_R2_BUCKET', bucket_name: cache }],
     }, null, 2) + '\n'); done.push('wrangler.jsonc')
   }
-  if (!vinext && !(await has('open-next.config.ts')) && !old) {
+  if (!vinext && ((!on && !old) || bareCache)) {
     await writeFile(at('open-next.config.ts'), `import { defineCloudflareConfig } from '@opennextjs/cloudflare'
 import r2IncrementalCache from '@opennextjs/cloudflare/overrides/incremental-cache/r2-incremental-cache'
 import memoryQueue from '@opennextjs/cloudflare/overrides/queue/memory-queue'
@@ -34,7 +44,7 @@ import d1NextTagCache from '@opennextjs/cloudflare/overrides/tag-cache/d1-next-t
 // le pagine restano in cache in R2; quando pubblichi dallo studio, il tag in D1 le fa rigenerare
 export default defineCloudflareConfig({ incrementalCache: r2IncrementalCache, tagCache: d1NextTagCache, queue: memoryQueue, enableCacheInterception: true })
 `); done.push('open-next.config.ts')
-  } else if (old && !vinext && !((await has('open-next.config.ts')) && /tagCache/.test(await readFile(at('open-next.config.ts'), 'utf8')))) todo.push('In open-next.config.ts servono una incrementalCache e una tagCache (vedi CMS.md): senza, pubblicare dallo studio non aggiorna le pagine.')
+  } else if (old && !vinext && !/tagCache/.test(on)) todo.push('In open-next.config.ts servono una incrementalCache e una tagCache (vedi CMS.md): senza, pubblicare dallo studio non aggiorna le pagine.')
   if (!vinext) {
     const before = JSON.stringify(pkg)
     pkg.dependencies ??= {}; pkg.devDependencies ??= {}

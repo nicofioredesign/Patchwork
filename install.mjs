@@ -1,15 +1,25 @@
 #!/usr/bin/env node
 /** Installa il CMS in un sito Next.js (App Router) esistente: node install.mjs ../mio-sito [--cloudflare]. Non sovrascrive mai i tuoi file. */
 import { spawnSync } from 'node:child_process'
-import { cp, mkdir, readFile, rm, writeFile, access } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { homedir } from 'node:os'
+import { cp, mkdir, readdir, readFile, rm, writeFile, access } from 'node:fs/promises'
 import { dirname, join, resolve, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { detect, sayStack } from './cms/scripts/stack.mjs'
 
 const [major, minor] = process.versions.node.split('.').map(Number)
 if (major < 22 || (major === 22 && minor < 18)) { console.error(`Serve Node 22.18 o più recente, qui c'è ${process.versions.node}. Vale anche per i comandi cms:… e per l'MCP.`); process.exit(1) }
 const from = dirname(fileURLToPath(import.meta.url)), to = resolve(process.argv[2] ?? '')
 const has = p => access(p).then(() => true, () => false)
+// node install.mjs --skill: il comando /patchwork in Claude Code, per tutti i tuoi siti
+if (process.argv.includes('--skill')) {
+  const d = join(homedir(), '.claude/skills/patchwork'); await mkdir(d, { recursive: true }); await writeFile(join(d, 'SKILL.md'), (await readFile(join(from, 'skills/patchwork/SKILL.md'), 'utf8')).replaceAll('~/patchwork', from))
+  console.log(`Fatto. In Claude Code, dalla cartella di un sito, scrivi /patchwork.\nUsa il kit che sta in ${from}: non spostarlo, oppure rilancia questo comando.`); process.exit()
+}
 if (!process.argv[2] || !(await has(join(to, 'package.json')))) { console.error('Uso: node install.mjs <cartella del sito Next.js>'); process.exit(1) }
+const stack = detect(to); console.log(`Stack del sito\n${sayStack(stack)}\n`)
+if (!stack.ok) { console.error(stack.stop.join('\n')); process.exit(1) }
 const base = (await has(join(to, 'src/app'))) ? 'src' : '', app = join(base, 'app')
 if (!(await has(join(to, app)))) { console.error('Non trovo la cartella app/: serve Next.js con App Router.'); process.exit(1) }
 
@@ -18,10 +28,17 @@ let cached = false
 for (const f of ['next.config.ts', 'next.config.mjs', 'next.config.js']) if (await has(join(to, f))) cached = /cacheComponents\s*:\s*true/.test(await readFile(join(to, f), 'utf8'))
 
 const done = [], skipped = [], todo = []
-const put = async (path, data) => { const d = join(to, path); if (await has(d)) return void skipped.push(path); await mkdir(dirname(d), { recursive: true }); await writeFile(d, data); done.push(path) }
+// robots.js vale quanto robots.ts: se c'è già il tuo, in qualunque formato, resta quello
+const twin = async d => { if (await has(d)) return d; const m = d.match(/^(.*)\.tsx?$/); if (m) for (const e of ['ts', 'tsx', 'js', 'jsx']) if (await has(`${m[1]}.${e}`)) return `${m[1]}.${e}`; return /[\\/](robots|sitemap)\.ts$/.test(d) && await has(d.replace(/\.ts$/, /robots/.test(d) ? '.txt' : '.xml')) ? d.replace(/\.ts$/, /robots/.test(d) ? '.txt' : '.xml') : null }
+const put = async (path, data) => { const d = join(to, path), there = await twin(d); if (there) return void skipped.push(relative(to, there)); await mkdir(dirname(d), { recursive: true }); await writeFile(d, data); done.push(path) }
 const copy = async path => { const t = await readFile(join(from, path), 'utf8'); return cached ? t.replace(/^export const revalidate = .*\n/m, '') : t }
 
 // il motore si può aggiornare rilanciando lo script: si riscrivono solo cms/, public/cms-studio/ e CMS.md
+// i file del motore che hai cambiato a mano finiscono prima in backup/, così un aggiornamento non cancella il tuo lavoro
+const VERSION = JSON.parse(await readFile(join(from, 'package.json'), 'utf8')).version, engine = join(to, base, 'cms'), sheet = join(engine, 'versione.json')
+const all = async (d, at = '') => (await Promise.all((await readdir(join(d, at), { withFileTypes: true })).map(e => e.isDirectory() ? all(d, join(at, e.name)) : [join(at, e.name)]))).flat()
+const sign = async f => createHash('sha256').update(await readFile(f)).digest('hex').slice(0, 16), before = (await has(sheet)) ? JSON.parse(await readFile(sheet, 'utf8')) : null, touched = []
+if (before) for (const [f, h] of Object.entries(before.files)) { const at = join(engine, f); if (!(await has(at))) continue; if (await sign(at) !== h) { touched.push(f); const keep = join(to, 'backup', `motore-${before.version}`, f); await mkdir(dirname(keep), { recursive: true }); await cp(at, keep) } if (!(await has(join(from, 'cms', f)))) await rm(at) }
 await cp(join(from, 'cms'), join(to, base, 'cms'), { recursive: true }); done.push(join(base, 'cms/'))
 // i pezzi dell'editor cambiano nome a ogni versione: senza questa pulizia i vecchi resterebbero per sempre
 await rm(join(to, 'public/cms-studio'), { recursive: true, force: true }); await cp(join(from, 'public/cms-studio'), join(to, 'public/cms-studio'), { recursive: true }); done.push('public/cms-studio/')
@@ -44,6 +61,7 @@ await put('content/site.json', JSON.stringify({ version: 1, rev: 1, site: { name
 await writeFile(join(to, 'CMS.md'), await copy('CMS.md')); done.push('CMS.md')
 await put('.env.example', await copy('.env.example'))
 // i comandi sono del kit, come CMS.md: seguono la sua versione
+await mkdir(join(to, '.claude/skills/patchwork'), { recursive: true }); await writeFile(join(to, '.claude/skills/patchwork/SKILL.md'), await copy('skills/patchwork/SKILL.md')); done.push('.claude/skills/patchwork/SKILL.md')
 for (const f of ['cms-adatta', 'cms-traduci', 'cms-visibilita'].map(n => `.claude/commands/${n}.md`)) { await mkdir(join(to, '.claude/commands'), { recursive: true }); await writeFile(join(to, f), await copy(f)); done.push(f) }
 
 const mcpFile = join(to, '.mcp.json'), mcp = (await has(mcpFile)) ? JSON.parse(await readFile(mcpFile, 'utf8')) : {}
@@ -62,30 +80,58 @@ if (hide.length) await writeFile(ig, `${igText.trimEnd()}\n\n# CMS: utenti in lo
 for (const d of ['gsap', 'lenis', '@modelcontextprotocol/sdk']) pkg.dependencies[d] ??= ours.dependencies[d]
 pkg.devDependencies ??= {}
 for (const d of ['lucide-react', 'esbuild', 'mediabunny', 'uqr', '@jsquash/webp']) if (!pkg.dependencies[d]) pkg.devDependencies[d] ??= ours.devDependencies[d]
-pkg.scripts = { ...pkg.scripts, 'studio:build': `node ${join(base, 'cms/scripts/build-studio.mjs')}`, 'cms:backup': `node ${join(base, 'cms/scripts/backup.mjs')}`, 'cms:pull': `node ${join(base, 'cms/scripts/backup.mjs')} --pull`, 'cms:sezioni': `node ${join(base, 'cms/scripts/sections.mjs')}`, 'cms:importa': `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON ${join(base, 'cms/scripts/import.mjs')}`, 'cms:cloudflare': `node ${join(base, 'cms/scripts/cloudflare.mjs')}` }
+pkg.scripts = { ...pkg.scripts, 'studio:build': `node ${join(base, 'cms/scripts/build-studio.mjs')}`, 'cms:backup': `node ${join(base, 'cms/scripts/backup.mjs')}`, 'cms:pull': `node ${join(base, 'cms/scripts/backup.mjs')} --pull`, 'cms:sezioni': `node ${join(base, 'cms/scripts/sections.mjs')}`, 'cms:importa': `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON ${join(base, 'cms/scripts/import.mjs')}`, 'cms:cloudflare': `node ${join(base, 'cms/scripts/cloudflare.mjs')}`, 'cms:stack': `node ${join(base, 'cms/scripts/stack.mjs')}` }
 const tsFile = join(to, 'tsconfig.json'); let ts = (await has(tsFile)) && await readFile(tsFile, 'utf8')
 // un sito in solo JavaScript: il CMS è in TypeScript e gli serve la sua configurazione, con le stesse scorciatoie (@/) di jsconfig.json
 if (!ts) {
   let own = {}; try { own = JSON.parse((await readFile(join(to, 'jsconfig.json'), 'utf8')).replace(/^\s*\/\/.*$/gm, '')).compilerOptions ?? {} } catch { /* nessuna scorciatoia */ }
   const c = JSON.parse(await readFile(join(from, 'tsconfig.json'), 'utf8')), paths = Object.entries(own.paths ?? {}).map(([k, l]) => [k, l.map(p => './' + join(own.baseUrl ?? '.', p).split(sep).join('/'))]); if (paths.length) c.compilerOptions.paths = Object.fromEntries(paths)
-  ts = JSON.stringify(c, null, 2) + '\n'; await writeFile(tsFile, ts); done.push('tsconfig.json'); for (const d of ['typescript', '@types/react', '@types/react-dom', '@types/node']) if (!pkg.dependencies[d]) pkg.devDependencies[d] ??= ours.devDependencies[d]
+  ts = JSON.stringify(c, null, 2) + '\n'; await writeFile(tsFile, ts); done.push('tsconfig.json')
 }
+// TypeScript 7 funziona solo con le versioni più recenti di Next: la 5.9 va bene con tutte
+ours.devDependencies.typescript = '^5.9.3'
+for (const d of ['typescript', '@types/react', '@types/react-dom', '@types/node']) if (!pkg.dependencies[d]) pkg.devDependencies[d] ??= ours.devDependencies[d]
 await writeFile(pkgFile, JSON.stringify(pkg, null, 2) + '\n')
 if (ts && !ts.includes('allowImportingTsExtensions')) await writeFile(tsFile, ts.replace(/"compilerOptions"\s*:\s*\{/, m => `${m}\n    "allowImportingTsExtensions": true,`))
+
+/* si adatta allo stack: il motore non deve pesare sul CSS del sito né far fallire i suoi controlli */
+const p = x => join(base, x).split(sep).join('/'), change = async (f, fn, say) => { const old = await readFile(join(to, f), 'utf8'), now = fn(old); if (now && now !== old) { await writeFile(join(to, f), now); done.push(`${f} (${say})`); return true } return false }
+const out = [`${p('cms')}/**`, 'public/cms-studio/**', `${p('blocks/importati')}/**`], F = stack.files
+if (F.lint && !(await readFile(join(to, F.lint), 'utf8')).includes('public/cms-studio')) {
+  const l = out.map(x => `'${x}'`).join(', '), ok = await change(F.lint, t => /^\.eslintrc\.json$/.test(F.lint) ? (() => { try { const c = JSON.parse(t); c.ignorePatterns = [...[c.ignorePatterns ?? []].flat(), ...out]; return JSON.stringify(c, null, 2) + '\n' } catch { return '' } })()
+    : /globalIgnores\(\s*\[/.test(t) ? t.replace(/globalIgnores\(\s*\[/, m => `${m}\n    // Patchwork\n    ${l},`) : /(export default|=)\s*(defineConfig\()?\s*\[/.test(t) ? t.replace(/(export default|=)\s*(defineConfig\()?\s*\[(?![^]*(export default|=)\s*defineConfig\(\s*\[)/, m => `${m}\n  /* Patchwork */ { ignores: [${l}] },`) : '', 'il motore è fuori dal lint')
+  if (!ok) todo.push(`In ${F.lint} escludi dal lint: ${out.join(', ')}`)
+}
+if (F.biome && !(await readFile(join(to, F.biome), 'utf8')).includes('cms-studio')) todo.push(`In ${F.biome} escludi: ${out.join(', ')}`)
+if (F.prettier) { const f = join(to, '.prettierignore'), t = (await has(f)) ? await readFile(f, 'utf8') : ''; if (!t.includes('public/cms-studio')) { await writeFile(f, `${t.trimEnd()}${t.trim() ? '\n\n' : ''}# Patchwork\n${out.map(x => '/' + x.replace('/**', '')).join('\n')}\n`); done.push('.prettierignore') } }
+if (stack.tailwind >= 4 && F.css) {
+  const up = relative(dirname(F.css), '.').split(sep).join('/') || '.', [, minor4] = stack.twVersion.split('.').map(Number)
+  if (stack.tailwind > 4 || !(minor4 < 1)) await change(F.css, t => t.includes('cms-studio') ? '' : t.replace(/^(?:[^]*\n)?[ \t]*@import\s[^;\n]+;/, m => `${m}\n\n/* Patchwork: le classi del motore non servono al sito */\n@source not "${up}/${p('cms')}";\n@source not "${up}/public/cms-studio";\n@source not "${up}/${p('blocks/importati/originali')}";\n`), 'Tailwind non legge il motore')
+} else if (stack.tailwind === 3) {
+  const want = [`'./${p('blocks')}/**/*.{ts,tsx}'`, `'./content/site.json'`], ok = F.tailwind && ((await readFile(join(to, F.tailwind), 'utf8')).includes('content/site.json') || await change(F.tailwind, t => /content\s*:\s*\[/.test(t) ? t.replace(/content\s*:\s*\[/, m => `${m}\n    /* Patchwork */ ${want.join(', ')},\n    `) : /content\s*:\s*\{[^}]*files\s*:\s*\[/.test(t) ? t.replace(/files\s*:\s*\[/, m => `${m}${want.join(', ')}, `) : '', 'Tailwind legge le sezioni importate'))
+  if (!ok) todo.push(`Nella configurazione di Tailwind aggiungi a content: ${want.join(', ')}`)
+}
+if (stack.strict) for (const f of await all(engine)) if (/\.tsx?$/.test(f)) { const t = await readFile(join(engine, f), 'utf8'); if (!t.startsWith('// @ts-nocheck')) await writeFile(join(engine, f), `// @ts-nocheck\n${t}`) }
+await writeFile(join(engine, 'stack.json'), JSON.stringify({ list: stack.list, notes: stack.notes }, null, 1) + '\n')
 
 // si adatta all'hosting: se il sito va su Cloudflare, prepara anche database e file
 let wrangler = process.argv.includes('--cloudflare')
 for (const f of ['wrangler.jsonc', 'wrangler.json', 'wrangler.toml']) wrangler ||= await has(join(to, f))
 if (wrangler) { const c = await (await import('./cms/scripts/cloudflare.mjs')).setupCloudflare(to); done.push(...c.done); todo.push(...c.todo) }
 
+// quale versione c'è e com'erano i file: serve al prossimo aggiornamento. Lo stack cambia col sito, non è del motore
+await writeFile(sheet, JSON.stringify({ version: VERSION, files: Object.fromEntries(await Promise.all((await all(engine)).filter(f => !/^(versione|stack)\.json$/.test(f)).sort().map(async f => [f.split(sep).join('/'), await sign(join(engine, f))]))) }, null, 1) + '\n')
+if (before) console.log(`${before.version === VERSION ? `Patchwork ${VERSION}, reinstallato` : `Patchwork aggiornato: ${before.version} → ${VERSION}`}${touched.length ? `\nAvevi cambiato a mano ${touched.length === 1 ? 'un file' : `${touched.length} file`} del motore. La tua copia è in backup/motore-${before.version}: ${touched.join(', ')}` : ''}`)
 console.log(`Installato in ${relative(process.cwd(), to) || '.'}:\n  ${done.join('\n  ')}`)
 if (skipped.length) console.log(`Già presenti, non toccati:\n  ${skipped.join('\n  ')}`)
 // un sito nuovo per il CMS: le sue sezioni, le pagine e i contatti entrano subito nello studio
 const run = (f, ...a) => spawnSync(process.execPath, ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', join(to, base, 'cms/scripts', f), ...a], { cwd: to, encoding: 'utf8' }), fresh = done.includes('content/site.json') && !process.argv.includes('--senza-sezioni')
 const got = fresh ? run('import.mjs') : null, seen = run('sections.mjs')
 if (got?.status === 0 && got.stdout) console.log(`\nHo portato nello studio le sezioni del sito:${got.stdout}`)
-else if (got) { console.log(/next\/dist|Cannot find/.test(got.stderr) ? '\nPer importare le sezioni servono le dipendenze: npm install, poi npm run cms:importa' : `\nNon sono riuscito a importare le sezioni: ${got.stderr.trim().split('\n')[0]}`) }
+else if (got) { console.log(/next\/dist|Cannot find/.test(got.stderr) ? '\nPer importare le sezioni servono le dipendenze: installale, poi lancia cms:importa' : `\nNon sono riuscito a importare le sezioni: ${got.stderr.trim().split('\n')[0]}`) }
 else if (seen.status === 1 && seen.stdout) console.log(`\nLe sezioni che ho trovato nel sito:${seen.stdout.replace(/\n\n\d+ da sistemare[^]*/, '')}`)
-console.log(`\nOra:\n  1. npm install\n  2. npm run dev e apri /studio\n  3. in Claude Code: /cms-adatta, per ciò che resta da fare\n  Per vedere a che punto è: npm run cms:sezioni`)
+console.log(`\nOra:\n  1. ${stack.pm} install\n  2. ${stack.pm} run dev e apri /studio\n  3. in Claude Code: /patchwork, per completare ciò che resta\n  Per vedere a che punto è: ${stack.pm} run cms:sezioni`)
+if (stack.notes.length) console.log(`\nDa sapere:\n  ${stack.notes.join('\n  ')}`)
+if (stack.clone) console.log('\nIl sito nasce da una clonazione: prima di metterlo online sostituisci testi, foto e marchi che non sono tuoi.')
 if (todo.length) console.log(`\nDa fare a mano:\n  ${todo.join('\n  ')}`)
 if (home) console.log('\nLe tue pagine attuali restano online come sono. Quando la versione dello studio ti convince: npm run cms:importa -- --attiva')

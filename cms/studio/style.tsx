@@ -60,7 +60,7 @@ const FX_MORE: C[] = [['outline-style', 'Contorno', o(['none', 'Nessuno'], ['sol
 
 interface Api { /** come appare adesso nella pagina, da qualunque parte arrivi */ seen: (p: string) => string; own: (p: string) => string; inh: (p: string) => string; put: (v: Record<string, string>, merge?: string) => void }
 
-export function StyleEditor({ styles, below = [], put, only, textFirst, noText, live, real, k }: { /** gli stili sono dell'elemento scelto: si può dire come appare davvero */ real?: boolean; /** blocco senza testo suo: la sezione Testo non serve */ noText?: { given?: Styles }; styles: Styles; below?: Styles[]; put: (s: Styles, merge: string) => void; only?: 'text'; textFirst?: boolean; /** i valori letti nella pagina valgono per questi stili */ live?: boolean; k: string }) {
+export function StyleEditor({ styles, below = [], put, only, textFirst, noText, live, real, k, from }: { /** misure lette nella pagina, per uno stile che non ne ha di sue */ from?: Record<string, string | number>; /** gli stili sono dell'elemento scelto: si può dire come appare davvero */ real?: boolean; /** blocco senza testo suo: la sezione Testo non serve */ noText?: { given?: Styles }; styles: Styles; below?: Styles[]; put: (s: Styles, merge: string) => void; only?: 'text'; textFirst?: boolean; /** i valori letti nella pagina valgono per questi stili */ live?: boolean; k: string }) {
   const { device, state, computed } = useStudio(), bp: Breakpoint = state ?? device
   const api: Api = {
     seen: p => real ? written(p, String(computed?.[`css:${p === 'text-decoration' ? 'text-decoration-line' : p}`] ?? '')) : '',
@@ -71,7 +71,7 @@ export function StyleEditor({ styles, below = [], put, only, textFirst, noText, 
   // se qualcuno ha già impostato qui un colore o un font, deve poterlo vedere e togliere. Una volta comparsa resta: svuotare un campo non la fa sparire sotto le mani
   const seen = useRef(false); if (Object.entries(styles).some(([b, l]) => l && TEXT_ALL.some(([p]) => l[p] && l[p] !== noText?.given?.[b as Breakpoint]?.[p]))) seen.current = true
   const hide = !!noText && !seen.current
-  const text = <><TypeControls api={api} live={live} /><Controls items={TEXT} api={api} /></>
+  const text = <><TypeControls api={api} live={live} from={from} /><Controls items={TEXT} api={api} /></>
   if (only) return <>{text}<More api={api} items={TEXT_MORE} /></>
   const typeSec = !hide && <Sec key="testo" name="Testo" items={TEXT_ALL} api={api} open>{text}<Shadows prop="text-shadow" label="Ombra del testo" api={api} /><More items={TEXT_MORE} api={api} label="Altre opzioni di testo" /></Sec>
   return <>
@@ -120,8 +120,8 @@ export function Seg({ value, ghost, options, onChange, label }: { value: string;
   return <div className="seg" role="group" aria-label={label}>{options.map(([v, l, I]) => <button key={v} title={l} aria-label={l} aria-pressed={value === v} data-ghost={(!value && ghost === v) || undefined} onClick={() => onChange(value === v ? '' : v)}>{I ? <I size={14} /> : l}</button>)}</div>
 }
 /** Font, peso, corpo, interlinea e spaziatura: cambiano nella pagina mentre muovi il cursore. */
-function TypeControls({ api, live }: { api: Api; live?: boolean }) {
-  const { doc, computed, pickFont } = useStudio(), seen = live ? computed : null, [first] = useState(pickFont)
+function TypeControls({ api, live, from }: { api: Api; live?: boolean; from?: Record<string, string | number> }) {
+  const { doc, computed, pickFont } = useStudio(), seen = live ? computed : from ?? null, [first] = useState(pickFont)
   const val = (p: string) => api.own(p), ghost = (p: string) => api.inh(p), put = (p: string, v: string) => api.put({ [p]: v })
   const famNow = val('font-family') || String(seen?.['font-family'] ?? '') || ghost('font-family'), font = choiceOf(doc!, famNow), weights = font?.weights ?? [100, 200, 300, 400, 500, 600, 700, 800, 900], wNow = val('font-weight') || String(seen?.['font-weight'] ?? '') || ghost('font-weight') || '400'
   const row = (p: string, label: string, body: ReactNode) => <Row key={p} label={label} set={!!val(p)} onReset={() => put(p, '')}>{body}</Row>

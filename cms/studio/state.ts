@@ -40,9 +40,11 @@ export interface S {
   role: Role; lock: boolean; theme: Theme
   save: 'saved' | 'saving' | 'error'; login: boolean; fatal: string
   toast: { text: string; bad?: boolean; n: number } | null
-  chat: Chat; undo: Step[]; redo: Step[]; peers: Peer[]; /** voce mostrata nella pagina modello, per collezione */ item: Record<string, string>; /** collezione e voce aperte nel pannello */ coll: { id: string; item?: string } | null; canvas: View; domIssues: (Issue & { device: Device })[] | null; checking: boolean; jobs: Job[]; me: Me | null; host: string | null; hosting: string; storage: string; access: boolean; canPublish: boolean; ai: string; /** le visite di questo browser non si contano */ mine: boolean; /** periodo e dispositivo scelti nelle statistiche */ span: { days: number; dev: Dev | ''; vs: boolean }; /** mappa aperta sopra la pagina online */ heat: { online: CmsDoc; page: string; draw: Heat | null; /** il filtro da rimettere quando si chiude */ was: Dev | '' } | null; /** il banner del consenso si vede nella pagina mentre lo si stilizza */ banner: boolean; /** confronto aperto tra sito online e bozza */ compare: { online: CmsDoc; show: 'online' | 'draft'; at: number } | null; /** cambia quando cambiano le pubblicazioni programmate */ plansAt: number; /** lingua mostrata nel canvas; vuoto = la principale */ locale: string; tr: Translating | null; guest: { name: string; exp: number } | null; linksWhy: string | null
+  chat: Chat; undo: Step[]; redo: Step[]; peers: Peer[]; /** voce mostrata nella pagina modello, per collezione */ item: Record<string, string>; /** collezione e voce aperte nel pannello */ coll: { id: string; item?: string } | null; canvas: View; domIssues: (Issue & { device: Device })[] | null; checking: boolean; jobs: Job[]; me: Me | null; host: string | null; hosting: string; stack: Stack | null; storage: string; access: boolean; canPublish: boolean; ai: string; /** le visite di questo browser non si contano */ mine: boolean; /** periodo e dispositivo scelti nelle statistiche */ span: { days: number; dev: Dev | ''; vs: boolean }; /** mappa aperta sopra la pagina online */ heat: { online: CmsDoc; page: string; draw: Heat | null; /** il filtro da rimettere quando si chiude */ was: Dev | '' } | null; /** il banner del consenso si vede nella pagina mentre lo si stilizza */ banner: boolean; /** confronto aperto tra sito online e bozza */ compare: { online: CmsDoc; show: 'online' | 'draft'; at: number } | null; /** cambia quando cambiano le pubblicazioni programmate */ plansAt: number; /** lingua mostrata nel canvas; vuoto = la principale */ locale: string; tr: Translating | null; guest: { name: string; exp: number } | null; linksWhy: string | null
 }
 export type Found = { device: Device; tags: { tag: string; n: number; css: Record<string, string> }[] }[]
+/** Con cosa è fatto il sito, letto dal codice quando si installa Patchwork o con npm run cms:stack. */
+export interface Stack { list: { group: string; name: string; version: string; note?: string }[]; notes: string[] }
 export interface Did { say: string; n: number; id?: string; page?: string }
 export interface Turn { who: 'you' | 'ai'; text: string; did?: Did[]; bad?: boolean }
 export interface Chat { log: Turn[]; busy: boolean; now: string; /** l'ultima modifica fatta dall'assistente: finché è in cima si annulla tutta insieme */ mark: unknown }
@@ -56,7 +58,7 @@ export { deviceAt }
 type Drag = { node: () => CmsNode; label: string }
 
 export class Studio {
-  s: S = { chat: NO_CHAT, doc: null, schema: { /* gli elementi base ci sono sempre; quelli del sito arrivano con la pagina */ blocks: PRIMITIVES, plugins: [] }, rev: 0, publishedRev: 0, view: { kind: 'page', id: '' }, sel: null, inner: null, path: null, computed: null, pickFont: 0, panel: 'add', inspector: true, tab: 'style', device: 'base', state: null, mode: 'edit', role: 'full', lock: false, theme: savedTheme(), save: 'saved', login: false, fatal: '', toast: null, undo: [], redo: [], peers: [], item: {}, coll: null, canvas: loadView(), domIssues: null, checking: false, jobs: [], me: null, host: null, hosting: '', storage: '', access: false, canPublish: true, ai: '', mine: true, span: { days: 30, dev: '', vs: true }, heat: null, banner: false, compare: null, plansAt: 0, locale: '', tr: null, guest: null, linksWhy: null }
+  s: S = { chat: NO_CHAT, doc: null, schema: { /* gli elementi base ci sono sempre; quelli del sito arrivano con la pagina */ blocks: PRIMITIVES, plugins: [] }, rev: 0, publishedRev: 0, view: { kind: 'page', id: '' }, sel: null, inner: null, path: null, computed: null, pickFont: 0, panel: 'add', inspector: true, tab: 'style', device: 'base', state: null, mode: 'edit', role: 'full', lock: false, theme: savedTheme(), save: 'saved', login: false, fatal: '', toast: null, undo: [], redo: [], peers: [], item: {}, coll: null, canvas: loadView(), domIssues: null, checking: false, jobs: [], me: null, host: null, hosting: '', stack: null, storage: '', access: false, canPublish: true, ai: '', mine: true, span: { days: 30, dev: '', vs: true }, heat: null, banner: false, compare: null, plansAt: 0, locale: '', tr: null, guest: null, linksWhy: null }
   frame: HTMLIFrameElement | null = null
   zoom = 1
   drag: Drag | null = null
@@ -137,11 +139,11 @@ export class Studio {
 
   async load() {
     try {
-      const { doc, publishedRev, role, me = null, host = null, hosting = '', storage = '', access = false, canPublish = true, guest = null, links = null, ai = '', mine: own = true } = await this.api.load()
+      const { doc, publishedRev, role, me = null, host = null, hosting = '', stack = null, storage = '', access = false, canPublish = true, guest = null, links = null, ai = '', mine: own = true } = await this.api.load()
       this.rev = doc.rev; this.base = doc
       const mine = this.replay(doc)
       const keep = (this.s.view.kind === 'page' ? mine.pages : mine.components).some(x => x.id === this.s.view.id)
-      this.set({ doc: mine, role, me, host, hosting, storage, access, canPublish, ai, guest, mine: own, linksWhy: links, ...(role !== 'full' ? { lock: true, panel: this.s.lock ? this.s.panel : 'pages' } : {}), rev: doc.rev, publishedRev, login: false, fatal: '', save: this.queue.length ? 'saving' : 'saved', ...(keep ? {} : { view: { kind: 'page', id: doc.pages[0].id }, sel: null }) })
+      this.set({ doc: mine, role, me, host, hosting, stack, storage, access, canPublish, ai, guest, mine: own, linksWhy: links, ...(role !== 'full' ? { lock: true, panel: this.s.lock ? this.s.panel : 'pages' } : {}), rev: doc.rev, publishedRev, login: false, fatal: '', save: this.queue.length ? 'saving' : 'saved', ...(keep ? {} : { view: { kind: 'page', id: doc.pages[0].id }, sel: null }) })
     } catch (e: any) { e instanceof HttpError && e.status === 401 ? this.set({ login: true }) : this.set({ fatal: e.message }) }
   }
 
@@ -450,7 +452,7 @@ export class Studio {
     this.set({ ...back, checking: false, domIssues: out })
   }
   /** Titoli e testi che ci sono davvero nella pagina aperta, con le misure che hanno adesso. */
-  readTypes(): Promise<Found[number]['tags']> { return new Promise(r => { const id = uid('q'), t = setTimeout(() => { this.types.delete(id); r([]) }, 3000); this.types.set(id, l => { clearTimeout(t); this.types.delete(id); r(l) }); this.post({ t: 'types', id }) }) }
+  readTypes(): Promise<Found[number]['tags']> { return new Promise(r => { const id = uid('q'), t = setTimeout(() => { this.types.delete(id); r([]) }, 3000); this.types.set(id, l => { clearTimeout(t); this.types.delete(id); r(l) }); this.post({ t: 'types', id, ids: (this.s.doc?.type ?? []).map(t => t.id).filter(x => !/^(h[1-6]|p|small)$/.test(x)) }) }) }
   private types = new Map<string, (l: Found[number]['tags']) => void>()
   /** Le stesse misure su computer, tablet e telefono: cambia vista per un attimo, poi torna dov'eri. */
   async readTypesAll(): Promise<Found> {

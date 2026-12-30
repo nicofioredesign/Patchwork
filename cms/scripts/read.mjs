@@ -8,6 +8,10 @@ const { parse } = createRequire(join(cwd, 'package.json'))('next/dist/compiled/b
 export const src = existsSync(join(cwd, 'src/app')) ? join(cwd, 'src') : cwd, app = join(src, 'app'), rel = f => relative(cwd, f).split(sep).join('/')
 if (!existsSync(app)) { console.error('Non trovo la cartella app/. Lancialo dalla cartella del sito.'); process.exit(2) }
 
+/** Controlla che un file si legga: null, oppure dove si rompe. */
+export const parseFile = text => parse(text, { sourceType: 'module', errorRecovery: true, plugins: ['typescript', 'jsx', 'decorators-legacy'] }).program
+export const parses = text => { try { parse(text, { sourceType: 'module', plugins: ['typescript', 'jsx', 'decorators-legacy'] }); return null } catch (e) { return String(e.message).split('\n')[0].slice(0, 80) } }
+
 /* ---------- leggere il codice ---------- */
 const cache = new Map()
 export function mod(file) {

@@ -41,6 +41,6 @@ else {
   for (const b of big) console.log(`\nDa dividere: "${b.nome}" contiene ${b.sezioni.length} sezioni (${b.sezioni.join(', ')}). ${b.file}`)
   for (const t of whole) console.log(`\nLa pagina "${t}" ha una sezione sola: controlla che non sia da dividere.`)
   if (!list.length && !big.length) console.log(`Tutte le pagine passano dal CMS. Blocchi del sito: ${known.size}.`)
-  else console.log(todo + big.length ? `\n${todo + big.length} da sistemare. In Claude Code: /cms-adatta` : '\nTutte le sezioni sono nel CMS.')
+  else console.log(todo + big.length ? `\n${todo + big.length} da sistemare. In Claude Code: /patchwork` : '\nTutte le sezioni sono nel CMS.')
 }
 process.exitCode = todo + big.length ? 1 : 0

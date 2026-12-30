@@ -22,7 +22,36 @@ node install.mjs ../mio-sito                # Vercel, server tuo, solo locale
 node install.mjs ../mio-sito --cloudflare   # prepara anche D1 e R2
 ```
 
-Serve Next.js con App Router, in TypeScript o JavaScript. Non sovrascrive i tuoi file: aggiunge il motore e le route dello studio, porta nello studio le sezioni che trova (vedi sotto) e aggiunge `/cms-adatta`, il comando per Claude Code che completa ciò che resta. Rilancialo per aggiornare il motore: riscrive solo `cms/`, `public/cms-studio/` e questo file, più sitemap e robots se erano quelli del kit.
+Serve Next.js con App Router, in TypeScript o JavaScript. Non sovrascrive i tuoi file: aggiunge il motore e le route dello studio, porta nello studio le sezioni che trova (vedi sotto) e aggiunge `/patchwork`, il comando per Claude Code che completa ciò che resta.
+
+### Con Claude Code: /patchwork
+
+```
+git clone https://github.com/nicofioredesign/Patchwork ~/patchwork
+node ~/patchwork/install.mjs --skill
+```
+
+Da quel momento, nella cartella di qualsiasi sito, `/patchwork` riconosce lo stack, installa, importa, completa a mano le sezioni che l'importatore non legge, sistema palette, stili di testo e link, e confronta le pagine prima e dopo. Lavora in un ramo a parte e non pubblica nulla. `/patchwork controlla` guarda soltanto.
+
+### Lo stack
+
+`npm run cms:stack` dice con cosa è fatto il sito. Lo stesso elenco è in Impostazioni, Hosting e dominio. L'installazione si adatta da sola:
+
+| Nel sito | Cosa fa Patchwork |
+|---|---|
+| Tailwind 4 | legge classi, colori e misure dei testi; il motore resta fuori dal CSS del sito |
+| Tailwind 3 | lo stesso, e aggiunge le sezioni importate a `content` |
+| shadcn/ui, Base UI, Radix | i componenti restano nel codice, testi e link si modificano |
+| GSAP, Motion, Lenis | le animazioni restano; quelle GSAP e i nastri CSS stanno fermi mentre modifichi |
+| ESLint, Prettier | il motore è escluso, i tuoi controlli continuano a passare |
+| TypeScript severo | le regole valgono per il tuo codice, non per il motore |
+| Cloudflare | aggiunge database e file a wrangler, e la cache a OpenNext se è quella di partenza |
+
+Non funziona con Pages Router, Vite, Astro, HTML o `output: 'export'`: l'installazione si ferma e lo dice.
+
+### Aggiornare
+
+`/patchwork aggiorna`, oppure `node ~/patchwork/install.mjs .` dopo un `git pull` nel kit. Riscrive solo `cms/`, `public/cms-studio/` e questo file, più sitemap e robots se erano quelli del kit. La versione installata è in `cms/versione.json`; le novità in `NOVITA.md` nel kit. Se hai cambiato a mano un file del motore, la tua copia finisce in `backup/`.
 
 ## Il sito diviso in sezioni
 
@@ -37,7 +66,10 @@ npm run cms:importa               # crea le sezioni e compone le pagine; il sito
 npm run cms:importa -- --attiva   # le pagine passano al CMS; gli originali vanno in blocks/importati/originali
 ```
 
-- **Cosa diventa modificabile**: titoli, testi (grassetti compresi), link, immagini, anche quelle importate con `import foto from`, ed elenchi scritti nel codice o in un file di dati. In un elenco le icone diventano una scelta tra quelle usate e le parole (`tags`) un campo separato da virgole.
+- **Cosa diventa modificabile**: titoli, testi (grassetti compresi), link, immagini, anche quelle importate con `import foto from`, ed elenchi scritti nel codice o in un file di dati. In un elenco le icone diventano una scelta tra quelle usate e le parole (`tags`) un campo separato da virgole. Valgono anche schede, nastri con le voci ripetute, elenchi dentro altri elenchi, sfondi e video.
+- **Palette**: le variabili di colore che il sito usa davvero, più i colori scritti a mano nelle classi (`bg-[#14211c]`), che nelle sezioni importate diventano variabili con lo stesso valore. Restano nel codice quelle che cambiano col tema scuro o sui dispositivi.
+- **Testi**: con Tailwind ogni variante di H1, H2, H3 e paragrafo diventa uno stile in Tipografia (H2, H2 grande, H2 piccolo). Parte dalle classi del sito, quindi a schermo non cambia nulla; ciò che imposti tu ha la precedenza. Senza Tailwind li porti dentro da Tipografia, "Usa gli stili del sito".
+- **Link**: sono tutti nel pannello Link. Quelli interni seguono la pagina se ne cambi l'indirizzo.
 - **Cosa resta uguale**: classi, CSS, contenitori, animazioni GSAP, titoli e descrizioni per Google. Ogni sezione è una copia in `blocks/importati/`: puoi rinominare campi ed etichette in `index.ts`.
 - **Testata e piè di pagina** diventano componenti. Escono dal layout solo quando tutte le pagine sono passate al CMS.
 - **Contatti**: telefono, email e social trovati nei link finiscono nel pannello Contatti.
@@ -46,7 +78,7 @@ npm run cms:importa -- --attiva   # le pagine passano al CMS; gli originali vann
 Prima di `--attiva` salva il lavoro in git, poi confronta le pagine.
 
 - `npm run cms:sezioni` legge il codice e le elenca, pagina per pagina: dove stanno, quanti testi, foto, link ed elenchi hanno, se sono già nel CMS. L'installazione lo fa da sola alla fine. Finisce con errore finché manca qualcosa.
-- `/cms-adatta` in Claude Code usa quell'elenco come lista di lavoro e lo rilancia alla fine come controllo.
+- `/patchwork` in Claude Code usa quell'elenco come lista di lavoro e lo rilancia alla fine come controllo.
 - Segnala anche i blocchi che contengono più sezioni, perché nello studio sarebbero un pezzo unico.
 
 Nel Navigator ogni sezione scritta a codice mostra le sue parti: titoli, testi, foto e voci.

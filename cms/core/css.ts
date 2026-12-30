@@ -53,7 +53,7 @@ export function forcedCss(doc: CmsDoc, node: CmsNode, key: string | null, state:
 export function typeCss(doc: CmsDoc) {
   if (!doc.type?.length) return ''
   const v = doc.type.flatMap(t => ([['size', 'font-size'], ['line', 'line-height'], ['weight', 'font-weight'], ['space', 'letter-spacing']] as const).filter(([, p]) => t.styles.base?.[p]).map(([k, p]) => `--${cssId(t.id)}-${k}:${cssValue(t.styles.base![p])}`))
-  return `:root{${v.join(';')}}` + sheet(doc.type.map(t => ({ sel: typeSelector(t.id), styles: t.styles })))
+  return `:root{${v.join(';')}}` + sheet(doc.type.map(t => ({ sel: typeSelector(t.id, doc.type!.map(x => x.id)), styles: t.styles })))
 }
 export { partKey }
 export const partSelector = (id: string, key: string) => `.n-${cssId(id)} ${/^[\w-]+\.#$/.test(key) ? listTail(key.slice(0, -2)) : partTail(key)}`

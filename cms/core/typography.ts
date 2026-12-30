@@ -21,5 +21,5 @@ export function generateScale(s: ScaleInput, current: TypeStyle[] = []): TypeSty
   })
   return [...made, ...current.filter(t => !NAMES.some(n => n[0] === t.id))]
 }
-/** Dove si applica da solo ogni stile, senza doverlo scegliere. */
-export const typeSelector = (id: string) => /^h[1-6]$/.test(id) || id === 'small' ? `${id},.t-${id}` : id === 'p' ? 'body,.t-p' : `.t-${id}`
+/** Dove si applica da solo ogni stile, senza doverlo scegliere. Se il sito ha più varianti di un titolo (h2-2), H2 non tocca le altre. */
+export const typeSelector = (id: string, all: string[] = []) => /^h[1-6]$/.test(id) || id === 'small' ? `${id}${all.some(x => x.startsWith(id + '-')) ? `:where(:not([class*="t-${id}-"]))` : ''},.t-${id}` : id === 'p' ? 'body,.t-p' : `.t-${id}`

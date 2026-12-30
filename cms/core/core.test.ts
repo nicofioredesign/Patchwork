@@ -525,3 +525,21 @@ test('statistiche: si parte solo dopo una scelta, e nessun giorno si perde col c
   assert.match(JSON.stringify(digest(base(), schema, { days: ['2026-01-01'], now: tot([]), before: tot([]) })), /raccolta è spenta/)
   for (const t of ['2026-12-29T23:30:00Z', '2026-07-01T22:30:00Z', '2026-04-10T21:30:00Z', '2026-03-29T00:30:00Z', '2026-10-25T01:30:00Z']) { const l = daysBack(730, Date.parse(t)); assert.equal(new Set(l).size, 730, t); assert.equal(l.at(-1), new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome' }).format(Date.parse(t))) }
 })
+
+test('sezioni importate: gli elenchi dello studio tornano come li vuole il codice', async () => {
+  const { voci, campo } = await import('../runtime/voci.ts')
+  const l = [{ id: 'a', titolo: 'Uno', foto: { src: '/a.jpg', alt: '' }, link: { href: '/x' }, tag: 'uno, due', sotto: [{ testo: 'Sì' }] }, { id: 'a', titolo: 'Due', foto: { src: '' }, link: { href: '#' }, tag: '', sotto: [] }]
+  const form = { id: 'id', foto: 'image', link: 'link', tag: 'words', sotto: 'texts' } as const, r = voci(l, form, 'schede', 1, ['link'])
+  assert.deepEqual([r[0].foto, r[0].link, r[0].tag, r[0].sotto], ['/a.jpg', '/x', ['uno', 'due'], ['Sì']])
+  // una voce copiata ha lo stesso codice interno: deve diventare unico. Un campo che poteva mancare torna a mancare
+  assert.notEqual(r[0].id, r[1].id); assert.equal(r[1].link, undefined); assert.match(r[1].foto, /^data:image/)
+  assert.equal(voci(l, form, 'schede', 1), r); assert.equal(campo(r[1], 'titolo'), 'schede.1.titolo'); assert.equal(campo({ titolo: 'x' }, 'titolo'), undefined)
+  // il codice che legge sempre la prima voce non si rompe con l'elenco vuoto
+  assert.equal(voci([], form, 'schede', 1).length, 1); assert.equal(voci(undefined, 'texts', 'x').length, 0)
+  const nest = voci([{ nome: 'A', voci: [{ k: 'x', u: { href: '/k' } }] }], { voci: { list: { u: 'link' } } }, 'col'); assert.equal(nest[0].voci[0].u, '/k'); assert.equal(campo(nest[0].voci[0], 'k'), 'col.0.voci.0.k')
+})
+test('stili di testo: H2 non cambia le sue varianti', async () => {
+  const { typeSelector } = await import('./typography.ts')
+  assert.equal(typeSelector('h2'), 'h2,.t-h2'); assert.equal(typeSelector('h2', ['h2', 'h3-2']), 'h2,.t-h2')
+  assert.equal(typeSelector('h2', ['h2', 'h2-2']), 'h2:where(:not([class*="t-h2-"])),.t-h2'); assert.equal(typeSelector('h2-2', ['h2', 'h2-2']), '.t-h2-2')
+})

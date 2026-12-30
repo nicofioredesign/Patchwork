@@ -17,4 +17,13 @@ node install.mjs ../mio-sito
 
 Serve Node 22.18 o più recente e Next.js con App Router. L'installazione non sovrascrive i tuoi file: importa le sezioni nello studio e lascia il sito online com'è, finché non lanci `npm run cms:importa -- --attiva`.
 
-La guida completa è in [CMS.md](CMS.md).
+## Con Claude Code
+
+```
+git clone https://github.com/nicofioredesign/Patchwork ~/patchwork
+node ~/patchwork/install.mjs --skill
+```
+
+Poi, nella cartella di un sito: `/patchwork` lo porta nel CMS per intero, `/patchwork aggiorna` aggiorna il motore, `/patchwork controlla` guarda senza cambiare nulla.
+
+Le novità di ogni versione sono in [NOVITA.md](NOVITA.md). La guida completa è in [CMS.md](CMS.md).

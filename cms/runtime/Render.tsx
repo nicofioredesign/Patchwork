@@ -52,7 +52,9 @@ export function RenderNode({ node, ctx }: { node: CmsNode; ctx: Ctx }): ReactNod
   const { doc, cms, edit, instance } = ctx
   const own = instance?.overrides[node.id] ? { ...node.props, ...instance.overrides[node.id] } : node.props, def = cms.schema.blocks.find(b => b.type === node.type)
   const p = node.bind || node.lists ? { ...own, ...boundProps(doc, node, ctx.item, def?.fields, ctx.drafts) } : own
-  const base = [...(node.classes ?? []).map(c => `k-${c}`), ...(node.scale ? [`t-${node.scale}`] : []), `n-${node.id}`].join(' ')
+  // un testo aggiunto dallo studio parte dalle stesse classi che il codice del sito usa per quel livello
+  const like = node.scale || (node.type === 'heading' ? `h${p.level ?? 2}` : node.type === 'text' ? 'p' : ''), native = like && doc.type?.find(t => t.id === like)?.css
+  const base = [...(native ? [native.replace(/[^\w\-:/[\].%#(),!@&>*+=\s]/g, '')] : []), ...(node.classes ?? []).map(c => `k-${c}`), ...(node.scale ? [`t-${node.scale}`] : []), `n-${node.id}`].join(' ')
   const attrs: Record<string, any> = { ...node.attrs, className: base }
   if (edit) attrs[instance ? 'data-i' : 'data-n'] = node.id
   const kids = () => node.children?.map(c => <RenderNode key={c.id} node={c} ctx={ctx} />)

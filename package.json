@@ -1,6 +1,6 @@
 {
   "name": "patchwork",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "engines": { "node": ">=22.18" },
@@ -15,7 +15,8 @@
     "cms:pull": "node cms/scripts/backup.mjs --pull",
     "cms:sezioni": "node cms/scripts/sections.mjs",
     "cms:importa": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON cms/scripts/import.mjs",
-    "cms:cloudflare": "node cms/scripts/cloudflare.mjs"
+    "cms:cloudflare": "node cms/scripts/cloudflare.mjs",
+    "cms:stack": "node cms/scripts/stack.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",

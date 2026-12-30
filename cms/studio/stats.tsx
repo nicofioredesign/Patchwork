@@ -144,10 +144,10 @@ function Clicks({ r }: P) {
 const steps = (f: ReturnType<typeof forms>[number]) => [{ name: 'Visto', n: f.seen }, { name: 'Iniziato', n: f.started, sub: f.seen ? `${pc(f.started / f.seen)} di chi lo vede` : undefined }, { name: f.sure ? 'Inviato' : 'Invio provato', n: f.sent, sub: f.started ? `${pc(f.sent / f.started)} di chi inizia` : undefined }]
 function Forms({ r }: P) {
   const { doc, schema } = useStudio(), l = forms(r.now!.rows), stops = r.detail?.stops ?? []
-  if (!l.length) return <div className="empty"><p>In questo periodo nessuno ha visto un modulo.</p><p className="help">I moduli si riconoscono da soli nelle pagine. Con il comando <code>/cms-adatta</code> Claude dà loro un nome e segna quando l'invio riesce.</p></div>
+  if (!l.length) return <div className="empty"><p>In questo periodo nessuno ha visto un modulo.</p><p className="help">I moduli si riconoscono da soli nelle pagine. Con il comando <code>/patchwork</code> Claude dà loro un nome e segna quando l'invio riesce.</p></div>
   return <><div className="dash">{l.map(f => { const m = keyName(doc!, schema, f.key), s = stops.filter(x => x.form === f.key), side = !f.outside && r.detail; return <Card key={f.key} title={m.name} act={<button className="mini" disabled={m.gone} onClick={() => jump(f.key)}>Vai al modulo</button>} note={m.where}>
     {f.outside ? <><p className="hero">{n0(f.seen)}<small>{f.seen === 1 ? 'volta visto' : 'volte visto'}</small></p><None>È un servizio esterno: si vede quante volte compare, non cosa succede dentro.</None></> : <div className="fm" data-two={side ? '' : undefined}><div><Funnel list={steps(f)} />
-      {!f.sure && f.sent > 0 && <p className="help">Conta i tentativi: questo modulo non dice ancora quando l'invio riesce. Lo aggiunge Claude con <code>/cms-adatta</code>.</p>}</div>
+      {!f.sure && f.sent > 0 && <p className="help">Conta i tentativi: questo modulo non dice ancora quando l'invio riesce. Lo aggiunge Claude con <code>/patchwork</code>.</p>}</div>
       {side && <div><h4>Dove ci si ferma, tra chi ha accettato</h4><Bars empty="Nessuno si è fermato a metà." list={s.slice(0, 6).map(x => ({ key: x.field, name: x.field.replace(/[-_]+/g, ' '), n: x.n }))} /></div>}</div>}</Card> })}</div>
     <p className="stat-n">Quello che viene scritto nei campi non si registra mai.</p></>
 }

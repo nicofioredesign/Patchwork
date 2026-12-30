@@ -84,8 +84,9 @@ export function CmsPreview({ cms, anyOrigin = false }: { cms: Cms; anyOrigin?: b
       if (m.t === 'write') requestAnimationFrame(() => { const el = sub(m.id, m.inner, m.path); if (!el?.matches('[data-field]')) return; const r = el.getBoundingClientRect(); if (r.top < 60 || r.bottom > innerHeight - 60) el.scrollIntoView({ block: 'center' }); window.focus(); tap(el) })
       if (m.t === 'commit') dispatchEvent(new Event('cms-commit'))
       if (m.t === 'zoom') { zoom.current = m.z; document.documentElement.style.setProperty('--cms-z', String(1 / m.z)) }
-      if (m.t === 'types') send({ t: 'types', id: m.id, list: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'small'].flatMap(tag => {
-        const l = [...document.querySelectorAll<HTMLElement>(tag)].filter(e => !e.closest('.cms-o,[data-cms-clone]') && e.getClientRects().length).map(e => { const c = getComputedStyle(e); return Object.fromEntries(['font-family', 'font-size', 'font-weight', 'line-height', 'letter-spacing'].map(p => [p, c.getPropertyValue(p)])) }), n = new Map<string, number>()
+      if (m.t === 'types') send({ t: 'types', id: m.id, list: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'small', ...(m.ids ?? [])].flatMap((tag: string) => {
+        // h2-2 = una variante di H2 trovata nel codice: ha la sua classe
+        const own = /^[a-z][\w-]*$/i.test(tag) && !/^(h[1-6]|p|small)$/.test(tag), l = [...document.querySelectorAll<HTMLElement>(own ? `.t-${tag}` : `${tag}:not([class*="t-${tag}-"])`)].filter(e => !e.closest('.cms-o,[data-cms-clone]') && e.getClientRects().length).map(e => { const c = getComputedStyle(e); return Object.fromEntries(['font-family', 'font-size', 'font-weight', 'line-height', 'letter-spacing'].map(p => [p, c.getPropertyValue(p)])) }), n = new Map<string, number>()
         // vale la misura più frequente: quelle diverse hanno una regola loro nel codice, e restano com'erano
         for (const c of l) { const k = JSON.stringify(c); n.set(k, (n.get(k) ?? 0) + 1) }
         const top = [...n].sort((x, y) => y[1] - x[1])[0]; return top ? [{ tag, n: l.length, css: JSON.parse(top[0]) }] : []
@@ -147,6 +148,13 @@ export function CmsPreview({ cms, anyOrigin = false }: { cms: Cms; anyOrigin?: b
 
   useEffect(() => edit ? startOverlay(() => ({ view: stRef.current?.canvas, zoom: zoom.current, own: stRef.current?.doc.site.grid?.[deviceAt(innerWidth)], el: stRef.current?.sel ? sub(stRef.current.sel, stRef.current.inner, stRef.current.path) : null }), grid => send({ t: 'grid', grid })) : undefined, [edit])
 
+  // nastri e pulsazioni in CSS non finiscono mai: mentre modifichi stanno fermi, altrimenti il testo scappa sotto il cursore
+  useEffect(() => {
+    if (!edit) return; const held = new Set<Animation>()
+    const hold = () => { for (const a of document.getAnimations()) { const el = (a.effect as KeyframeEffect | null)?.target; if (a instanceof CSSAnimation && a.playState === 'running' && a.effect?.getComputedTiming().iterations === Infinity && !el?.closest('.cms-o')) { a.pause(); held.add(a) } } }
+    hold(); document.addEventListener('animationstart', hold, true); const t = setInterval(hold, 1500)
+    return () => { document.removeEventListener('animationstart', hold, true); clearInterval(t); held.forEach(a => { try { a.play() } catch { /* l'elemento non c'è più */ } }) }
+  }, [edit])
   const heat = !!st?.heat; useEffect(() => heat ? startHeat(() => ({ heat: stRef.current?.heat, zoom: zoom.current })) : undefined, [heat])
 
   // una pagina nuova si apre dall'inizio, non dal punto in cui eri nell'altra
