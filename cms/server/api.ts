@@ -4,7 +4,7 @@ import type { Cms } from '../runtime/define.ts'
 import { applyOps, CmsError, uid, type Op } from '../core/ops.ts'
 import { problem } from '../core/check.ts'
 import { guard, unsafeSvg, type Role } from '../core/guard.ts'
-import { account, AuthError, enterLink, guestHost, forgot, hostAllowed, isOpen, linksReady, login, logout, mine, publicLink, publicUser, resetPassword, sameOrigin, second, setupProblem, whoIs } from './auth.ts'
+import { account, AuthError, enterLink, guestHost, forgot, hostAllowed, isOpen, linksReady, login, logout, mine, publicLink, publicUser, resetPassword, sameOrigin, second, setupProblem, whoIs, type Who } from './auth.ts'
 import { accessOn } from './access.ts'
 import { hosting } from './hosting.ts'
 import { extras, getStore, storage } from './store.ts'
@@ -74,12 +74,12 @@ const lang = (doc: CmsDoc, v: unknown) => doc.site.locales?.find(l => l.code ===
 let queue: Promise<unknown> = Promise.resolve()
 let last = { rev: 0, source: '' }
 /** Una modifica alla volta in questo processo; tra processi diversi vale il controllo di revisione dello store. */
-function mutate(cms: Cms, ops: Op[], role: Role, baseRev?: number): Promise<CmsDoc> {
+function mutate(cms: Cms, ops: Op[], { role, testi }: Pick<Who, 'role' | 'testi'>, baseRev?: number): Promise<CmsDoc> {
   const run = async () => {
     for (let i = 0; i < 5; i++) {
       const cur = await getStore().draft()
       if (ops.some(o => o.op === 'doc.replace') && baseRev !== cur.rev) throw new CmsError('CONFLICT')
-      const next = applyOps(cur, ops, cms.schema), no = guard(cur, next, role) ?? problem(next, cms.schema)
+      const next = applyOps(cur, ops, cms.schema), no = guard(cur, next, role, testi) ?? problem(next, cms.schema)
       if (no) throw new CmsError(no)
       next.rev = cur.rev + 1
       if (await getStore().save(next, cur.rev)) { last = { rev: next.rev, source: role === 'ai' ? 'mcp' : 'editor' }; return next }
@@ -139,19 +139,19 @@ export function createCmsApi(cms: Cms) {
       const who = await whoIs(req)
       if (!who && guestHost(host)) return json({ error: 'Qui si entra solo con un link temporaneo valido. Se il tuo è scaduto, chiedine uno nuovo.' }, 403)
       if (!who) return accessOn() && !setupProblem() ? json({ error: 'Il tuo indirizzo non è tra gli utenti di questo studio. Chiedi al titolare di aggiungerti in Account e accessi.' }, 403) : json({ error: setupProblem() && !isOpen(host) ? setupProblem() : 'Accesso richiesto.' }, 401)
-      const role: Role = who.role, publish = role === 'full' || (role === 'content' && who.publish !== false) || (role === 'ai' && process.env.CMS_AI_PUBLISH === '1')
+      const role: Role = who.role, publish = role === 'full' || (['design', 'content', 'seo'].includes(role) && who.publish !== false) || (role === 'ai' && process.env.CMS_AI_PUBLISH === '1')
       if (role === 'view' && req.method !== 'GET' && !['logout', 'account', 'here'].includes(path)) return json({ error: 'Hai un accesso in sola visione.' }, 403)
       const store = getStore()
       if (['GET doc', 'GET rev', 'POST here', 'GET plans', 'POST publish'].includes(key)) await settle(cms, key === 'POST publish')
       switch (key) {
         case 'GET stats': {
           if (who.guest) return json({ error: 'Con un link temporaneo le statistiche non si vedono.' }, 403)
-          return json(await stats(new URL(req.url).searchParams, role === 'full' || role === 'ai' ? role : 'brief', cms.schema))
+          return json(await stats(new URL(req.url).searchParams, role === 'ai' ? role : role === 'full' || role === 'seo' ? 'full' : 'brief', cms.schema))
         }
-        case 'GET stats-map': if (role !== 'full') return json({ error: 'Non consentito.' }, 403); return json(await statsMap(new URL(req.url).searchParams))
+        case 'GET stats-map': if ((role !== 'full' && role !== 'seo') || who.guest) return json({ error: 'Non consentito.' }, 403); return json(await statsMap(new URL(req.url).searchParams))
         case 'POST mine': if (role === 'ai') return json({ error: 'Non consentito.' }, 403); return json({ mine: await mine((await read(req)).on !== false) })
         case 'POST logout': await logout(who); return json({ ok: true })
-        case 'GET doc': { const doc = await store.draft(); return json({ doc, publishedRev: await store.publishedRev(), role, me: who.user ? publicUser(who.user) : null, host: process.env.CMS_HOST || null, hosting: hosting(), stack, storage: await storage(), access: accessOn(), canPublish: publish, mine: role === 'ai' ? false : await mine(), guest: who.guest ? { name: who.name, exp: who.guest.exp } : null, links: linksReady(), ai: aiReady() && !who.guest && role !== 'view' ? aiModel() : '' }) }
+        case 'GET doc': { const doc = await store.draft(); return json({ doc, publishedRev: await store.publishedRev(), role, testi: !!who.testi, me: who.user ? publicUser(who.user) : null, host: process.env.CMS_HOST || null, hosting: hosting(), stack, storage: await storage(), access: accessOn(), canPublish: publish, mine: role === 'ai' ? false : await mine(), guest: who.guest ? { name: who.name, exp: who.guest.exp } : null, links: linksReady(), ai: aiReady() && !who.guest && role !== 'view' ? aiModel() : '' }) }
         case 'GET rev': { const rev = await store.rev(); return json({ rev, source: last.rev === rev ? last.source : '' }) }
         case 'POST here': {
           // chi sei lo dice il server, dalla sessione: dal browser arriva solo cosa stai guardando
@@ -168,7 +168,7 @@ export function createCmsApi(cms: Cms) {
         case 'POST upload-url': {
           const n = fileName(String((await read(req)).name ?? ''))
           if (!n.type || !BIG.test(n.safe)) return json({ direct: null })
-          if ((who.guest && !LIMITED.includes(n.ext)) || (role === 'ai' && !AI_FILES.includes(n.ext))) return json({ error: 'Con questo accesso non puoi caricare file di questo tipo.' }, 403)
+          if (((who.guest || role === 'seo') && !LIMITED.includes(n.ext)) || (role === 'ai' && !AI_FILES.includes(n.ext))) return json({ error: 'Con questo accesso non puoi caricare file di questo tipo.' }, 403)
           const x = await extras()
           if (x.uploadUrl) return json({ direct: { ...(await x.uploadUrl(n.safe)), type: n.type[1] } })
           return json(x.parts ? { parts: { name: n.safe, id: await x.parts.start(n.safe, n.type[1]), size: PART } } : { direct: null })
@@ -200,7 +200,7 @@ export function createCmsApi(cms: Cms) {
           const doc = await store.draft(), b = await read(req, LARGE), code = lang(doc, b.locale), known = new Map(rows(doc, cms.schema, code).flatMap(g => g.units).map(u => [u.key, u])), entries: Record<string, string> = {}, scartate: { key: string; perche: string }[] = []
           if (!Array.isArray(b.items) || b.items.length > 500) return json({ error: 'Nessuna traduzione.' }, 400)
           for (const x of b.items) { const u = typeof x?.key === 'string' && KEY.test(x.key) ? known.get(x.key) : undefined, bad = !u ? 'chiave sconosciuta' : wrong(u.kind, u.text, x.text); if (bad) scartate.push({ key: String(x?.key).slice(0, 200), perche: bad }); else entries[x.key] = x.text }
-          const next = Object.keys(entries).length ? await mutate(cms, [{ op: 'i18n.set', locale: code, entries }], role) : doc
+          const next = Object.keys(entries).length ? await mutate(cms, [{ op: 'i18n.set', locale: code, entries }], who) : doc
           return json({ salvate: Object.keys(entries).length, scartate, avanzamento: progress(next, cms.schema, code) })
         }
         case 'POST translate': {
@@ -218,7 +218,7 @@ export function createCmsApi(cms: Cms) {
         }
         case 'GET history': return json(await store.history())
         case 'GET version': {
-          if (role !== 'full') return json({ error: 'Non consentito.' }, 403)
+          if (role !== 'full' && role !== 'design') return json({ error: 'Non consentito.' }, 403)
           const doc = await store.version(new URL(req.url).searchParams.get('id') ?? ''); return doc ? json(doc) : json({ error: 'Versione non trovata.' }, 404)
         }
         case 'POST assist': {
@@ -231,7 +231,7 @@ export function createCmsApi(cms: Cms) {
           const b = await read(req, LARGE)
           if (!Array.isArray(b.ops) || !b.ops.length || b.ops.length > 2000) return json({ error: 'Nessuna operazione.' }, 400)
           if (role === 'ai' && b.ops.some((o: Op) => o?.op === 'doc.replace')) return json({ error: "L'AI non può sostituire l'intero sito." }, 403)
-          const doc = await mutate(cms, b.ops, role, b.baseRev)
+          const doc = await mutate(cms, b.ops, who, b.baseRev)
           return json({ rev: doc.rev })
         }
         case 'GET online': return json(await store.published(true))
@@ -269,18 +269,19 @@ export function createCmsApi(cms: Cms) {
           }))
         }
         case 'POST restore': {
-          if (role !== 'full') return json({ error: 'Il ripristino lo fa chi ha accesso completo.' }, 403)
+          if (role !== 'full' && role !== 'design') return json({ error: 'Le versioni le ripristina chi ha il ruolo Admin o Design.' }, 403)
           const doc = await store.version(String((await read(req)).id)); if (!doc) return json({ error: 'Versione non trovata.' }, 404)
           const cur = await store.draft()
+          const { rev } = await mutate(cms, [{ op: 'doc.replace', doc }], who, cur.rev)
           await store.log({ who: who.email || who.name, what: `Ripristinata la revisione ${doc.rev}` })
-          return json({ rev: (await mutate(cms, [{ op: 'doc.replace', doc }], role, cur.rev)).rev })
+          return json({ rev })
         }
         case 'POST upload': {
           const f = (await new Response(await body(req, MAX + 1_000_000), { headers: { 'Content-Type': req.headers.get('content-type') ?? '' } }).formData().catch(() => null))?.get('file')
           if (!(f instanceof File)) return json({ error: 'Nessun file.' }, 400)
           const { ext, type: t, id, safe } = fileName(f.name)
           if (!t) return json({ error: `I file .${ext} non sono supportati.` }, 415)
-          if ((who.guest && !LIMITED.includes(ext)) || (role === 'ai' && !AI_FILES.includes(ext))) return json({ error: who.guest ? 'Con un link temporaneo puoi caricare solo immagini e video.' : `L'AI non può caricare file .${ext}: aggiungilo tu dallo studio.` }, 403)
+          if (((who.guest || role === 'seo') && !LIMITED.includes(ext)) || (role === 'ai' && !AI_FILES.includes(ext))) return json({ error: who.guest || role === 'seo' ? 'Con questo accesso puoi caricare solo immagini e video.' : `L'AI non può caricare file .${ext}: aggiungilo tu dallo studio.` }, 403)
           if (f.size > MAX) return json({ error: 'Il file supera i 100 MB.' }, 413)
           const data = new Uint8Array(await f.arrayBuffer())
           if (ext === 'svg' && unsafeSvg(new TextDecoder().decode(data))) return json({ error: 'Questo SVG contiene codice eseguibile: esportalo di nuovo senza script.' }, 415)

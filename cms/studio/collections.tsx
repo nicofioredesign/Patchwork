@@ -11,7 +11,7 @@ import { AltQui } from './alt.tsx'
 import { PasteBox } from './paste.tsx'
 import { Grip, useDrag } from './drag.tsx'
 import { copyItem } from './common.ts'
-import { studio, useStudio } from './state.ts'
+import { cura, studio, useStudio } from './state.ts'
 import { aperta, chiaveDi } from './vicine.ts'
 
 const asField = (f: CField): Field => f.type === 'body' || f.type === 'rich' ? { type: 'textarea', label: f.label } : f.type === 'date' ? { type: 'text', label: f.label } : { type: f.type, label: f.label } as Field
@@ -78,7 +78,7 @@ export function ItemEditor({ c, item, qui }: { c: Collection; item: CItem; qui: 
     <div className="coll-h"><button className="mini" onClick={qui.su}><ArrowLeft size={13} />{c.name}</button><Vicini n={c.items.length} at={at} go={i => qui.go(c.items[i].id)} /><div className="btns"><button className="ic" title="Duplica" aria-label="Duplica voce" onClick={() => copyItem(c, item)}><Copy size={13} /></button><button className="ic" title="Elimina" aria-label="Elimina voce" onClick={via}><Trash2 size={13} /></button></div></div>{qui.tabs}
     <div className="coll-e"><div className="nome"><Txt label="Nome della voce" placeholder="Senza nome" value={item.name} onChange={name => set({ name, ...(item.draft && item.slug.startsWith(cleanSlug(item.name).slice(1) || 'voce') ? { slug: name } : {}) }, 'n')} /><div className="stato"><span>{item.draft ? 'Bozza' : 'Sul sito'}</span><Switch on={!item.draft} label="Sul sito" onChange={accendi} /></div></div>
       {gruppi.map(([t, l]) => l.length > 0 && <Fragment key={t}><h4 className="prop-h">{t}</h4>{l.map(riga)}</Fragment>)}
-      <Riga label="Indirizzo" help={item.draft ? undefined : 'Se lo cambi, quello vecchio reindirizza al nuovo.'}><div className="inline"><Txt label="Indirizzo della voce" commit value={item.slug} onChange={slug => set({ slug })} /><button className="mini" title="Ricava dal nome" onClick={() => set({ slug: item.name })}>Dal nome</button></div></Riga>
+      {(item.draft || !lock || cura(studio.s)) && <Riga label="Indirizzo" help={item.draft ? undefined : 'Se lo cambi, quello vecchio reindirizza al nuovo.'}><div className="inline"><Txt label="Indirizzo della voce" commit value={item.slug} onChange={slug => set({ slug })} /><button className="mini" title="Ricava dal nome" onClick={() => set({ slug: item.name })}>Dal nome</button></div></Riga>}
       {!lock && <button className="mini prop-a" title={`Compare in tutte le voci di ${c.name}`} onClick={nuovoCampo}><Plus size={13} />Aggiungi campo</button>}</div>
   </>
 }

@@ -56,11 +56,23 @@ export interface S {
   inner: string | null; path: string | null; computed: Record<string, string | number> | null; pickFont: number
   panel: Panel | null; inspector: boolean; /** la voce scelta nell'elenco di sinistra: a destra c'è il suo dettaglio */ scelta: string | null; tab: 'content' | 'style' | 'motion'; /** interazione in prova adesso nella pagina */ playing?: { id: string; n: number }; /** misure dei posti per le foto nell'elemento scelto */ slots?: Record<string, Slot>; /** file scelti nel pannello File: a destra se ne vedono i dettagli */ files?: string[]; /** colonne e margini letti dalla pagina, con la guida accesa */ grid?: { cols: number; gap: number; left: number; width: number; found: boolean }; /** colonne degli elenchi nella sezione scelta */ lists?: Record<string, number>
   device: Device; state: StateKey | null; mode: 'edit' | 'play'; /** ingrandimento della pagina, sopra la misura che entra nello schermo: 1 = intera */ lente: number
-  role: Role; lock: boolean; theme: Theme
+  role: Role; /** ruolo SEO: può cambiare anche i testi */ testi: boolean; lock: boolean; theme: Theme
   save: 'saved' | 'saving' | 'error'; login: boolean; fatal: string
   toast: { text: string; bad?: boolean; n: number } | null; /** testi alternativi in scrittura */ alt: { done: number; total: number } | null
   /** campi delle sezioni importate intere, nell'ordine in cui si vedono nella pagina */ ordine: Record<string, number>; /** dati comuni che una sezione mostra */ visti: Record<string, string[]>; chat: Chat; undo: Step[]; redo: Step[]; peers: Peer[]; /** voce mostrata nella pagina modello, per collezione */ item: Record<string, string>; /** nella colonna di destra: la voce in cui si è entrati, "fonte/voce". null = l'elenco */ dentro: string | null; /** collezione e voce aperte nel pannello */ coll: { id: string; item?: string } | null; canvas: View; domIssues: (Issue & { device: Device })[] | null; /** accessibilità della pagina controllata, e quale pagina era */ barriers: { page: string; list: Barrier[] } | null; checking: boolean; jobs: Job[]; me: Me | null; host: string | null; hosting: string; stack: Stack | null; storage: string; access: boolean; canPublish: boolean; ai: string; /** le visite di questo browser non si contano */ mine: boolean; /** periodo e dispositivo scelti nelle statistiche */ span: { days: number; dev: Dev | ''; vs: boolean }; /** mappa aperta sopra la pagina online */ heat: { online: CmsDoc; page: string; draw: Heat | null; /** il filtro da rimettere quando si chiude */ was: Dev | '' } | null; /** il banner del consenso si vede nella pagina mentre lo si stilizza */ banner: boolean; /** confronto aperto tra sito online e bozza */ compare: { online: CmsDoc; show: 'online' | 'draft'; at: number } | null; /** cambia quando cambiano le pubblicazioni programmate */ plansAt: number; /** lingua mostrata nel canvas; vuoto = la principale */ locale: string; tr: Translating | null; guest: { name: string; exp: number } | null; linksWhy: string | null
 }
+/** Chi lavora con i contenuti, e chi ha il design bloccato. */
+const CONTENUTI: Panel[] = ['stats', 'assistant', 'pages', 'collections', 'files', 'images', 'contacts', 'links', 'languages', 'check', 'history', 'access', 'settings']
+const APRE: Partial<Record<Role, Panel[]>> = { content: CONTENUTI, seo: ['stats', 'assistant', 'pages', 'images', 'seo', 'check', 'history', 'access', 'settings'], view: ['pages', 'access'] }
+type Chi = Pick<S, 'role' | 'lock' | 'testi'>
+/** Admin e Design possono comporre le pagine. */
+export const disegna = (s: Pick<S, 'role'>) => s.role === 'full' || s.role === 'design'
+/** Indirizzi, reindirizzamenti e ciò che leggono Google e le AI. */
+export const cura = (s: Chi) => s.role === 'seo' || (disegna(s) && !s.lock)
+/** Testi, voci e immagini delle pagine. */
+export const scrive = (s: Chi) => s.role !== 'view' && (s.role !== 'seo' || s.testi)
+/** I pannelli di ogni ruolo. */
+export const apre = (s: Chi, p: Panel) => { const l = APRE[s.role]; return l ? l.includes(p) || (s.role === 'seo' && s.testi && CONTENUTI.includes(p)) : !s.lock || p === 'seo' || CONTENUTI.includes(p) }
 export type Found = { device: Device; tags: { tag: string; n: number; css: Record<string, string> }[] }[]
 /** Con cosa è fatto il sito, letto dal codice quando si installa Patchwork o con npm run cms:stack. */
 export interface Stack { list: { group: string; name: string; version: string; note?: string }[]; notes: string[] }
@@ -77,7 +89,7 @@ export { deviceAt }
 type Drag = { node: () => CmsNode; label: string }
 
 export class Studio {
-  s: S = { ordine: {}, visti: {}, chat: NO_CHAT, doc: null, schema: { /* gli elementi base ci sono sempre; quelli del sito arrivano con la pagina */ blocks: PRIMITIVES, plugins: [] }, rev: 0, publishedRev: 0, view: { kind: 'page', id: '' }, sel: null, inner: null, path: null, computed: null, pickFont: 0, panel: 'add', scelta: null, inspector: true, tab: 'style', device: 'base', state: null, mode: 'edit', lente: 1, role: 'full', lock: false, theme: savedTheme(), save: 'saved', login: false, fatal: '', toast: null, alt: null, undo: [], redo: [], peers: [], item: {}, coll: null, dentro: null, canvas: loadView(), domIssues: null, barriers: null, checking: false, jobs: [], me: null, host: null, hosting: '', stack: null, storage: '', access: false, canPublish: true, ai: '', mine: true, span: { days: 30, dev: '', vs: true }, heat: null, banner: false, compare: null, plansAt: 0, locale: '', tr: null, guest: null, linksWhy: null }
+  s: S = { ordine: {}, visti: {}, chat: NO_CHAT, doc: null, schema: { /* gli elementi base ci sono sempre; quelli del sito arrivano con la pagina */ blocks: PRIMITIVES, plugins: [] }, rev: 0, publishedRev: 0, view: { kind: 'page', id: '' }, sel: null, inner: null, path: null, computed: null, pickFont: 0, panel: 'add', scelta: null, inspector: true, tab: 'style', device: 'base', state: null, mode: 'edit', lente: 1, role: 'full', testi: false, lock: false, theme: savedTheme(), save: 'saved', login: false, fatal: '', toast: null, alt: null, undo: [], redo: [], peers: [], item: {}, coll: null, dentro: null, canvas: loadView(), domIssues: null, barriers: null, checking: false, jobs: [], me: null, host: null, hosting: '', stack: null, storage: '', access: false, canPublish: true, ai: '', mine: true, span: { days: 30, dev: '', vs: true }, heat: null, banner: false, compare: null, plansAt: 0, locale: '', tr: null, guest: null, linksWhy: null }
   frame: HTMLIFrameElement | null = null
   zoom = 1
   /** quanto resta da spostare a sinistra, in alto, a destra, in basso, e il punto da tenere fermo mentre si ingrandisce */
@@ -139,7 +151,7 @@ export class Studio {
     setTimeout(() => { if (this.s.toast?.n === n) this.set({ toast: null }) }, bad ? 6000 : 3000)
   }
   post(m: Record<string, any>) { this.frame?.contentWindow?.postMessage({ cms: true, ...m }, this.api.demo ? '*' : location.origin) }
-  push() { const { doc, locale, view, sel, inner, path, mode, lock, role, compare: c, heat } = this.s; if (doc && heat) return this.pushHeat(heat); if (doc && c) return this.pushCompare(doc, c); if (doc) this.post({ t: 'state', state: { doc, locale, view, sel, inner, path, mode, lock, destra: this.s.inspector && innerWidth >= 1100, readonly: role === 'view', light: this.light, banner: this.s.banner ? asks(doc) : null, item: this.itemRef(), state: this.s.state, canvas: this.s.canvas, peers: this.here().filter(p => p.sel).map(p => ({ name: p.name, color: peerColor(p), sel: p.sel, inner: p.inner, path: p.path, writing: p.writing })) } }) }
+  push() { const { doc, locale, view, sel, inner, path, mode, lock, compare: c, heat } = this.s; if (doc && heat) return this.pushHeat(heat); if (doc && c) return this.pushCompare(doc, c); if (doc) this.post({ t: 'state', state: { doc, locale, view, sel, inner, path, mode, lock, destra: this.s.inspector && innerWidth >= 1100, readonly: !scrive(this.s), light: this.light, banner: this.s.banner ? asks(doc) : null, item: this.itemRef(), state: this.s.state, canvas: this.s.canvas, peers: this.here().filter(p => p.sel).map(p => ({ name: p.name, color: peerColor(p), sel: p.sel, inner: p.inner, path: p.path, writing: p.writing })) } }) }
 
   /** Nel confronto la pagina si guarda soltanto: riquadri sulle differenze, niente selezione né testi modificabili. */
   private pushCompare(doc: CmsDoc, c: NonNullable<S['compare']>) {
@@ -171,7 +183,7 @@ export class Studio {
 
   async load() {
     try {
-      const { doc, publishedRev, role, me = null, host = null, hosting = '', stack = null, storage = '', access = false, canPublish = true, guest = null, links = null, ai = '', mine: own = true } = await this.api.load()
+      const { doc, publishedRev, role, testi = false, me = null, host = null, hosting = '', stack = null, storage = '', access = false, canPublish = true, guest = null, links = null, ai = '', mine: own = true } = await this.api.load()
       this.rev = doc.rev; this.base = doc
       const mine = this.replay(doc)
       const keep = (this.s.view.kind === 'page' ? mine.pages : mine.components).some(x => x.id === this.s.view.id)
@@ -179,7 +191,7 @@ export class Studio {
       const last = this.s.undo.at(-1), undo = last && this.lastMerge.key[0] === '!' && last.after === this.s.doc ? [...this.s.undo.slice(0, -1), { ...last, before: merge3(last.after, mine, last.before).doc, after: mine }] : this.s.undo
       // si parte da Aggiungi solo dove c'è qualcosa da comporre
       if (!this.s.doc && this.s.panel === 'add' && !shown(mine, 'add')) this.set({ panel: 'pages' })
-      this.set({ undo, doc: mine, role, me, host, hosting, stack, storage, access, canPublish, ai, guest, mine: own, linksWhy: links, ...(role !== 'full' ? { lock: true, panel: this.s.lock ? this.s.panel : 'pages' } : {}), rev: doc.rev, publishedRev, login: false, fatal: '', save: this.queue.length ? 'saving' : 'saved', ...(keep ? {} : { view: { kind: 'page', id: doc.pages[0].id }, sel: null }) })
+      this.set({ undo, doc: mine, role, testi, me, host, hosting, stack, storage, access, canPublish, ai, guest, mine: own, linksWhy: links, ...(disegna({ role }) ? {} : { lock: true, panel: this.s.lock && this.s.panel && apre({ role, testi, lock: true }, this.s.panel) ? this.s.panel : 'pages' }), rev: doc.rev, publishedRev, login: false, fatal: '', save: this.queue.length ? 'saving' : 'saved', ...(keep ? {} : { view: { kind: 'page', id: doc.pages[0].id }, sel: null }) })
     } catch (e: any) { e instanceof HttpError && e.status === 401 ? this.set({ login: true }) : this.set({ fatal: e.message }) }
   }
 
@@ -188,12 +200,14 @@ export class Studio {
     for (const q of this.queue) if ('step' in q) doc = merge3(q.step.before, q.step.after, doc).doc; else for (const o of q.ops) try { doc = applyOps(doc, [o], this.s.schema) } catch { /* non c'è più */ }
     return doc
   }
+  /** Perché questa modifica non si può fare, con il ruolo di chi usa lo studio: la stessa regola che poi applica il server. */
+  vieta(before: CmsDoc, after: CmsDoc) { const { role, testi, lock } = this.s; return guard(before, after, role, testi) ?? (lock && disegna({ role }) ? guard(before, after, 'content') : null) }
   /** Applica subito in locale, salva dopo mezzo secondo. merge unisce in un solo annulla le modifiche ravvicinate allo stesso campo. */
   run(ops: Op[], merge = ''): boolean {
     const { doc, schema, undo } = this.s; if (!doc || this.s.compare || this.s.heat) return false
     if (this.s.role === 'view') { this.toast('Hai un accesso in sola visione.'); return false }
     try {
-      const next = applyOps(doc, ops, schema), now = Date.now(), no = this.s.lock ? guard(doc, next, 'content') : null
+      const next = applyOps(doc, ops, schema), now = Date.now(), no = this.vieta(doc, next)
       if (no) { this.toast(no, true); return false }
       const same = merge && this.lastMerge.key === merge && (merge[0] === '!' || now - this.lastMerge.at < 1200) && undo.at(-1)?.after === doc
       this.lastMerge = { key: merge, at: now }
@@ -229,7 +243,7 @@ export class Studio {
   private time(from: 'undo' | 'redo', to: 'undo' | 'redo') {
     const { doc } = this.s, stack = this.s[from], d = stack.at(-1); if (!d || !doc) return
     const step = from === 'undo' ? { before: d.after, after: d.before } : d, { doc: next, clashes } = merge3(step.before, step.after, doc)
-    const no = this.s.lock ? guard(doc, next, 'content') : null; if (no) return this.toast(no, true)
+    const no = this.vieta(doc, next); if (no) return this.toast(no, true)
     this.lastMerge.key = ''
     this.queue.push({ step })
     this.set({ doc: next, [from]: stack.slice(0, -1), [to]: [...this.s[to], d], save: 'saving' } as any)
@@ -280,7 +294,7 @@ export class Studio {
   /** Traduce tutto ciò che manca o è cambiato, un pezzo alla volta. Ogni pezzo è salvato appena pronto; un solo Annulla li toglie tutti. */
   async translate(code: string, only?: string[], review = true) {
     const { doc, schema, lock } = this.s; if (!doc || !this.api.translate || this.s.tr) return
-    const fixed = (k: string) => lock && /^[pc]\.[^.]+\.slug$/.test(k), todo = plan(doc, schema, code, only).map(b => ({ ...b, keys: b.keys.filter(k => !fixed(k)) })).filter(b => b.keys.length), total = todo.reduce((n, b) => n + b.keys.length, 0)
+    const fixed = (k: string) => lock && this.s.role !== 'seo' && /^[pc]\.[^.]+\.slug$/.test(k), todo = plan(doc, schema, code, only).map(b => ({ ...b, keys: b.keys.filter(k => !fixed(k)) })).filter(b => b.keys.length), total = todo.reduce((n, b) => n + b.keys.length, 0)
     if (!total) return this.toast('È già tutto tradotto.')
     const stop = this.stopper = new AbortController(), key = `!tr${Date.now()}`; let t: Translating = { code, done: 0, total, now: todo[0].name, failed: [] }, ok = 0
     this.set({ tr: t })

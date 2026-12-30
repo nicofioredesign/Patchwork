@@ -20,7 +20,7 @@ import { MotionTab } from './motion.tsx'
 import { PartPick } from './parts.tsx'
 import { panelOf, Tabs } from './keys.tsx'
 import { postoDestra } from './destra.tsx'
-import { LARGHI, studio, useStudio } from './state.ts'
+import { scrive, LARGHI, studio, useStudio } from './state.ts'
 import { fonti, scelta } from './vicine.ts'
 
 const Qui = lazy(() => import('./qui.tsx').then(m => ({ default: m.QuiVoci })))
@@ -37,6 +37,8 @@ export function Inspector() {
   // la tabella delle immagini prende tutto lo spazio, finché non ne apri una
   if (s.panel === 'images') return null
   if (s.role === 'view') return <aside className="right"><div className="empty"><p>Stai guardando la bozza.</p><p>Con questo accesso non puoi cambiare nulla.</p></div></aside>
+  // chi cura solo la SEO lavora sulla pagina, qualunque cosa clicchi
+  if (!scrive(s)) return studio.page ? <Suspense fallback={<aside className="right" />}><PaginaQui p={studio.page} /></Suspense> : <aside className="right" />
   // la pagina mostra dei progetti: senza niente di scelto si vede l'elenco, con un loro testo o una loro foto scelta quel progetto
   const pagina = studio.page, ref = studio.itemRef(), presa = scelta(s.doc!, s.schema, s.sel, s.path, ref), l = pagina && !s.locale && s.mode === 'edit' ? fonti(s.doc!, s.schema, pagina, s.ordine, ref) : [], libera = !hit || (!s.path && !!studio.block(hit.node.type)?.intero)
   // con Collezioni aperto a destra c'è quella scelta, finché non clicchi qualcosa nella pagina

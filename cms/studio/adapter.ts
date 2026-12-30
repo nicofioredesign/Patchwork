@@ -1,12 +1,12 @@
 import type { Asset, CmsDoc } from '../core/types.ts'
 import type { Op } from '../core/ops.ts'
-import type { Role } from '../core/guard.ts'
+import type { Persona, Role } from '../core/guard.ts'
 import type { Report } from '../core/stats.ts'
 import type { Result } from '../core/translate.ts'
 import type { Scritti, Vista } from '../core/images.ts'
 
-export interface Me { id: string; email: string; name: string; role: 'full' | 'content' | 'view'; owner: boolean; twoFactor: boolean; lastLogin?: string }
-export interface GuestLink { id: string; name: string; role: 'view' | 'content'; publish: boolean; exp: number; once: boolean; by: string; at: string; uses: number; lastUse?: string }
+export interface Me { id: string; email: string; name: string; role: Persona; publish: boolean; testi: boolean; owner: boolean; twoFactor: boolean; lastLogin?: string }
+export interface GuestLink { id: string; name: string; role: Persona; publish: boolean; testi?: boolean; exp: number; once: boolean; by: string; at: string; uses: number; lastUse?: string }
 /** Un'altra finestra aperta sullo stesso sito. me = sei tu, da un'altra scheda. */
 export interface Peer { tab: string; name: string; at: number; view: string; sel: string; inner: string; path: string; writing: boolean; me?: boolean }
 export type Here = Pick<Peer, 'tab' | 'view' | 'sel' | 'inner' | 'path' | 'writing'>
@@ -16,7 +16,7 @@ export interface Version { id: string; at: string; rev: number }
 export interface Adapter {
   demo?: boolean
   previewUrl: string
-  load(): Promise<{ doc: CmsDoc; publishedRev: number; role: Role; me?: Me | null; host?: string | null; hosting?: string; stack?: import('./state.ts').Stack | null; storage?: string; access?: boolean; canPublish?: boolean; guest?: { name: string; exp: number } | null; links?: string | null; /** le visite di questo browser non si contano */ mine?: boolean; /** modello che traduce, vuoto se non c'è */ ai?: string }>
+  load(): Promise<{ doc: CmsDoc; publishedRev: number; role: Role; /** ruolo SEO: può cambiare anche i testi */ testi?: boolean; me?: Me | null; host?: string | null; hosting?: string; stack?: import('./state.ts').Stack | null; storage?: string; access?: boolean; canPublish?: boolean; guest?: { name: string; exp: number } | null; links?: string | null; /** le visite di questo browser non si contano */ mine?: boolean; /** modello che traduce, vuoto se non c'è */ ai?: string }>
   ops(ops: Op[], baseRev: number): Promise<{ rev: number }>
   rev(): Promise<{ rev: number; source: string }>
   /** dice cosa stai guardando e riceve cosa fanno gli altri */
@@ -32,7 +32,7 @@ export interface Adapter {
   publish(o?: { pick?: string[]; at?: number }): Promise<{ rev?: number; part?: boolean; plan?: string }>
   /** contare o no le visite fatte da questo browser */
   mine?(on: boolean): Promise<{ mine: boolean }>
-  /** statistiche: chi ha il ruolo Contenuti riceve solo { brief } */
+  /** statistiche: le vedono intere Admin e SEO, gli altri ricevono solo { brief } */
   stats?(days: number, dev: string): Promise<Report>
   statsMap?(days: number, dev: string, page: string): Promise<{ views: number; pts: [string, number, number, 0 | 1][] }>
   online?(): Promise<CmsDoc>

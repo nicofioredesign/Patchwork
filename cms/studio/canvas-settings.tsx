@@ -6,7 +6,7 @@ import { Pick } from './pick.tsx'
 import { Txt } from './fields.tsx'
 import { Seg } from './style.tsx'
 import { matrix, VISIONS, type Dot, type View, type Vision } from '../core/view.ts'
-import { studio, useStudio } from './state.ts'
+import { disegna, studio, useStudio } from './state.ts'
 
 const mac = /Mac|iP(hone|ad)/.test(navigator.platform), K = (k: string) => mac ? `⌘⇧${k}` : `Ctrl ⇧ ${k}`
 const COLORS = ['#ef4b4b', '#4fbf67', '#3f83f8'], POS = [[8, 4.6], [4.6, 10.6], [11.4, 10.6]]
@@ -49,7 +49,7 @@ export function CanvasSettings({ shown }: { shown: { w: number; z: number } }) {
       <div className="cs-s"><h4>Simula la vista</h4><VisionPick value={v.vision} />{v.vision && <p className="help">Simulazione approssimata: serve a trovare contrasti deboli e informazioni date solo col colore.</p>}</div>
       <div className="cs-s"><h4>Zoom del testo</h4><div className="cs-z">{unit(<Txt label="Corpo di partenza del browser" commit inputMode="numeric" value={String(v.text)} onChange={x => { const n = num(x, 6, 64); if (n) put({ text: n }) }} />, 'px')}{[9, 24, 32].map(n => <button key={n} className="btn" aria-pressed={v.text === n} onClick={() => put({ text: n })}>{n}px</button>)}<button className="btn" disabled={v.text === 16} onClick={() => put({ text: 16 })}>Ripristina</button></div>{v.text !== 16 && <p className="help">Come se chi visita avesse cambiato la dimensione del testo nel browser. Cresce solo ciò che è in rem o em.</p>}</div>
       <div className="cs-s">{tick('edges', 'Bordi degli elementi', 'E')}{tick('empty', 'Elementi vuoti', 'M')}{tick('xray', 'Raggi X', 'X')}{tick('spacing', 'Spazi sul canvas', 'D')}</div>
-      <div className="cs-s">{!lock && role !== 'view' && <button className="mini cs-go" onClick={() => { setOpen(false); studio.set({ panel: 'grid' }) }}>Colonne, griglia e righelli</button>}
+      <div className="cs-s">{!lock && disegna({ role }) && <button className="mini cs-go" onClick={() => { setOpen(false); studio.set({ panel: 'grid' }) }}>Colonne, griglia e righelli</button>}
         <div className="cs-k"><span>Barra</span><Seg label="Posizione della barra" value={v.bar} options={[['top', 'In alto'], ['bottom', 'In basso']]} onChange={x => x && put({ bar: x as 'top' })} /></div></div>
     </div>}
   </div>

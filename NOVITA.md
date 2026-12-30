@@ -2,6 +2,14 @@
 
 La versione installata in un sito è in `cms/versione.json`. Per aggiornarlo: `/patchwork aggiorna` in Claude Code.
 
+## 0.8.0
+
+- **Cinque ruoli**: Admin, Design, Contenuti, SEO, Sola visione. Ognuno vede solo le sue icone, e il server rifiuta il resto anche a chi prova ad aggirare lo studio.
+- **SEO** è un ruolo solo per Google, risposte e AI: titoli, indirizzi, reindirizzamenti, testi alternativi, sitemap, statistiche complete. "Può modificare i testi" si accende persona per persona.
+- **Può pubblicare** è un permesso a parte, per le persone e per i link temporanei. Un link può avere qualunque ruolo tranne Admin.
+- Codici di tracciamento, dominio, banner e codice HTML restano agli Admin.
+- **Cambia per chi c'è già**: "Accesso completo" diventa Admin e "Solo contenuti" diventa Contenuti, che non cambia più l'indirizzo delle voci già sul sito. Le password restano le stesse.
+
 ## 0.7.0
 
 - **Corretto: nella pagina di un progetto il testo cliccato poteva appartenere a un altro progetto.** Succedeva nei siti importati interi, quando la pagina prende i dati dall'elenco comune o due progetti hanno gli stessi testi.

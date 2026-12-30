@@ -50,13 +50,13 @@ const KIND = { pagina: 'Pagina', componente: 'Componente', voce: 'Voce', sito: '
 function Group({ g, code, open, ready, lock }: { g: { id: string; name: string; kind: keyof typeof KIND; units: R[] }; code: string; open: boolean; ready: boolean; lock: boolean }) {
   const [on, set] = useState(open), left = g.units.filter(u => u.state !== 'ok')
   return <details className="tr-g" open={on} onToggle={e => set(e.currentTarget.open)}><summary><span>{g.name}<small>{KIND[g.kind]}{left.length ? `, ${left.length} da fare` : ''}</small></span></summary>
-    {on && <div className="tr-l">{ready && left.length > 0 && <button className="btn" onClick={() => studio.translate(code, left.map(u => u.key))}><Bot size={13} />{left.length === 1 ? 'Traduci questo' : `Traduci questi ${left.length}`}</button>}{g.units.map(u => <Unit key={u.key} u={u} code={code} fixed={lock && /^[pc]\.[^.]+\.slug$/.test(u.key)} />)}</div>}</details>
+    {on && <div className="tr-l">{ready && left.length > 0 && <button className="btn" onClick={() => studio.translate(code, left.map(u => u.key))}><Bot size={13} />{left.length === 1 ? 'Traduci questo' : `Traduci questi ${left.length}`}</button>}{g.units.map(u => <Unit key={u.key} u={u} code={code} fixed={lock && studio.s.role !== 'seo' && /^[pc]\.[^.]+\.slug$/.test(u.key)} />)}</div>}</details>
 }
 /** Una riga: originale sopra, traduzione sotto. */
 export function Unit({ u, code, fixed }: { u: R; code: string; fixed?: boolean }) {
   const bad = u.t && u.state !== 'missing' ? wrong(u.kind, u.text, u.t) : null
   return <div className="tr-u" data-s={u.state}><div className="tr-h"><span>{u.label}</span>{u.state === 'old' && <button className="mini" title="L'originale è cambiato dopo la traduzione" onClick={() => studio.putTr(code, { [u.key]: u.t })}><Tick size={12} />Va bene così</button>}{u.state !== 'missing' && !fixed && <button className="mini" title="Togli la traduzione" aria-label={`Togli la traduzione: ${u.label}`} onClick={() => studio.putTr(code, { [u.key]: null })}><Undo2 size={12} /></button>}</div>
     <p>{u.text.length > 600 ? `${u.text.slice(0, 600)}…` : u.text}</p>
-    {fixed ? <p className="help">{u.t || 'Lo imposta chi ha accesso completo.'}</p> : <Txt label={`Traduzione: ${u.label}`} area={u.kind !== 'indirizzo'} commit={u.kind === 'indirizzo'} value={u.t} placeholder="Da tradurre" onChange={t => studio.putTr(code, { [u.key]: t || null }, `u${u.key}`)} />}
+    {fixed ? <p className="help">{u.t || 'Lo imposta chi ha il ruolo SEO, Design o Admin.'}</p> : <Txt label={`Traduzione: ${u.label}`} area={u.kind !== 'indirizzo'} commit={u.kind === 'indirizzo'} value={u.t} placeholder="Da tradurre" onChange={t => studio.putTr(code, { [u.key]: t || null }, `u${u.key}`)} />}
     {u.state === 'old' && <small className="warn">L'originale è cambiato</small>}{bad && <small className="warn">Attenzione: {bad}</small>}</div>
 }

@@ -107,7 +107,7 @@ Le parti, dalla barra a sinistra:
 - **SEO, AEO e GEO**: titoli, descrizioni e immagini di condivisione, pagina per pagina.
 - **Controllo**: l'elenco di ciò che non va. Scegli un avviso e a destra trovi solo il campo che lo sistema. Controlla anche l'accessibilità della pagina aperta: contrasto, nomi, etichette, tastiera, titoli.
 - **Dashboard**: visite senza cookie, dalla prima icona in alto.
-- **Account e accessi**: persone con ruoli diversi e link temporanei per i clienti.
+- **Account e accessi**: cinque ruoli (Admin, Design, Contenuti, SEO, Sola visione), il permesso di pubblicare a parte e link temporanei per i clienti.
 - **Impostazioni, Sito**: nome, dominio, favicon. Qui riaccendi anche il tondo di Next.js in basso a sinistra, spento di partenza; si vede solo in sviluppo.
 
 ## Usare l'AI

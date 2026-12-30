@@ -16,7 +16,7 @@ import { dragProps, fisso, PageAddress } from './left.tsx'
 import { Plans } from './publish.tsx'
 import { Page as Seo } from './seo.tsx'
 import { Accessibile } from './accessibile.tsx'
-import { studio, useStudio } from './state.ts'
+import { cura, studio, useStudio } from './state.ts'
 
 const chiudi = () => studio.scegli(null), punti = (n: number) => n === 1 ? '1 punto' : `${n} punti`
 /** I punti del sito che usano qualcosa: un clic apre quello giusto. */
@@ -95,7 +95,7 @@ const CORREGGI: Record<Fix, [string, string]> = {
   link: ['Link che non funziona', 'Scegli dove deve portare: cambia in tutti i punti in cui compare.'],
 }
 export function CheckPanel() {
-  const { doc: d, domIssues, checking, view, scelta, lock, sel } = useStudio(), doc = d!, issues = useMemo(() => auditSite(doc), [doc]), [aperta, setAperta] = useState<Voce | null>(null), posto = useRef(0), qui = scelta && aperta && chiave(aperta) === scelta ? aperta : null, at = qui ? issues.findIndex(i => chiave(i) === scelta) : -1
+  const { doc: d, domIssues, checking, view, scelta, sel } = useStudio(), doc = d!, issues = useMemo(() => auditSite(doc), [doc]), [aperta, setAperta] = useState<Voce | null>(null), posto = useRef(0), qui = scelta && aperta && chiave(aperta) === scelta ? aperta : null, at = qui ? issues.findIndex(i => chiave(i) === scelta) : -1
   if (at >= 0) posto.current = at
   // a mano si sistema dove sta: a destra arriva il campo, oppure l'elemento della pagina
   const apri = (i: Voce, dev?: string) => {
@@ -118,7 +118,7 @@ export function CheckPanel() {
       {at < 0 ? <div className="sec"><p className="ok fatto"><Tick size={14} />Sistemato</p></div> : <div className="sec"><p className="issue-t" data-l={qui.level}>{testo(qui)}</p><p className="help">{CORREGGI[qui.fix][1]}</p></div>}
       {qui.fix === 'alt' ? a && <div className="sec"><img className="fi-big" src={thumb(a)} alt="" /><AltEdit a={a} /></div>
         : qui.fix === 'link' ? usi.length > 0 && <><Destinazione da={qui.di!} n={usi.length} fatto={() => {}} /><div className="sec"><h3>Dove si trova</h3><Usi l={usi} /></div></>
-          : qui.fix === 'slug' ? lock ? <div className="sec"><p className="help">Gli indirizzi li cambia chi ha l&apos;accesso completo.</p></div> : <div className="sec" key={p.slug}><PageAddress p={p} /></div>
+          : qui.fix === 'slug' ? !cura(studio.s) ? <div className="sec"><p className="help">Gli indirizzi li cambia chi ha il ruolo SEO, Design o Admin.</p></div> : <div className="sec" key={p.slug}><PageAddress p={p} /></div>
             : view.id === p.id && <Seo breve solo={qui.fix} />}
       <div className="sec">{dopo ? <button className={`btn ${at < 0 ? 'pri' : ''}`} disabled={dopo === qui} onClick={() => apri(dopo)}>{at < 0 ? 'Prossima correzione' : 'Passa alla prossima'}<ArrowRight size={13} /></button> : <p className="ok">Non resta niente da correggere.</p>}{issues.length > 0 && <p className="help">{issues.length === 1 ? 'Ne resta una' : `Ne restano ${issues.length}`} in tutto il sito.</p>}</div></Destra>}
   </>
@@ -138,10 +138,10 @@ export function Plugins() {
 /* ---------- Versioni: a sinistra le pubblicazioni, a destra che cosa cambia tornando a una ---------- */
 const quando = (at: string) => new Date(at).toLocaleString('it-IT', { dateStyle: 'medium', timeStyle: 'short' })
 export function History() {
-  const { publishedRev, doc, lock, scelta } = useStudio(), [list, setList] = useState<Version[] | null>(null), v = list?.find(x => x.id === scelta)
+  const { publishedRev, doc, lock, role, scelta } = useStudio(), [list, setList] = useState<Version[] | null>(null), v = list?.find(x => x.id === scelta)
   useEffect(() => { studio.api.history().then(setList, () => setList([])) }, [publishedRev])
   return <>
-    <div className="sec"><p className="help">Ogni pubblicazione salva una copia del sito.</p>{!lock && <button className="btn" onClick={() => openSettings('backup')}>Backup sul computer</button>}</div>
+    <div className="sec"><p className="help">Ogni pubblicazione salva una copia del sito.</p>{!lock && role === 'full' && <button className="btn" onClick={() => openSettings('backup')}>Backup sul computer</button>}</div>
     {shown(doc!, 'plans') && <div className="sec"><Plans empty /></div>}
     {list && !list.length && <div className="sec"><p className="help">Ancora nessuna pubblicazione.</p></div>}
     <div className="rows">{list?.map((x, i) => <Riga key={x.id} id={x.id} icona={<Orologio size={14} />} nome={quando(x.at)} sotto={i === 0 ? 'Online adesso' : `Revisione ${x.rev}`} />)}</div>
@@ -153,7 +153,7 @@ function Versione({ v, online }: { v: Version; online: boolean }) {
   useEffect(() => { let on = true; (studio.api.version?.(v.id) ?? Promise.reject()).then(d => { if (on) setEra(d) }, () => { if (on) setEra(null) }); return () => { on = false } }, [v.id])
   const torna = async () => { setBusy(true); await studio.flush(); const before = studio.s.doc!; try { await studio.api.restore(v.id); await studio.load(); studio.set({ undo: [...studio.s.undo, { before, after: studio.s.doc! }] }); studio.toast('Versione ripristinata in bozza.') } catch (e: any) { studio.toast(e.message, true) } setBusy(false) }
   return <>
-    <div className="sec"><h3>Se torni a questa</h3>{era === undefined ? <p className="help" role="status">Confronto con la bozza…</p> : era === null ? <p className="help">Il confronto con la bozza lo vede chi ha accesso completo.</p> : !l.length ? <p className="ok">È uguale alla bozza di adesso.</p> : <ul className="ver">{l.map(c => <li key={c.id}><span>{c.name}<small>{c.kind}</small></span><em>{{ nuova: 'ritorna', modificata: 'cambia', eliminata: 'sparisce' }[c.what]}</em></li>)}</ul>}</div>
+    <div className="sec"><h3>Se torni a questa</h3>{era === undefined ? <p className="help" role="status">Confronto con la bozza…</p> : era === null ? <p className="help">Il confronto con la bozza lo vede chi ha il ruolo Admin o Design.</p> : !l.length ? <p className="ok">È uguale alla bozza di adesso.</p> : <ul className="ver">{l.map(c => <li key={c.id}><span>{c.name}<small>{c.kind}</small></span><em>{{ nuova: 'ritorna', modificata: 'cambia', eliminata: 'sparisce' }[c.what]}</em></li>)}</ul>}</div>
     <div className="sec">{!lock && <button className="btn pri" disabled={busy || (!!era && !l.length)} onClick={torna}>Ripristina in bozza</button>}{online && <button className="btn" onClick={() => studio.compare()}>Confronta nella pagina</button>}<p className="help">Online non cambia nulla finché non pubblichi, e puoi sempre annullare.</p></div>
   </>
 }

@@ -98,6 +98,25 @@ test('il CSS non permette di uscire dalla regola', () => {
   assert.ok(!css.includes('</style') && !css.includes('<script'))
   assert.match(css, /max-width: 599px\)\{\.n-h\{font-size:20px\}/)
 })
+test('ogni ruolo cambia solo ciò che gli spetta', () => {
+  const v = (id: string, x: object = {}) => ({ id, name: id, slug: id, values: { titolo: 'T' }, ...x })
+  const d = applyOps({ ...base(), assets: [{ id: 'f1', name: 'a.jpg', url: '/a.jpg', type: 'image', size: 1 }] } as any, [{ op: 'collection.create', collection: { id: 'k', name: 'Blog', singular: 'Voce', slug: '/blog', fields: [{ key: 'titolo', label: 'Titolo', type: 'text' }], items: [v('uno'), v('due', { draft: true })] } }] as any, schema)
+  const go = (r: any, testi: boolean, ...o: any[]) => guard(d, applyOps(d, o, schema), r, testi)
+  const seo = [[{ op: 'page.update', id: 'chi', seo: { title: 'x', description: 'y', noindex: true } }], [{ op: 'page.update', id: 'chi', slug: '/chi-siamo-noi' }], [{ op: 'item.update', collection: 'k', id: 'uno', slug: 'primo' }], [{ op: 'asset.update', id: 'f1', alt: 'Una foto' }], [{ op: 'redirect.set', from: '/vecchia', to: '/' }],
+    [{ op: 'site.update', site: { entity: { type: 'Person', name: 'A' }, bots: { train: false }, disallow: ['/x'], titleTemplate: '%s, A', description: 'z', image: '/a.jpg' } }], [{ op: 'asset.add', asset: { id: 'f2', name: 'b.jpg', url: '/b.jpg', type: 'image', size: 1 } }, { op: 'page.update', id: 'chi', seo: { image: '/b.jpg' } }]]
+  const testo = [[{ op: 'node.update', id: 'h', props: { text: 'Nuovo' } }], [{ op: 'item.update', collection: 'k', id: 'uno', values: { titolo: 'N' } }], [{ op: 'item.create', collection: 'k', item: v('tre') }]]
+  const stile = [[{ op: 'node.update', id: 'h', styles: { base: { color: 'red' } } }], [{ op: 'node.delete', id: 'h' }], [{ op: 'page.update', id: 'chi', title: 'Altro' }], [{ op: 'page.delete', id: 'chi' }], [{ op: 'site.update', site: { name: 'Altro' } }]]
+  const admin = [[{ op: 'site.update', site: { url: 'https://altro.it' } }], [{ op: 'site.update', site: { track: { ga: 'G-1' } } }], [{ op: 'site.update', site: { stats: { base: 'on' } } }], [{ op: 'site.update', site: { banner: { place: 'bar' } } }], [{ op: 'node.insert', parentId: 'c', node: { id: 'em', type: 'embed', props: { embed: '<b>x</b>' } } }]]
+  const prova = (nome: string, si: any[][], no: any[][], r: any, testi = false) => { for (const o of si) assert.equal(go(r, testi, ...o), null, `${nome} deve poter fare ${JSON.stringify(o)}`); for (const o of no) assert.ok(go(r, testi, ...o), `${nome} non deve poter fare ${JSON.stringify(o)}`) }
+  prova('Admin', [...seo, ...testo, ...stile, ...admin], [], 'full')
+  prova('Design', [...seo, ...testo, ...stile], admin, 'design')
+  prova('SEO', seo, [...testo, ...stile, ...admin, [{ op: 'asset.delete', id: 'f1' }], [{ op: 'asset.update', id: 'f1', name: 'z.jpg' }], [{ op: 'item.delete', collection: 'k', id: 'uno' }], [{ op: 'site.update', site: { closed: true } }]], 'seo')
+  prova('SEO con i testi', [...seo, ...testo], [...stile, ...admin, [{ op: 'node.update', id: 'h', props: { text: '[qui]{c=red a=page:chi}' } }]], 'seo', true)
+  prova('Contenuti', [...testo, [{ op: 'item.update', collection: 'k', id: 'due', slug: 'secondo' }], [{ op: 'item.delete', collection: 'k', id: 'uno' }], [{ op: 'item.move', collection: 'k', id: 'due', index: 0 }]], [...stile, ...admin, seo[1], seo[2], seo[4], seo[5]], 'content')
+  prova('Sola visione', [], [...seo, ...testo, ...stile, ...admin], 'view')
+  // rimettere tutto il sito in un colpo passa dagli stessi controlli
+  const altro = applyOps(d, stile[0] as any, schema); for (const r of ['seo', 'content', 'view'] as const) assert.ok(guard(d, altro, r)); assert.ok(guard(d, applyOps(d, admin[1] as any, schema), 'design'))
+})
 test('chi ha solo i contenuti non può toccare il design, da nessuna strada', () => {
   const d = base(), go = (...o: any[]) => guard(d, applyOps(d, o, schema), 'content')
   assert.equal(go({ op: 'node.update', id: 'h', props: { text: 'Nuovo' } }, { op: 'page.update', id: 'chi', seo: { title: 'x' } }), null)

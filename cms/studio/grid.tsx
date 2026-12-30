@@ -3,11 +3,11 @@ import { BREAKPOINTS } from '../core/types.ts'
 import type { View } from '../core/view.ts'
 import { Check, Row, Switch, Txt } from './fields.tsx'
 import { Seg } from './style.tsx'
-import { studio, useStudio } from './state.ts'
+import { disegna, studio, useStudio } from './state.ts'
 
 /** Colonne, griglia e righelli sopra la pagina: aiutano ad allineare, chi visita non li vede. */
 export function GridPanel() {
-  const { canvas: v, device, grid: seen, doc, lock, role } = useStudio(), own = doc!.site.grid?.[device] ?? {}, mine = Object.keys(own).length > 0, free = role === 'full' && !lock, put = (p: Partial<View>) => studio.setCanvas(p)
+  const { canvas: v, device, grid: seen, doc, lock, role } = useStudio(), own = doc!.site.grid?.[device] ?? {}, mine = Object.keys(own).length > 0, free = disegna({ role }) && !lock, put = (p: Partial<View>) => studio.setCanvas(p)
   const save = (p: Partial<typeof own> | null) => { const { [device]: _, ...rest } = doc!.site.grid ?? {}; studio.run([{ op: 'site.update', site: { grid: p ? { ...rest, [device]: { ...own, ...p } } : rest } }], 'grid' + device) }
   const num = (s: string, a: number, b: number) => { const n = Math.round(parseFloat(s)); return Number.isFinite(n) ? Math.min(b, Math.max(a, n)) : null }
   const head = (l: string, on: boolean, set: (v: boolean) => void) => <h3>{l}<Switch on={on} label={`Mostra: ${l}`} onChange={set} /></h3>, unit = (n: ReactNode, u: string) => <span className="cs-n">{n}<small>{u}</small></span>

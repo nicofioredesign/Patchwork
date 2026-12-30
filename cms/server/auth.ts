@@ -1,6 +1,6 @@
 import { cookies, headers } from 'next/headers'
 import { after } from 'next/server'
-import type { Role } from '../core/guard.ts'
+import { PERSONE, type Persona, type Role } from '../core/guard.ts'
 import { accessEmail, accessOn } from './access.ts'
 import { checkPassword, checkTotp, hashPassword, mac, newTotp, open, passwordProblem, same, seal, secretReady, sha, sign, token, unsign } from './crypto.ts'
 import { hosting } from './hosting.ts'
@@ -11,7 +11,7 @@ const prod = () => process.env.NODE_ENV === 'production'
 // __Host-: il browser accetta il cookie solo in HTTPS, solo da questo host e non lo passa agli altri sottodomini
 const COOKIE = () => prod() ? '__Host-cms' : 'cms', DEVICE = () => `${COOKIE()}-d`, IDLE = 24 * 36e5, MAX = 14 * 864e5
 export class AuthError extends Error { constructor(m: string, public status = 401) { super(m) } }
-export interface Who { role: Role; id: string; name: string; email: string; /** ospite entrato con un link */ guest?: { exp: number }; publish?: boolean; sid?: string }
+export interface Who { role: Role; id: string; name: string; email: string; /** ospite entrato con un link */ guest?: { exp: number }; publish?: boolean; testi?: boolean; sid?: string }
 const LOCAL: Who = { role: 'full', id: 'local', name: 'In locale', email: '' }
 
 const env = () => ({ email: (process.env.CMS_OWNER_EMAIL || '').trim().toLowerCase(), pw: process.env.CMS_PASSWORD || '' })
@@ -31,7 +31,7 @@ export const linksReady = () => accessOn() && !process.env.CMS_GUEST_HOST ? 'acc
 const byEmail = async (email: string) => (await getStore().users()).find(u => u.email === email)
 /** Il titolare è chi sta in CMS_OWNER_EMAIL adesso: se consegni il sito a un'altra persona, chi c'era prima diventa un utente come gli altri. */
 const isOwner = (u: User) => u.email === env().email
-export const publicUser = (u: User) => ({ id: u.id, email: u.email, name: u.name, role: u.role, owner: isOwner(u), twoFactor: !!u.totp, lastLogin: u.lastLogin })
+export const publicUser = (u: User) => ({ id: u.id, email: u.email, name: u.name, role: u.role, publish: u.role !== 'view' && u.publish !== false, testi: u.role === 'seo' && !!u.testi, owner: isOwner(u), twoFactor: !!u.totp, lastLogin: u.lastLogin })
 
 const jar = (maxAge: number) => ({ httpOnly: true, sameSite: 'strict' as const, secure: prod(), path: '/', maxAge })
 async function start(u: { id: string; sv: number }, iat = Date.now(), until = Infinity, sid = token(9)) {
@@ -49,7 +49,7 @@ export async function session(renew = false): Promise<(Who & { user?: User }) | 
     let user = await byEmail(email)
     // Access decide chi arriva fin qui; cosa può fare lo decide l'elenco utenti. Chi non c'è, non entra
     if (!user && email === env().email) { user = { id: `u${token(6)}`, email, name: email.split('@')[0], role: 'full', owner: true, hash: '', sv: 1 }; try { await getStore().addUser(user) } catch { user = await byEmail(email) } }
-    return user ? { role: user.role, id: user.id, name: user.name, email, user } : null
+    return user ? { role: user.role, publish: user.publish, testi: user.testi, id: user.id, name: user.name, email, user } : null
   }
   return fromCookie(renew, false)
 }
@@ -62,14 +62,14 @@ async function fromCookie(renew: boolean, onlyGuests: boolean): Promise<(Who & {
     // anche il link si rilegge ogni volta: revocarlo o farlo scadere butta fuori subito
     const l = (await getStore().links()).find(x => x.id === id); if (!l || String(l.sv) !== sv || l.exp < Date.now() || closed(l) || !(await vouched(l))) return null
     if (renew && Number(exp) < l.exp && Number(exp) - Date.now() < IDLE / 2) await start(l, Number(iat), l.exp, sid)
-    return { role: l.role, id: l.id, name: l.name, email: `${l.name} (link)`, guest: { exp: l.exp }, publish: l.publish, sid }
+    return { role: l.role, id: l.id, name: l.name, email: `${l.name} (link)`, guest: { exp: l.exp }, publish: l.publish, testi: l.testi, sid }
   }
   if (onlyGuests) return null
   // l'utente si rilegge ogni volta: se lo elimini o chiudi le sue sessioni, è fuori subito
   const user = (await getStore().users()).find(u => u.id === id)
   if (!user || String(user.sv) !== sv || closed(user)) return null
   if (renew && Number(exp) - Date.now() < IDLE / 2) await start(user, Number(iat), Infinity, sid)
-  return { role: user.role, id: user.id, name: user.name, email: user.email, user, sid }
+  return { role: user.role, publish: user.publish, testi: user.testi, id: user.id, name: user.name, email: user.email, user, sid }
 }
 /** Un link vale finché chi l'ha creato ha ancora accesso completo. */
 const vouched = async (l: GuestLink) => (await getStore().users()).some(u => u.id === l.byId && u.role === 'full')
@@ -211,7 +211,12 @@ export async function resetPassword(link: string, next: string) {
 }
 
 /* ---------- Account e utenti ---------- */
-const asRole = (r: unknown): User['role'] => r === 'full' || r === 'view' ? r : 'content'
+/** Un ruolo che non esiste vale il più stretto: mai più permessi di quelli chiesti. */
+const asRole = (r: unknown): Persona => PERSONE.find(x => x === r) ?? 'view'
+const NOMI: Record<Persona, string> = { full: 'Admin', design: 'Design', content: 'Contenuti', seo: 'SEO', view: 'Sola visione' }
+/** Ruolo e i due permessi a parte. L'Admin pubblica sempre, chi guarda mai. */
+const permessi = (b: any) => { const role = asRole(b.role); return { role, publish: role === 'full' || (role !== 'view' && b.publish !== false), testi: role === 'seo' && b.testi === true } }
+const detto = (p: ReturnType<typeof permessi>) => `${NOMI[p.role]}${p.testi ? ', anche i testi' : ''}${p.role === 'full' || p.role === 'view' ? '' : p.publish ? ', può pubblicare' : ', non pubblica'}`
 /** Per le azioni delicate non basta la sessione: si richiede la password. */
 async function confirm(u: User, pw: string) { if (accessOn()) return; await throttle(u.email, u.id); if (!(await checkPassword(pw, u.hash))) throw new AuthError('La password attuale non è corretta.', 403); await forgive(u.email, u.id) }
 /** Scrive solo se l'utente non è cambiato da quando ha fatto la richiesta: chi viene rimosso o disconnesso intanto non torna dentro. */
@@ -247,13 +252,13 @@ export async function account(u: User | undefined, action: string, b: any, host 
   }
   if (action === '2fa-off') { await confirm(u, String(b.current ?? '')); await revise(u, () => ({ totp: undefined, recovery: undefined, lastStep: undefined })); await s.log({ who: u.email, what: 'Verifica in due passaggi disattivata' }); return { ok: true } }
 
-  if (u.role !== 'full') throw new AuthError('Solo chi ha accesso completo gestisce gli utenti.', 403)
+  if (u.role !== 'full') throw new AuthError('Le persone le gestisce un Admin.', 403)
   if (action === 'link-add') {
     const why = linksReady(); if (why) throw new AuthError(why === 'access' ? 'Lo studio è dietro Cloudflare Access: per i link serve CMS_GUEST_HOST (vedi CMS.md).' : 'Imposta CMS_SECRET, lunga almeno 32 caratteri.', 400)
     const hours = Number(b.hours), name = String(b.name ?? '').trim().slice(0, 80); if (!name) throw new AuthError('Scrivi per chi è il link.', 422)
     if (!(hours >= 1 && hours <= 24 * 30)) throw new AuthError('La durata va da 1 ora a 30 giorni.', 422)
-    const code = token(32), role = b.role === 'content' ? 'content' as const : 'view' as const
-    const l: GuestLink = { id: `L${token(8)}`, hash: sha(code), name, role, publish: role === 'content' && !!b.publish, exp: Date.now() + hours * 36e5, once: !!b.once, sv: 1, by: u.name, byId: u.id, at: new Date().toISOString(), uses: 0 }
+    const code = token(32), { role, testi } = permessi(b); if (role === 'full') throw new AuthError('Con un link temporaneo non si diventa Admin.', 422)
+    const l: GuestLink = { id: `L${token(8)}`, hash: sha(code), name, role, publish: role !== 'view' && b.publish === true, testi, exp: Date.now() + hours * 36e5, once: !!b.once, sv: 1, by: u.name, byId: u.id, at: new Date().toISOString(), uses: 0 }
     for (const old of await s.links()) if (old.exp < Date.now() - 7 * 864e5) await s.deleteLink(old.id)
     await s.addLink(l); await s.log({ who: u.email, what: `Link temporaneo creato per ${name}` })
     return { url: `${guestOrigin(host)}#invito=${code}`, link: publicLink(l) }
@@ -266,8 +271,8 @@ export async function account(u: User | undefined, action: string, b: any, host 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AuthError('Controlla l\'indirizzo email.', 422)
     if (users.some(x => x.email === email)) throw new AuthError('Questo utente esiste già.', 422)
     const temp = accessOn() ? '' : token(12)
-    await s.addUser({ id: `u${token(6)}`, email, name: String(b.name ?? '').trim().slice(0, 80) || email.split('@')[0], role: asRole(b.role), hash: temp && await hashPassword(temp), sv: 1 })
-    await s.log({ who: u.email, what: `Utente aggiunto: ${email}` }); return temp ? { password: temp } : { ok: true }
+    await s.addUser({ id: `u${token(6)}`, email, name: String(b.name ?? '').trim().slice(0, 80) || email.split('@')[0], ...permessi(b), hash: temp && await hashPassword(temp), sv: 1 })
+    await s.log({ who: u.email, what: `Utente aggiunto: ${email}, ${detto(permessi(b))}` }); return temp ? { password: temp } : { ok: true }
   }
   const t = users.find(x => x.id === b.id)
   // il nome non dà permessi: basta la sessione. Il proprio lo cambia chiunque abbia l'accesso completo, quello del titolare solo lui
@@ -280,7 +285,7 @@ export async function account(u: User | undefined, action: string, b: any, host 
   // chiudere i dispositivi di un altro toglie e non dà niente: per un telefono perso conta la fretta
   if (action === 'user-sessions') { await s.updateUser(t.id, cur => ({ ...cur, sv: cur.sv + 1, out: [] })); await s.log({ who: u.email, what: `Dispositivi disconnessi: ${t.email}` }); return { ok: true } }
   await confirm(u, String(b.current ?? ''))
-  if (action === 'user-role') { const role = asRole(b.role); await s.updateUser(t.id, cur => ({ ...cur, role })); if (role !== 'full') await dropLinks(t.id); if (role === 'view') await dropPlans(t.id); await s.log({ who: u.email, what: `Permessi di ${t.email}: ${{ full: 'accesso completo', content: 'solo contenuti', view: 'sola visione' }[role]}` }); return { ok: true } }
+  if (action === 'user-role') { const p = permessi(b); await s.updateUser(t.id, cur => ({ ...cur, ...p })); if (p.role !== 'full') await dropLinks(t.id); if (!p.publish) await dropPlans(t.id); await s.log({ who: u.email, what: `Permessi di ${t.email}: ${detto(p)}` }); return { ok: true } }
   if (action === 'user-reset') { const temp = token(12), hash = await hashPassword(temp); await s.updateUser(t.id, cur => ({ ...cur, hash, sv: cur.sv + 1, totp: undefined, recovery: undefined, lastStep: undefined, out: [], reset: undefined })); await dropLinks(t.id); await s.log({ who: u.email, what: `Password reimpostata: ${t.email}` }); return { password: temp } }
   if (action === 'user-remove') { await s.deleteUser(t.id); await dropLinks(t.id); await dropPlans(t.id); await s.log({ who: u.email, what: `Utente rimosso: ${t.email}` }); return { ok: true } }
   throw new AuthError('Azione sconosciuta.', 404)

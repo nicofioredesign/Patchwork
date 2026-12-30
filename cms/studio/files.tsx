@@ -10,7 +10,7 @@ import { useTree } from './keys.tsx'
 import { immagini, type Uso } from '../core/images.ts'
 import { AltEdit } from './alt.tsx'
 import { dragProps } from './left.tsx'
-import { studio, useStudio } from './state.ts'
+import { scrive, studio, useStudio } from './state.ts'
 
 const kb = (n: number) => n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`, ALL = '*', NONE = '-', pad = (d: number) => 8 + d * 20
 const KIND = { image: 'Immagini', video: 'Video', font: 'Font', file: 'Altri file' }, saved = () => { try { return localStorage.getItem('cms-files') === 'list' } catch { return false } }
@@ -39,16 +39,17 @@ function Dove({ usi }: { usi: Uso[] }) {
 /** Un file nella colonna di destra: lo stesso dettaglio da File e da Immagini. vai = il file che prende il suo posto, null se non c'è più. */
 export function FileDetail({ one, vai }: { one: Asset; vai: (id: string | null) => void }) {
   const doc = useStudio().doc!, flat = folderList(doc), uses = usesAsset(doc, one.url), known = flat.some(n => n.folder.id === one.folder), foto = useMemo(() => one.type === 'image' ? immagini(doc).find(f => f.a.id === one.id || f.misure.some(m => m.id === one.id)) : undefined, [doc, one.id])
+  const libero = scrive(studio.s)
   const cambia = async (file: File) => { const [a] = await studio.upload([file], one.folder); if (!a) return; if (a.type !== 'image') return studio.toast('Serve un\'immagine.', true); if (studio.run([foto!.a, ...foto!.misure].map(x => ({ op: 'asset.replace' as const, id: x.id, by: a.id })))) { studio.toast(`Sostituita ${foto!.usi.length === 1 ? 'in un posto' : `in ${foto!.usi.length} posti`}. Quella di prima resta nei file.`); vai(a.id) } }
   return <>
     <div className="sec">{(one.type === 'image' || one.poster) && <img className="fi-big" src={thumb(one)} alt="" />}<p className="help">{kb(one.size)}{one.from ? ` (era ${kb(one.from)})` : ''}{one.width ? `, ${one.width} × ${one.height}` : ''}{one.variants?.length ? `, ${one.variants.length} versioni più piccole` : ''}{one.fallback ? ', con MP4 di riserva' : ''}.{one.type === 'font' ? ' Lo trovi tra i font dello Stile.' : one.type !== 'image' && !uses ? ' Non è usato in nessuna pagina.' : ''}{one.type === 'image' && one.size > 5e5 ? ' È pesante: sostituiscila con una più leggera.' : ''}</p>
-      {foto && <label className="btn"><Replace size={13} />Sostituisci{foto.usi.length > 1 ? ' ovunque' : ''}<input type="file" accept="image/*" hidden onChange={e => { const x = e.target.files?.[0]; e.target.value = ''; if (x) cambia(x) }} /></label>}</div>
+      {foto && libero && <label className="btn"><Replace size={13} />Sostituisci{foto.usi.length > 1 ? ' ovunque' : ''}<input type="file" accept="image/*" hidden onChange={e => { const x = e.target.files?.[0]; e.target.value = ''; if (x) cambia(x) }} /></label>}</div>
     {one.type === 'image' && <div className="sec"><Row label="Testo alternativo" stack help="Vale in ogni punto del sito in cui compare questa foto."><AltEdit a={one} /></Row>{!one.deco && foto && (n => n > 0 && <p className="help">{n === 1 ? 'Un posto ha un testo suo' : `${n} posti hanno un testo loro`}: lì vale quello.</p>)(foto.usi.filter(u => u.alt).length)}</div>}
     {foto && <div className="sec"><h3>Dove compare</h3><Dove usi={foto.usi} /></div>}
-    {one.type === 'image' && <div className="sec"><Focus url={one.url} open /></div>}
-    <div className="sec"><Row label="Nome" stack><Txt label="Nome del file" commit value={one.name} onChange={v => v.trim() && studio.run([{ op: 'asset.update', id: one.id, name: v.trim() }])} /></Row>
+    {one.type === 'image' && libero && <div className="sec"><Focus url={one.url} open /></div>}
+    {libero && <><div className="sec"><Row label="Nome" stack><Txt label="Nome del file" commit value={one.name} onChange={v => v.trim() && studio.run([{ op: 'asset.update', id: one.id, name: v.trim() }])} /></Row>
       {flat.length > 0 && <Row label="Cartella" stack><Sel label="Cartella" value={known ? one.folder! : ''} onChange={v => moveFiles([one.id], v)} options={[{ value: '', label: 'Senza cartella' }, ...flat.map(n => ({ value: n.folder.id, label: `${'\u2003'.repeat(n.depth)}${n.folder.name}` }))]} /></Row>}</div>
-    <div className="sec"><button className="btn" disabled={uses > 0} title={uses ? 'Prima toglilo dalle pagine' : ''} onClick={() => { if (studio.run([{ op: 'asset.delete', id: one.id }])) { vai(null); studio.toast('1 file tolto dalla libreria. ⌘Z per annullare.') } }}><Trash2 size={13} />Togli dalla libreria</button></div>
+    <div className="sec"><button className="btn" disabled={uses > 0} title={uses ? 'Prima toglilo dalle pagine' : ''} onClick={() => { if (studio.run([{ op: 'asset.delete', id: one.id }])) { vai(null); studio.toast('1 file tolto dalla libreria. ⌘Z per annullare.') } }}><Trash2 size={13} />Togli dalla libreria</button></div></>}
   </>
 }
 export function Files() {

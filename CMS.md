@@ -185,12 +185,16 @@ Serve `withCms()` in `next.config.ts` (lo aggiunge l'installer). Usa solo rewrit
 
 | Chi | Come entra | Cosa può fare |
 | --- | --- | --- |
-| Accesso completo | Email, password, codice dal telefono | Tutto |
-| Solo contenuti | Email, password, codice dal telefono | Testi (grassetto, corsivo, link), immagini, link, SEO, pubblicazione. Non il design |
+| Admin | Email, password, codice dal telefono | Tutto: anche persone, dominio, codici di tracciamento, statistiche, banner, codice HTML e backup. Il titolare è sempre Admin |
+| Design | Email, password, codice dal telefono | Aspetto, pagine, componenti, contenuti, indirizzi e SEO. Non ciò che resta agli Admin |
+| Contenuti | Email, password, codice dal telefono | Testi (grassetto, corsivo, link), voci, immagini, contatti, titolo e descrizione della pagina per Google. Non il design, gli indirizzi, le impostazioni |
+| SEO | Email, password, codice dal telefono | Titoli e descrizioni, indirizzi e reindirizzamenti, testi alternativi, dati per Google e per le AI, sitemap e robots, statistiche complete. Testi e immagini della pagina solo con **Può modificare i testi** |
 | Sola visione | Email, password, codice dal telefono | Guarda la bozza. Il server rifiuta ogni modifica |
-| Ospite | Link temporaneo | Sola visione o solo contenuti, fino alla scadenza. Pubblica solo se lo permetti |
+| Ospite | Link temporaneo | Il ruolo che scegli, mai Admin, fino alla scadenza. Pubblica solo se lo permetti, non vede le statistiche |
 | AI (MCP) | `CMS_TOKEN` | Tutto in bozza. Non inserisce HTML, non ripristina, non vede gli utenti, non pubblica (salvo `CMS_AI_PUBLISH=1`) |
 
+- **Può pubblicare** è un permesso a parte, su ogni persona e su ogni link: senza, le modifiche restano in bozza. L'Admin pubblica sempre, chi ha la sola visione mai. Un cambio di permessi vale subito, anche per chi è già dentro.
+- Ogni ruolo vede nello studio solo le sue icone.
 - I limiti li applica il server, confrontando il sito prima e dopo ogni modifica. Prima di salvare controlla anche tutto il documento: id, indirizzi, tipi dei campi e proprietà animabili.
 - Password con scrypt (parametri OWASP), verifica in due passaggi con app e codici di riserva, blocco dopo 8 tentativi in 15 minuti. Un browser da cui sei già entrato ha un conteggio suo, così chi prova a caso non può chiuderti fuori. Per attivare la verifica in due passaggi serve la password.
 - Cookie `__Host-`, HttpOnly, Secure, SameSite=Strict: vale solo sul sottodominio, non è leggibile da JavaScript, scade dopo 24 ore senza uso e comunque dopo 14 giorni. Esci chiude la sessione anche sul server. Eliminare un utente o cambiare password chiude subito tutte le sue.
@@ -204,7 +208,7 @@ Serve `withCms()` in `next.config.ts` (lo aggiunge l'installer). Usa solo rewrit
 - Tabelle Supabase senza policy: dal browser non si legge niente, passa tutto dal server.
 - In Account e accessi, **Persone** elenca gli account: clicca il nome per cambiare nome e permessi, disconnettere i suoi dispositivi, dargli una nuova password, vedere cosa ha fatto o togliergli l'accesso.
 - In Account e accessi, Attività trovi il registro di accessi, link, pubblicazioni e persone.
-- Il blocco Codice inserisce HTML vero nel sito: lo può usare solo chi ha accesso completo. Incolla solo codice di cui ti fidi.
+- Il blocco Codice inserisce HTML vero nel sito: lo può inserire solo un Admin. Incolla solo codice di cui ti fidi.
 
 - **Password dimenticata**: il link nell'email vale 30 minuti e una volta sola. La pagina risponde sempre allo stesso modo, così nessuno scopre quali email hanno un account. Cambiare password chiude tutte le sessioni e non salta la verifica in due passaggi.
 
@@ -452,7 +456,7 @@ Impostazioni, Google e Pixel. Incolla il codice o tutto lo script: resta solo l'
 - **Aspetto del banner**: posizione, colori della palette, forma dei pulsanti, font, misure, ombra e testi per ogni lingua, con l'anteprima nella pagina. Rifiuta resta sempre uguale ad Accetta e nessuna casella parte spuntata.
 - **Per ogni pagina**, nel pannello SEO: se è indicizzata, dati strutturati, velocità e risultati di ricerca, ognuno con il suo strumento di Google. E l'evento da segnare all'apertura, per esempio la richiesta di preventivo sulla pagina di ringraziamento.
 
-Questi codici li può impostare solo chi ha accesso completo: né l'AI né chi modifica i contenuti. Informativa e testi falli controllare a chi segue la privacy.
+Questi codici li può impostare solo un Admin: né l'AI né gli altri ruoli. Informativa e testi falli controllare a chi segue la privacy.
 
 ## Dashboard e statistiche
 
@@ -472,7 +476,7 @@ Dicono come viene usato il sito, senza servizi esterni. Il pannello ha Panoramic
 - **Arrivi, non visitatori**: senza riconoscere le persone, chi torna conta di nuovo. Chi blocca gli script non si vede. 
 - **Le tue visite non contano**: chi apre lo studio riceve un segno nel browser (`cms-mio`, senza dati), valido anche sul sito se lo studio è su `cms.nomedominio.it`. Per il telefono basta aprire lo studio una volta da lì. Si spegne da Raccolta. Con lo studio su un dominio diverso dal sito non funziona.
 - **Chi cambia idea** dal link `#cookie` perde il codice nel browser e, sul server, le visite già arrivate.
-- **Permessi**: chi ha il ruolo Contenuti riceve dal server solo cinque numeri e una frase. Ospiti e sola visione, niente. L'AI legge le somme e gestisce gli obiettivi, ma non può cambiare cosa si raccoglie né il banner.
+- **Permessi**: Admin e SEO le vedono intere. Gli altri ruoli ricevono dal server solo cinque numeri e una frase, gli ospiti niente. L'AI legge le somme e gestisce gli obiettivi, ma non può cambiare cosa si raccoglie né il banner.
 - **Moduli**: si riconoscono da soli. `data-cms-form="preventivo"` sul `<form>` dà il nome. `data-cms-done` sul messaggio di conferma dice che l'invio è riuscito: senza, si contano i tentativi e il pannello lo scrive. Di Typeform, Tally, Jotform e Google Forms si vede solo quante volte compaiono.
 - **Consenso chiesto da un altro servizio**: quando la persona risponde, avvisa la pagina con `dispatchEvent(new CustomEvent('cms-consent', { detail: { stats: true, ads: false } }))`.
 - **Quanto scrive**: circa 10 contatori per pagina vista, in una sola istruzione. Il piano gratuito di Cloudflare D1 permette 100.000 righe scritte al giorno e oltre blocca tutto il database, studio compreso. Per questo le statistiche si fermano da sole a 70.000, circa 7.000 pagine viste al giorno, e il pannello lo dice. Con il piano a pagamento imposta `CMS_STATS_MAX=0` per togliere il limite. Su Supabase conta lo spazio: circa 150 byte per contatore, e i contatori uguali dello stesso giorno si sommano.

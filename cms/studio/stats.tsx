@@ -25,7 +25,7 @@ type View = (typeof VIEWS)[number][0]; let last: View = 'all'
 const TINT = { m: 1, d: 2, t: 3 } as const, DEVS = ['m', 'd', 't'] as const
 
 export function Stats() {
-  const { role, span, lock, doc, schema } = useStudio(), [at, setView] = useState<View>(last), view = lock && at === 'setup' ? 'all' : at, { r, err, again } = useReport(), full = role === 'full', go = (v: View) => { last = v; setView(v); if (v === 'client' && span.dev) put({ dev: '' }) }, s = doc!.site.stats
+  const { role, span, lock, doc, schema } = useStudio(), [at, setView] = useState<View>(last), view = lock && at === 'setup' ? 'all' : at, { r, err, again } = useReport(), full = role === 'full' || role === 'seo', go = (v: View) => { last = v; setView(v); if (v === 'client' && span.dev) put({ dev: '' }) }, s = doc!.site.stats
   const put = (p: Partial<typeof span>) => studio.set({ span: { ...span, ...p } })
   const days = <Sel label="Periodo" value={String(span.days)} onChange={v => put({ days: +v })} options={DAYS.map(([v, label]) => ({ value: String(v), label }))} />
   const body = err ? <div className="empty"><p>{err}</p><button className="btn" onClick={again}>Riprova</button></div> : !r ? <div className="empty"><p role="status">Leggo i numeri…</p></div>

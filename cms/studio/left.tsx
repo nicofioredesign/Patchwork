@@ -18,7 +18,7 @@ import { panelOf, Tabs, useTree } from './keys.tsx'
 import { Destra, Riga } from './destra.tsx'
 import { Grip, useDrag, type Spot } from './drag.tsx'
 import { moveTo } from '../core/arrange.ts'
-import { studio, unione, useStudio, type Panel } from './state.ts'
+import { apre, cura, scrive, studio, unione, useStudio, type Panel } from './state.ts'
 import { doppioni } from '../core/typography.ts'
 
 // i pannelli che non servono subito si scaricano alla prima apertura: con un modulo spento non si scaricano mai
@@ -134,8 +134,8 @@ function Pages() {
     <h3 className="pgs-h">Pagine statiche{!lock && <button className="ic" title="Nuova pagina" aria-label="Nuova pagina" onClick={() => nuova()}><Plus size={14} /></button>}</h3>
     <div className="pgs" {...keys} {...dnd.box} aria-label="Pagine statiche">{tree.map(n => line(n, 0, []))}</div>{dnd.ghost}
     {!lock && <div className="sec"><p className="help">Trascina una pagina sopra un'altra per farne una sottopagina, o tra due per riordinarle. Il vecchio indirizzo porta da solo al nuovo.</p></div>}
-    <CollectionPages /><Comuni /><UtilityPages />
-    {(!lock || via > 0) && <><h3 className="pgs-h">Vecchi indirizzi</h3><div className="rows pgs-r"><Riga id="vecchi" icona={<Signpost size={14} />} nome="Reindirizzamenti" sotto={via ? `${via} ${via === 1 ? 'indirizzo porta' : 'indirizzi portano'} a una pagina` : 'Nessuno, per ora'} /></div></>}
+    <CollectionPages />{scrive(studio.s) && <Comuni />}<UtilityPages />
+    {(cura(studio.s) || via > 0) && <><h3 className="pgs-h">Vecchi indirizzi</h3><div className="rows pgs-r"><Riga id="vecchi" icona={<Signpost size={14} />} nome="Reindirizzamenti" sotto={via ? `${via} ${via === 1 ? 'indirizzo porta' : 'indirizzi portano'} a una pagina` : 'Nessuno, per ora'} /></div></>}
     {scelta?.startsWith('nuova/') && !lock && <Destra id={scelta} titolo={scelta === 'nuova/' ? 'Nuova pagina' : 'Nuova sottopagina'} chiudi={() => studio.scegli(null)}><NewPage parent={scelta.slice(6)} origin={origin} /></Destra>}
     {scelta === 'vecchi' && <Destra id="vecchi" titolo="Vecchi indirizzi" chiudi={() => studio.scegli(null)}><Redirects origin={origin} /></Destra>}
   </>
@@ -146,8 +146,8 @@ function CollectionPages() {
   if (!allowed(doc, 'collections')) return null
   return <><h3 className="pgs-h">Pagine di collezione{!lock && <button className="ic" title="Nuova collezione" aria-label="Nuova collezione" onClick={() => studio.openItem('nuova')}><Plus size={14} /></button>}</h3>
     <div className="pgs">{list.map(c => { const t = templateOf(doc, c.id), live = c.items.filter(i => !i.draft).length; return <div className="pg" key={c.id} data-on={(t && view.kind === 'page' && view.id === t.id) || undefined}><i className="tw" />
-      <button className="grow" title={t ? 'Apri la pagina modello' : 'Manca la pagina modello'} onClick={() => { if (t) return vai(t.id); if (lock) return studio.openItem(c.id); const p = templatePage(doc, c); if (studio.run([{ op: 'page.create', page: p }])) studio.open({ kind: 'page', id: p.id }) }}><LayoutTemplate size={14} /><span>{c.name}<small>{t ? `${c.slug}/…, ${live} ${live === 1 ? 'pagina online' : 'pagine online'}` : 'Senza pagina modello: clic per crearla'}</small></span></button>
-      <button className="ic" title={`Aggiungi ${c.singular.toLowerCase()}`} aria-label={`Aggiungi una voce a ${c.name}`} onClick={() => askItem(c)}><Plus size={14} /></button><button className="ic" title="Voci e campi" aria-label={`Apri ${c.name}`} onClick={() => studio.openItem(c.id)}><Database size={13} /></button></div> })}
+      <button className="grow" title={t ? 'Apri la pagina modello' : 'Manca la pagina modello'} onClick={() => { if (t) return vai(t.id); if (lock) return apre(studio.s, 'collections') && studio.openItem(c.id); const p = templatePage(doc, c); if (studio.run([{ op: 'page.create', page: p }])) studio.open({ kind: 'page', id: p.id }) }}><LayoutTemplate size={14} /><span>{c.name}<small>{t ? `${c.slug}/…, ${live} ${live === 1 ? 'pagina online' : 'pagine online'}` : 'Senza pagina modello: clic per crearla'}</small></span></button>
+      {scrive(studio.s) && <><button className="ic" title={`Aggiungi ${c.singular.toLowerCase()}`} aria-label={`Aggiungi una voce a ${c.name}`} onClick={() => askItem(c)}><Plus size={14} /></button><button className="ic" title="Voci e campi" aria-label={`Apri ${c.name}`} onClick={() => studio.openItem(c.id)}><Database size={13} /></button></>}</div> })}
       {!list.length && <p className="help pgs-n">Articoli, progetti, prodotti: disegni una pagina sola e ogni voce la riempie.</p>}</div></>
 }
 /** Menu, contatti e dati comuni: li trova l'import, si vedono in ogni pagina e si cambiano una volta sola. */
@@ -183,7 +183,7 @@ function NewPage({ parent, origin }: { parent: string; origin: string }) {
 }
 /** Gli indirizzi che non esistono più e la pagina a cui portano: quelli nati spostando una pagina e quelli del sito di prima. */
 function Redirects({ origin, a: to }: { origin: string; /** solo quelli che portano a questa pagina */ a?: CmsPage }) {
-  const { doc: d, lock } = useStudio(), doc = d!, [from, setFrom] = useState(''), [dest, setDest] = useState(to?.id ?? doc.pages[0].id), l = doc.redirects.filter(r => !to || r.to === to.slug), name = (s: string) => doc.pages.find(p => p.slug === s)?.title ?? s
+  const { doc: d } = useStudio(), lock = !cura(studio.s), doc = d!, [from, setFrom] = useState(''), [dest, setDest] = useState(to?.id ?? doc.pages[0].id), l = doc.redirects.filter(r => !to || r.to === to.slug), name = (s: string) => doc.pages.find(p => p.slug === s)?.title ?? s
   const add = () => { const p = to ?? doc.pages.find(x => x.id === dest); if (p && studio.run([{ op: 'redirect.set', from, to: p.slug }])) setFrom('') }
   return <><div className={to ? 'via' : 'sec'}>{!to && <p className="help">Se cambi l'indirizzo di una pagina, quello vecchio finisce qui da solo: chi lo apre arriva alla pagina giusta. Puoi aggiungere anche gli indirizzi del sito di prima.</p>}
       {l.map(r => <div className="made" key={r.from}><span className="grow1"><span className="mono">{r.from}</span>{!to && <small>porta a {name(r.to)}</small>}</span>{!lock && <button className="ic" title="Togli" aria-label={`Togli ${r.from}`} onClick={() => studio.run([{ op: 'redirect.set', from: r.from, to: null }])}><X size={13} /></button>}</div>)}</div>
@@ -197,13 +197,13 @@ export function VecchiQui({ p }: { p: CmsPage }) {
 }
 /** Nome, posizione e indirizzo di una pagina: gli stessi campi nell'elenco delle pagine e nella colonna di destra. */
 export function PageAddress({ p }: { p: CmsPage }) {
-  const doc = useStudio().doc!, origin = doc.site.url.replace(/^https?:\/\/|\/$/g, ''), kids = descendants(doc, p), home = p.slug === '/', base = parentPath(p.slug) ?? '', n = `${kids.length} ${kids.length === 1 ? 'sottopagina' : 'sottopagine'}`
+  const { doc: d, lock } = useStudio(), doc = d!, origin = doc.site.url.replace(/^https?:\/\/|\/$/g, ''), kids = descendants(doc, p), home = p.slug === '/', base = parentPath(p.slug) ?? '', n = `${kids.length} ${kids.length === 1 ? 'sottopagina' : 'sottopagine'}`
   return <>
-    <Row label="Nome" stack><Txt label="Nome della pagina" value={p.title} onChange={title => studio.run([{ op: 'page.update', id: p.id, title }], p.id + 't')} /></Row>
+    {!lock && <Row label="Nome" stack><Txt label="Nome della pagina" value={p.title} onChange={title => studio.run([{ op: 'page.update', id: p.id, title }], p.id + 't')} /></Row>}
     {home ? <p className="help">È la pagina iniziale: il suo indirizzo è {origin}.</p> : <>
-      <Row label="Dove sta" stack><Sel label="Dove sta" value={parentOf(doc, p)?.id ?? ''} onChange={v => studio.run([{ op: 'page.nest', id: p.id, parentId: v || null }])} options={placeOptions(doc, p)} /></Row>
+      {!lock && <Row label="Dove sta" stack><Sel label="Dove sta" value={parentOf(doc, p)?.id ?? ''} onChange={v => studio.run([{ op: 'page.nest', id: p.id, parentId: v || null }])} options={placeOptions(doc, p)} /></Row>}
       <Row label="Indirizzo" stack><Txt label="Indirizzo" commit value={segment(p.slug)} onChange={v => { const s = slugOf(v); if (s) studio.run([{ op: 'page.update', id: p.id, slug: `${base}/${s}` }]) }} /></Row><p className="url">{origin}{base}/<b>{segment(p.slug)}</b></p>
-      {kids.length > 0 && <p className="help">Se cambi indirizzo o posizione, {kids.length === 1 ? 'la sottopagina la segue' : `le ${n} la seguono`}.</p>}</>}
+      {kids.length > 0 && <p className="help">Se cambi indirizzo{!lock && ' o posizione'}, {kids.length === 1 ? 'la sottopagina la segue' : `le ${n} la seguono`}.</p>}</>}
   </>
 }
 /** Quello che si fa con una pagina intera. */

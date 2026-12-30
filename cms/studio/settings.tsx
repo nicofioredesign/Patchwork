@@ -11,22 +11,22 @@ import { studio, useStudio } from './state.ts'
 const TABS: [Tab, string, LucideIcon, boolean][] = [['site', 'Sito', Globe, true], ['modules', 'Moduli', Blocks, true], ['track', 'Google e Pixel', ChartNoAxesColumn, true], ['media', 'Immagini e video', ImageIcon, true], ['domain', 'Hosting e dominio', Waypoints, true], ['backup', 'Backup', Archive, true], ['ai', 'AI e MCP', Bot, true], ['keys', 'Scorciatoie', Keyboard, false]]
 
 export function Settings() {
-  const { lock, scelta, sel } = useStudio(), tabs = TABS.filter(t => !lock || !t[3]), cur = tabs.find(t => t[0] === scelta)?.[0] ?? tabs[0][0]
+  const s = useStudio(), { scelta, sel } = s, tabs = TABS.filter(t => !t[3] || (s.role === 'seo' ? t[0] === 'site' : !s.lock && (s.role === 'full' || (s.role === 'design' && ['site', 'media'].includes(t[0]))))), cur = tabs.find(t => t[0] === scelta)?.[0] ?? tabs[0][0]
   const P = { track: TrackSettings, site: Site, modules: Modules, media: Media, domain: Hosting, backup: Backup, ai: Ai, keys: Keys }[cur]
   return <section className="settings coll" aria-label="Impostazioni"><nav><h2>Impostazioni</h2>{tabs.map(([t, l, I]) => <button key={t} aria-current={(t === cur && !sel) || undefined} onClick={() => studio.scegli(t)}><I size={15} /><span>{l}</span></button>)}</nav><Destra id={cur} titolo={tabs.find(t => t[0] === cur)![1]}><P /></Destra></section>
 }
 
 function Site() {
-  const { doc, storage } = useStudio(), site = doc!.site, put = (s: Partial<CmsDoc['site']>, k: string) => studio.run([{ op: 'site.update', site: s }], 'site' + k)
+  const { doc, storage, role } = useStudio(), seo = role === 'seo', site = doc!.site, put = (s: Partial<CmsDoc['site']>, k: string) => studio.run([{ op: 'site.update', site: s }], 'site' + k)
   return <div className="sec form">
-    <Row label="Nome" stack><Txt label="Nome del sito" value={site.name} onChange={name => put({ name }, 'n')} /></Row>
-    <Row label="Dominio pubblico" stack help="Serve per sitemap, canonical e condivisione."><Txt label="Dominio" commit value={site.url} onChange={url => put({ url: /^https?:\/\//.test(url) ? url : 'https://' + url }, 'u')} /></Row>
-    <Row label="Lingua" stack help="Codice a due lettere, es. it."><Txt label="Lingua" commit value={site.lang} onChange={lang => put({ lang }, 'l')} /></Row>
+    {!seo && <><Row label="Nome" stack><Txt label="Nome del sito" value={site.name} onChange={name => put({ name }, 'n')} /></Row>
+    {role === 'full' && <Row label="Dominio pubblico" stack help="Serve per sitemap, canonical e condivisione."><Txt label="Dominio" commit value={site.url} onChange={url => put({ url: /^https?:\/\//.test(url) ? url : 'https://' + url }, 'u')} /></Row>}
+    <Row label="Lingua" stack help="Codice a due lettere, es. it."><Txt label="Lingua" commit value={site.lang} onChange={lang => put({ lang }, 'l')} /></Row></>}
     <Row label="Modello dei titoli" stack help="%s diventa il nome della pagina."><Txt label="Modello dei titoli" value={site.titleTemplate} onChange={titleTemplate => put({ titleTemplate }, 't')} /></Row>
     <Row label="Descrizione di riserva" stack><Txt label="Descrizione di riserva" area value={site.description} onChange={description => put({ description }, 'd')} /></Row>
-    <Row label="Favicon" stack help="SVG, oppure PNG quadrato da almeno 180 px."><FilePick intera kind="image" value={site.favicon ?? ''} onPick={favicon => put({ favicon }, 'f')} /></Row>
+    {!seo && <Row label="Favicon" stack help="SVG, oppure PNG quadrato da almeno 180 px."><FilePick intera kind="image" value={site.favicon ?? ''} onPick={favicon => put({ favicon }, 'f')} /></Row>}
     <Row label="Immagine di condivisione di riserva" stack><FilePick kind="image" value={site.image ?? ''} onPick={image => put({ image }, 'i')} /></Row>
-    {storage === 'file' && <><Check label="Mostra l'indicatore di Next.js in sviluppo" value={!!site.devBadge} onChange={devBadge => put({ devBadge }, 'b')} /><p className="help">È il tondo in basso a sinistra. Chi visita il sito non lo vede mai. Cambia al prossimo avvio di npm run dev.</p></>}
+    {storage === 'file' && role === 'full' && <><Check label="Mostra l'indicatore di Next.js in sviluppo" value={!!site.devBadge} onChange={devBadge => put({ devBadge }, 'b')} /><p className="help">È il tondo in basso a sinistra. Chi visita il sito non lo vede mai. Cambia al prossimo avvio di npm run dev.</p></>}
   </div>
 }
 /** Meno cose sullo schermo: ogni sito mostra solo gli strumenti che gli servono. */

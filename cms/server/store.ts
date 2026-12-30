@@ -1,11 +1,12 @@
 import type { Day, Row, Totals, Visit } from '../core/stats.ts'
 import type { CmsDoc } from '../core/types.ts'
 import { apply, type Plan } from '../core/publish.ts'
+import type { Persona } from '../core/guard.ts'
 import { bindings, building, hosting } from './hosting.ts'
 
-export interface User { id: string; email: string; name: string; role: 'full' | 'content' | 'view'; hash: string; /** aumenta quando si chiudono tutte le sessioni */ sv: number; owner?: boolean; envMark?: string; totp?: string; lastStep?: number; recovery?: string[]; lastLogin?: string; /** recupero password: impronta del codice e scadenza */ reset?: { h: string; exp: number }; /** sessioni chiuse con Esci, fino alla loro scadenza naturale */ out?: [string, number][]; /** cresce a ogni modifica della riga */ v?: number }
+export interface User { id: string; email: string; name: string; role: Persona; /** false = le modifiche restano in bozza */ publish?: boolean; /** solo SEO: può cambiare anche i testi */ testi?: boolean; hash: string; /** aumenta quando si chiudono tutte le sessioni */ sv: number; owner?: boolean; envMark?: string; totp?: string; lastStep?: number; recovery?: string[]; lastLogin?: string; /** recupero password: impronta del codice e scadenza */ reset?: { h: string; exp: number }; /** sessioni chiuse con Esci, fino alla loro scadenza naturale */ out?: [string, number][]; /** cresce a ogni modifica della riga */ v?: number }
 /** Un accesso a tempo. Si salva solo l'impronta del codice: chi legge l'archivio non può ricavare il link. */
-export interface GuestLink { id: string; hash: string; name: string; role: 'view' | 'content'; publish: boolean; exp: number; once: boolean; sv: number; by: string; at: string; uses: number; lastUse?: string; /** chi l'ha creato: se perde l'accesso completo, il link smette di valere */ byId?: string; out?: [string, number][]; v?: number }
+export interface GuestLink { id: string; hash: string; name: string; role: Exclude<Persona, 'full'>; publish: boolean; testi?: boolean; exp: number; once: boolean; sv: number; by: string; at: string; uses: number; lastUse?: string; /** chi l'ha creato: se perde l'accesso completo, il link smette di valere */ byId?: string; out?: [string, number][]; v?: number }
 /** Chi ha lo studio aperto adesso e cosa sta guardando. Dura pochi secondi, non è un registro. */
 export interface Presence { tab: string; who: string; name: string; at: number; view: string; sel: string; inner: string; path: string; writing: boolean }
 export interface LogEntry { at?: string; who: string; what: string }

@@ -3,7 +3,7 @@ import type { Barrier } from '../runtime/access.ts'
 import { copy } from './common.ts'
 import { hexOf } from './color.tsx'
 import { Destra } from './destra.tsx'
-import { studio, useStudio } from './state.ts'
+import { disegna, studio, useStudio } from './state.ts'
 
 /** Cosa non va, perché conta, come si sistema. */
 const DICE: Record<Barrier['kind'], [uno: string, tanti: (n: number) => string, perche: string, come: string]> = {
@@ -35,7 +35,7 @@ export function Accessibile() {
 }
 
 function Dettaglio({ b }: { b: Barrier }) {
-  const { doc, lock, role, checking } = useStudio(), [, , perche, come] = DICE[b.kind], c = b.colors, free = role === 'full' && !lock, t = c && doc!.tokens.find(x => x.kind === 'color' && hexOf(x.value).toLowerCase() === c.fg)
+  const { doc, lock, role, checking } = useStudio(), [, , perche, come] = DICE[b.kind], c = b.colors, free = disegna({ role }) && !lock, t = c && doc!.tokens.find(x => x.kind === 'color' && hexOf(x.value).toLowerCase() === c.fg)
   const chiedi = `${nome(b)} (accessibilità, WCAG 2.2 AA).${c ? ` Testo ${c.fg} su ${c.bg}: contrasto ${c.ratio} a 1, ne serve ${c.need}. Il colore più vicino che va bene è ${c.fix}.` : ` ${come}`} Non cambiare altro dell'aspetto.\n${b.at.slice(0, 12).map(a => `- "${a.text}": ${a.html}`).join('\n')}`
   return <Destra id={id(b)} titolo={nome(b)} sotto="Accessibilità" chiudi={() => studio.scegli(null)}>
     <div className="sec"><p className="help">{perche}</p>{come && <p>{come}</p>}</div>

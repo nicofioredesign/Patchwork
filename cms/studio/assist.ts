@@ -30,7 +30,7 @@ export async function askAssistant(text: string) {
       const before = studio.s.doc!, d = new Draft(before, studio.s.schema)
       if (name === 'read') { if (input?.tool === 'audit') { show('Controlla il sito'); return { content: cut(report(before, studio.s.schema)) } } if (input?.tool === 'get_stats') { show('Legge le statistiche'); const i = input.input ?? {}, r = await studio.api.stats?.([1, 7, 30, 90, 365].includes(i.days) ? i.days : 30, ['d', 't', 'm'].includes(i.device) ? i.device : ''); if (!r) throw new Error('Qui le statistiche non ci sono.'); return { content: cut(digest(before, studio.s.schema, r)) } } const t = toolOf(input?.tool); if (!t.read) throw new Error(`${t.name} modifica: usa do.`); show(t.say); return { content: cut(use(t.name, input.input, d)) } }
       if (name !== 'do') throw new Error('Ci sono solo read e do.')
-      const steps = input?.steps as Step[], out = runSteps(steps, d), no = guard(before, d.doc, 'ai') ?? (studio.s.lock ? guard(before, d.doc, 'content') : null); if (no) throw new Error(no)
+      const steps = input?.steps as Step[], out = runSteps(steps, d), no = guard(before, d.doc, 'ai') ?? studio.vieta(before, d.doc); if (no) throw new Error(no)
       if (d.ops.length) { if (!studio.run(d.ops, key)) throw new Error('La modifica non è stata accettata.'); set({ mark: studio.s.undo.at(-1) }) }
       steps.forEach((s, i) => {
         const t = toolOf(s.tool), r = out[i] as any; if (t.read) return

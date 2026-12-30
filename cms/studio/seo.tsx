@@ -12,7 +12,7 @@ import { Check, FilePick, Row, Sel, Switch, Txt } from './fields.tsx'
 import { openSettings } from './common.ts'
 import { PageOnGoogle } from './track.tsx'
 import { Tabs } from './keys.tsx'
-import { studio, useStudio } from './state.ts'
+import { apre, cura, scrive, studio, useStudio } from './state.ts'
 
 type Tab = 'page' | 'answers' | 'ai' | 'files'
 let last: 'page' | 'answers' = 'page'
@@ -20,7 +20,7 @@ const copy = (t: string) => navigator.clipboard?.writeText(t).then(() => studio.
 
 /** A sinistra le pagine, con quello che manca, e ciò che vale per tutto il sito. A destra i campi. */
 export function SeoPanel() {
-  const { doc: d, lock, locale, view, scelta, sel } = useStudio(), doc = d!, [tab, set] = useState<'page' | 'answers'>(last), sito = scelta === 'ai' || scelta === 'files', p = studio.page
+  const { doc: d, locale, view, scelta, sel } = useStudio(), lock = !cura(studio.s), doc = d!, [tab, set] = useState<'page' | 'answers'>(last), sito = scelta === 'ai' || scelta === 'files', p = studio.page
   const go = (t: Tab) => { if (t === 'page' || t === 'answers') { last = t; set(t); if (sito) studio.scegli('page') } else studio.scegli(t) }
   const riga = (p: CmsPage, depth: number) => { const l = auditPage(doc, p).filter(i => i.area === 'SEO'), qui = !sito && !sel && view.kind === 'page' && view.id === p.id, c = p.kind === 'collection' ? doc.collections?.find(x => x.id === p.collection) : undefined
     return <div className="line" key={p.id} aria-current={qui || undefined} style={{ paddingLeft: 8 + depth * 16 }}><button className="grow" onClick={() => { studio.open({ kind: 'page', id: p.id }); studio.scegli('page') }}>{p.kind === 'collection' ? <LayoutTemplate size={14} /> : p.utility ? <Search size={14} /> : <FileText size={14} />}<span>{c?.name ?? p.title}<small>{p.seo.noindex ? 'Nascosta ai motori di ricerca' : l.length ? `Da fare: ${l.map(i => i.fix ? MANCA[i.fix] : 'titoli').filter((x, k, a) => a.indexOf(x) === k).join(', ')}` : 'A posto'}</small></span></button>{!p.seo.noindex && (l.length ? <TriangleAlert className="warn" size={13} aria-label="Da sistemare" /> : <Tick className="ok-i" size={13} aria-label="A posto" />)}</div> }
@@ -37,7 +37,7 @@ const MANCA = { title: 'titolo lungo', description: 'descrizione', image: 'immag
 const KINDS: { value: PageSchema | ''; label: string }[] = [{ value: '', label: 'Automatico' }, { value: 'page', label: 'Pagina normale' }, { value: 'about', label: 'Chi siamo' }, { value: 'contact', label: 'Contatti' }, { value: 'article', label: 'Articolo' }, { value: 'service', label: 'Servizio' }, { value: 'product', label: 'Prodotto' }]
 /** breve = nella colonna di destra: anteprima, titolo, descrizione, immagine e se si trova su Google. Il resto sta nel pannello SEO. */
 export function Page({ breve, solo }: { breve?: boolean; /** un campo solo: la correzione aperta da Controllo */ solo?: 'title' | 'description' | 'image' }) {
-  const { doc, schema, lock } = useStudio(), p = studio.page, site = doc!.site
+  const { doc, schema, role } = useStudio(), lock = !cura(studio.s), p = studio.page, site = doc!.site
   if (!p) return <div className="sec"><p className="help">Apri una pagina per vederne la SEO.</p></div>
   const put = (seo: CmsPage['seo'], k: string) => studio.run([{ op: 'page.update', id: p.id, seo }], p.id + k)
   const c = p.kind === 'collection' ? doc!.collections?.find(x => x.id === p.collection) : undefined, ref = studio.itemRef(), show = (t: string) => ref ? fillText(t, doc!, ref) : t, name = c ? show(p.seo.title || '') || (ref ? site.titleTemplate.replace('%s', ref.item.name) : c.singular) : seoTitle(doc!, p), path = ref ? itemUrl(doc!, ref.collection, ref.item) : p.slug
@@ -53,15 +53,15 @@ export function Page({ breve, solo }: { breve?: boolean; /** un campo solo: la c
       {!c && !breve && <Row label="URL canonico" stack><Txt label="URL canonico" commit placeholder="Vuoto = questa pagina" value={p.seo.canonical ?? ''} onChange={canonical => put({ canonical }, 'sc')} /></Row>}
       {!solo && <Check label="Nascondi ai motori di ricerca" value={!!p.seo.noindex} onChange={v => put({ noindex: v || (null as any) }, 'sn')} />}
       {!p.seo.noindex && !breve && <Check label="Lascia fuori dalla sitemap" value={!!p.seo.nositemap} onChange={v => put({ nositemap: v || (null as any) }, 'sx')} />}
-      {breve && !solo && <button className="btn" onClick={() => studio.set({ panel: 'seo' })}>Altre impostazioni SEO</button>}</div>
+      {breve && !solo && apre(studio.s, 'seo') && <button className="btn" onClick={() => studio.set({ panel: 'seo' })}>Altre impostazioni SEO</button>}</div>
     {!breve && <>
     <PageOnGoogle p={p} />
-    {!lock && <div className="sec"><button className="btn" onClick={() => openSettings('track')}>{site.track?.google || site.track?.ga || site.track?.pixel ? 'Google e Pixel del sito' : 'Collega Google e Pixel'}</button></div>}
+    {!lock && role === 'full' && <div className="sec"><button className="btn" onClick={() => openSettings('track')}>{site.track?.google || site.track?.ga || site.track?.pixel ? 'Google e Pixel del sito' : 'Collega Google e Pixel'}</button></div>}
     {!p.utility && <div className="sec"><h3>Dati strutturati</h3>
       <Row label="Di cosa parla" stack help={p.seo.schema ? undefined : c?.fields.some(f => f.type === 'date') ? 'Ha una data e un testo: è un articolo.' : 'Pagina normale, con percorso, domande e autore del sito.'}><Sel label="Di cosa parla la pagina" value={p.seo.schema ?? ''} onChange={schema => put({ schema: schema as PageSchema }, 'sk')} options={KINDS} /></Row>
       {(p.seo.schema === 'service' || p.seo.schema === 'product') && <Row label="Prezzo" stack help={c ? 'Un numero, oppure un campo tra graffe.' : 'Solo se è scritto anche nella pagina.'}><div className="inline"><Txt label="Prezzo" value={p.seo.price ?? ''} onChange={price => put({ price }, 'sp')} /><Sel label="Valuta" value={p.seo.currency || 'EUR'} onChange={currency => put({ currency }, 'sv')} options={['EUR', 'USD', 'GBP', 'CHF'].map(v => ({ value: v, label: v }))} /></div></Row>}
       {ld ? <details><summary>Vedi il codice</summary><pre>{JSON.stringify(ld, null, 1)}</pre><button className="btn" onClick={() => copy(JSON.stringify(ld, null, 1))}><Copy size={13} />Copia</button></details> : <p className="help">Compaiono quando in Impostazioni c'è un dominio che inizia con https://.</p>}</div>}
-    {!lock && <div className="sec"><p className="help">Nome, dominio e valori di riserva per tutto il sito stanno in Impostazioni.</p></div>}</>}
+    {!lock && <div className="sec"><p className="help">{role === 'full' ? 'Nome, dominio e valori' : 'Modello dei titoli e valori'} di riserva per tutto il sito stanno in Impostazioni.</p></div>}</>}
   </>
 }
 
@@ -79,7 +79,7 @@ function Answers({ go }: { go: (t: Tab) => void }) {
   if (!p || p.kind === 'utility') return <div className="sec"><p className="help">Apri una pagina del sito per controllarla.</p></div>
   const l = answers(doc!, schema, p, studio.itemRef()), done = l.filter(c => c.ok).length
   return <>
-    <div className="sec"><p className="help">Cosa rende {p.kind === 'collection' ? 'questa voce' : 'questa pagina'} facile da capire e da citare in una risposta (AEO).</p><h3>{done === l.length ? 'Tutto a posto' : `${done} punti su ${l.length}`}</h3><List l={l} run={c => c.nodeId ? (studio.reveal(c.nodeId), studio.set({ tab: 'content', inspector: true })) : c.do === 'seo' ? go('page') : c.do === 'faq' && !lock && addFaq()} /></div>
+    <div className="sec"><p className="help">Cosa rende {p.kind === 'collection' ? 'questa voce' : 'questa pagina'} facile da capire e da citare in una risposta (AEO).</p><h3>{done === l.length ? 'Tutto a posto' : `${done} punti su ${l.length}`}</h3><List l={l} run={c => c.nodeId && scrive(studio.s) ? (studio.reveal(c.nodeId), studio.set({ tab: 'content', inspector: true })) : c.do === 'seo' ? go('page') : c.do === 'faq' && !lock && addFaq()} /></div>
     {!lock && <div className="sec"><h3>Domande e risposte</h3><p className="help">Un blocco che le persone leggono e i motori riconoscono. Scrivi le domande vere dei clienti e rispondi nella prima frase.</p><button className="btn" onClick={addFaq}><Plus size={13} />Aggiungi alla pagina</button></div>}
   </>
 }
@@ -90,7 +90,7 @@ function Ai({ lock, go }: { lock: boolean; go: (t: Tab) => void }) {
   const put = (x: Partial<Entity>, k: string) => { const n = { ...e, ...x }; for (const [q, v] of Object.entries(n)) if (!v || (Array.isArray(v) && !v.length)) delete (n as any)[q]; studio.run([{ op: 'site.update', site: { entity: Object.keys(n).length ? n : undefined } }], 'ent' + k) }
   const T = (k: keyof Entity, label: string, ph = '', area = false) => <Row label={label} stack><Txt label={label} area={area} placeholder={ph} value={(e[k] as string) ?? ''} onChange={v => put({ [k]: v }, k)} /></Row>, person = e.type === 'Person'
   return <>
-    <div className="sec"><p className="help">Come il sito si presenta a ChatGPT, Claude, Gemini e Perplexity (GEO).</p><List l={l} run={c => c.do === 'domain' ? !lock && openSettings('site') : document.getElementById(`geo-${c.do}`)?.scrollIntoView({ behavior: 'smooth' })} /></div>
+    <div className="sec"><p className="help">Come il sito si presenta a ChatGPT, Claude, Gemini e Perplexity (GEO).</p><List l={l} run={c => c.do === 'domain' ? !lock && studio.s.role === 'full' && openSettings('site') : document.getElementById(`geo-${c.do}`)?.scrollIntoView({ behavior: 'smooth' })} /></div>
     {!lock && <>
       <div className="sec" id="geo-entity"><h3>Chi c'è dietro al sito</h3>
         <Row label="Che cosa siete" stack><Sel label="Che cosa siete" value={e.type ?? ''} onChange={type => put({ type: (type || undefined) as Entity['type'] }, 't')} options={TYPES} /></Row>
