@@ -85,7 +85,7 @@ function Ai({ lock, go }: { lock: boolean; go: (t: Tab) => void }) {
       <div className="sec" id="geo-entity"><h3>Chi c'è dietro al sito</h3>
         <Row label="Che cosa siete" stack><Sel label="Che cosa siete" value={e.type ?? ''} onChange={type => put({ type: (type || undefined) as Entity['type'] }, 't')} options={TYPES} /></Row>
         {e.type && <>{T('name', person ? 'Nome e cognome' : 'Nome', site.name)}{T('description', 'In due frasi', 'Cosa fate, per chi, dove', true)}
-          <Row label={person ? 'Foto' : 'Logo'} stack><FilePick kind="image" value={e.logo ?? ''} onPick={logo => put({ logo }, 'l')} /></Row>
+          <Row label={person ? 'Foto' : 'Logo'} stack><FilePick intera={!person} kind="image" value={e.logo ?? ''} onPick={logo => put({ logo }, 'l')} /></Row>
           {T('email', 'Email')}{T('phone', 'Telefono', '+39 …')}
           {!person && <>{T('street', 'Via e numero')}<div className="two">{T('zip', 'CAP')}{T('city', 'Città')}</div><div className="two">{T('region', 'Provincia')}{T('country', 'Paese', 'IT')}</div>{T('founded', 'Anno di nascita', '2019')}</>}
           <Row label="Profili ufficiali" stack help="Uno per riga: Instagram, LinkedIn, Google Maps, Behance."><Profiles v={e.sameAs ?? []} on={sameAs => put({ sameAs }, 's')} /></Row>

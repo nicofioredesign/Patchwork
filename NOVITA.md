@@ -2,6 +2,13 @@
 
 La versione installata in un sito è in `cms/versione.json`. Per aggiornarlo: `/patchwork aggiorna` in Claude Code.
 
+## 0.4.2
+
+- **Collezioni in due colonne.** A sinistra resta fissa la barra con le collezioni. A destra c'è quella scelta: voci, ricerca, scheda, campi e impostazioni. La voce che apri si vede anche nella pagina.
+- **Aree per trascinare i file** più alte, in 3:2, uguali per immagini, foto, video e file. Con un'immagine già scelta ne mostrano l'anteprima.
+- **Niente più bordi tratteggiati** nello studio.
+- Il "+" crea sempre la voce in fondo all'elenco, in bozza e con i segnaposto.
+
 ## 0.4.1
 
 - **La pagina nella colonna di destra.** Apri una pagina e a destra trovi nome, indirizzo, anteprima di Google, titolo, descrizione e immagine di condivisione. Se la pagina mostra anche dei progetti, l'elenco è nella scheda accanto.

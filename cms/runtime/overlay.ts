@@ -3,7 +3,7 @@ import { measureGrid, type Grid } from './measure.ts'
 
 /** Aiuti disegnati sopra la pagina nel canvas: righelli, guide, spazi. Non toccano mai la pagina vera. */
 export const VIEW_CSS = `
-html[data-v~=edges] :is([data-n],[data-i]){outline:1px dashed color-mix(in srgb,#2f6bff 60%,transparent);outline-offset:-1px}
+html[data-v~=edges] :is([data-n],[data-i]){outline:1px solid color-mix(in srgb,#2f6bff 60%,transparent);outline-offset:-1px}
 html:not([data-v~=empty]) [data-empty]{min-height:0;outline:0}
 html[data-v~=xray] body,html[data-v~=xray] body :not([data-cms-bar],.cms-o,.cms-o *,.cms-v){background:none!important;color:#1f2937!important;border-color:#94a3b8!important;box-shadow:none!important;text-shadow:none!important;filter:none!important}
 html[data-v~=xray]{background:#fff!important}

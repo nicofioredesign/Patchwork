@@ -89,16 +89,21 @@ export function LinkInput({ value, onChange }: { value: LinkValue; onChange: (v:
 
 /** Nei pannelli basta la versione più piccola. */
 export const thumb = (a: Asset) => a.type === 'video' ? a.poster ?? '' : a.variants?.[0]?.url ?? a.url
-export function FilePick({ value, kind, foto, onPick }: { value: string; kind: 'image' | 'video'; /** va bene anche una foto */ foto?: boolean; onPick: (url: string, alt?: string) => void }) {
-  const { doc } = useStudio(), [open, setOpen] = useState(false), id = useId(), [dir, setDir] = useState('')
+/** L'area dove si trascinano i file, sempre 3:2. Un clic li sceglie dal computer; se c'è già un'immagine la mostra. */
+export function Area({ accept, multiple, src, intera, label = 'Carica', dove, sopra, onFiles }: { accept?: string; multiple?: boolean; src?: string; /** loghi e icone: si vedono interi */ intera?: boolean; label?: string; /** dopo "o trascina qui" */ dove?: string; /** i file sono già sopra il pannello che la contiene */ sopra?: boolean; onFiles: (f: File[]) => unknown }) {
+  const box = useRef<HTMLInputElement>(null), [hot, setHot] = useState(false), [wait, setWait] = useState(false), ok = (f: File) => !accept || accept.split(',').some(a => f.type.startsWith(a.replace('*', '')))
+  const take = async (l: File[]) => { const f = l.filter(ok).slice(0, multiple ? undefined : 1); if (!f.length) { if (l.length) studio.toast(accept?.startsWith('video') ? 'Qui va un video.' : "Qui va un'immagine.", true); return } setWait(true); try { await onFiles(f) } finally { setWait(false) } }
+  return <><button type="button" className="dropz" data-hot={hot || sopra || undefined} data-src={src ? '' : undefined} data-fit={intera || undefined} aria-busy={wait} aria-label={src ? 'Carica un altro file' : undefined} onClick={() => box.current?.click()} onDragOver={e => { if (!e.dataTransfer.types.includes('Files')) return; e.preventDefault(); e.stopPropagation(); setHot(true) }} onDragLeave={() => setHot(false)} onDrop={e => { if (!e.dataTransfer.files.length) return; e.preventDefault(); e.stopPropagation(); setHot(false); void take([...e.dataTransfer.files]) }}>
+    {src && <img src={src} alt="" draggable={false} />}{(!src || wait) && <span><Upload size={18} strokeWidth={1.6} /><strong>{wait ? 'Carico…' : label}</strong>{!wait && <small>o trascina qui{dove}</small>}</span>}</button>
+    <input ref={box} hidden type="file" multiple={multiple} accept={accept} onChange={e => { const f = [...e.target.files!]; e.target.value = ''; void take(f) }} /></>
+}
+export function FilePick({ value, kind, foto, intera, onPick }: { intera?: boolean; value: string; kind: 'image' | 'video'; /** va bene anche una foto */ foto?: boolean; onPick: (url: string, alt?: string) => void }) {
+  const { doc } = useStudio(), [open, setOpen] = useState(false), id = useId(), [dir, setDir] = useState(''), accept = foto ? 'image/*,video/*' : `${kind}/*`, porta = async (f: File[]) => { const [a] = await studio.upload(f); if (a) onPick(a.url, a.alt) }
   const list = doc!.assets.filter(a => a.type === kind || (foto && a.type === 'image')), dirs = open ? folderList(doc!) : [], shown = dir ? list.filter(a => a.folder === dir) : list
   return <div className="stackf">
-    <div className="pick">
-      <button className="thumb" onClick={() => setOpen(!open)} aria-label="Scegli dai file">{value && (kind === 'image' || list.find(a => a.url === value && (a.type === 'image' || a.poster))) ? <img src={(x => x ? thumb(x) : value)(list.find(a => a.url === value))} alt="" /> : <ImageIcon size={18} />}</button>
-      <div><button className="mini" onClick={() => setOpen(!open)}>{value ? 'Cambia' : 'Scegli'}</button>
-        <label className="mini" htmlFor={id}><Upload size={12} />Carica</label><input id={id} hidden type="file" accept={foto ? 'image/*,video/*' : `${kind}/*`} onChange={async e => { const f = [...e.target.files!]; e.target.value = ''; const [a] = await studio.upload(f); if (a) onPick(a.url, a.alt) }} />
-        {value && <button className="mini" onClick={() => onPick('')}>Togli</button>}</div>
-    </div>
+    <Area accept={accept} intera={intera} label={value ? 'Video scelto' : 'Carica'} src={value && (kind === 'image' || list.find(a => a.url === value && (a.type === 'image' || a.poster))) ? (x => x ? thumb(x) : value)(list.find(a => a.url === value)) : undefined} onFiles={porta} />
+    <div className="pick"><button className="mini" aria-expanded={open} onClick={() => setOpen(!open)}>{value ? 'Cambia' : 'Scegli dai file'}</button>
+      {value && <><label className="mini" htmlFor={id}><Upload size={12} />Carica</label><input id={id} hidden type="file" accept={accept} onChange={e => { const f = [...e.target.files!]; e.target.value = ''; void porta(f) }} /><button className="mini" onClick={() => onPick('')}>Togli</button></>}</div>
     {open && dirs.length > 0 && <Sel label="Cartella" value={dir} onChange={setDir} options={[{ value: '', label: 'Tutte le cartelle' }, ...dirs.map(n => ({ value: n.folder.id, label: `${'\u2003'.repeat(n.depth)}${n.folder.name}` }))]} />}
     {open && <div className="grid3">{shown.map(a => <button key={a.id} className="thumb" title={a.name} onClick={() => { onPick(a.url, a.alt); setOpen(false) }}>{a.type === 'image' || a.poster ? <img src={thumb(a)} alt={a.name} /> : a.name}</button>)}{!shown.length && <p className="help">Ancora nessun file.</p>}</div>}
   </div>
@@ -152,7 +157,7 @@ function ListInput(p: { f: Extract<Field, { type: 'list' }>; value: any[]; onCha
 type Pic = { src: string; alt?: string }
 /** Più foto in un campo solo: si caricano insieme, si trascinano per riordinarle. from = dov'era ogni foto, -1 se è nuova. */
 export function Gallery({ label, value, onChange }: { label: string; value: Pic[]; onChange: (v: Pic[], from: number[]) => void }) {
-  const { doc } = useStudio(), [sel, setSel] = useState(-1), [open, setOpen] = useState(false), [hot, setHot] = useState(false), id = useId(), now = useRef(value); now.current = value
+  const { doc } = useStudio(), [sel, setSel] = useState(-1), [open, setOpen] = useState(false), [hot, setHot] = useState(false), now = useRef(value); now.current = value
   const at = (n: number) => value.map((_, i) => i).filter(i => i !== n), mini = (src: string) => { const a = doc!.assets.find(x => x.url === src); return a ? thumb(a) || src : src }
   const move = (a: number, b: number) => { if (a === b || b < 0 || b >= value.length) return; const o = at(a); o.splice(b, 0, a); onChange(o.map(i => value[i]), o); setSel(o.indexOf(sel)) }
   const drag = useDrag({ grid: true, name: k => value[+k] ? `Foto ${+k + 1}` : null, spot: (from, over, x) => { const a = +from, dopo = x > .5; let to = +over + (dopo ? 1 : 0); if (a < to) to--; return a === to ? null : { row: over, pos: dopo ? 'after' : 'before', text: `Posizione ${to + 1}`, run: () => move(a, to) } } })
@@ -164,11 +169,12 @@ export function Gallery({ label, value, onChange }: { label: string; value: Pic[
     const o = v.map((_, i) => i), n = [...v]; for (const x of p) { const i = n.findIndex(y => y.src === FOTO_VUOTA); if (i < 0) { n.push(x); o.push(-1) } else { n[i] = x; o[i] = -1 } }
     onChange(n, o) }
   const cur = value[sel]
-  return <div className="stackf gal" data-hot={hot || undefined} onDragOver={e => { e.preventDefault(); setHot(true) }} onDragLeave={() => setHot(false)} onDrop={e => { e.preventDefault(); e.stopPropagation(); setHot(false); if (e.dataTransfer.files.length) void add([...e.dataTransfer.files]) }}>
+  return <div className="stackf gal" onDragOver={e => { e.preventDefault(); setHot(true) }} onDragLeave={() => setHot(false)} onDrop={e => { e.preventDefault(); e.stopPropagation(); setHot(false); if (e.dataTransfer.files.length) void add([...e.dataTransfer.files]) }}>
     {value.length > 0 && <div className="grid3" role="group" aria-label={label} {...drag.box}>{value.map((p, i) => <button key={chiave(p, i)} className="thumb" {...drag.row(String(i))} aria-pressed={sel === i} aria-label={`Foto ${i + 1} di ${value.length}${p.alt ? `: ${p.alt}` : ''}`} title="Trascina per cambiare l'ordine, oppure Alt e frecce" onClick={() => setSel(sel === i ? -1 : i)} onKeyDown={e => { const d = e.altKey ? ({ ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 } as Record<string, number>)[e.key] : 0; if (d) { e.preventDefault(); const el = e.currentTarget; move(i, i + d); requestAnimationFrame(() => el.focus()) } }}>{p.src ? <img src={mini(p.src)} alt="" draggable={false} /> : <ImageIcon size={16} />}<i>{i + 1}</i>{value.length > 1 && <Grip />}</button>)}</div>}{drag.ghost}
     {value.length > 1 && <p className="help">Sul sito appaiono in quest'ordine. Trascina una foto per spostarla.</p>}
     {cur && <div className="card"><div className="btns"><button className="mini" disabled={!sel} onClick={() => move(sel, sel - 1)}><ArrowLeft size={12} />Prima</button><button className="mini" disabled={sel === value.length - 1} onClick={() => move(sel, sel + 1)}><ArrowRight size={12} />Dopo</button><button className="mini" onClick={() => { const o = at(sel); onChange(o.map(i => value[i]), o); setSel(-1) }}><Trash2 size={12} />Togli</button></div>{cur.src && <AltQui key={cur.src} src={cur.src} value={cur.alt ?? ''} onChange={alt => onChange(value.map((p, i) => i === sel ? { ...p, alt } : p), value.map((_, i) => i))} />}</div>}
-    <div className="btns"><label className="btn" htmlFor={id}><Upload size={13} />Carica foto</label><input id={id} hidden type="file" multiple accept="image/*" onChange={e => { const f = [...e.target.files!]; e.target.value = ''; void add(f) }} /><button className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Chiudi' : 'Scegli dai file'}</button></div>
+    <Area accept="image/*" multiple label={value.length ? 'Aggiungi foto' : 'Carica foto'} sopra={hot} onFiles={add} />
+    <div className="btns"><button className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Chiudi' : 'Scegli dai file'}</button></div>
     {open && <div className="grid3">{doc!.assets.filter(a => a.type === 'image').map(a => <button key={a.id} className="thumb" title={a.name} aria-label={`Aggiungi ${a.name}`} onClick={() => void add([{ src: a.url, alt: '' }])}><img src={thumb(a)} alt="" loading="lazy" /></button>)}</div>}
   </div>
 }

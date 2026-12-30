@@ -22,3 +22,8 @@ export function fonti(doc: CmsDoc, schema: Schema, p: CmsPage, ordine: Record<st
   for (const [k] of Object.entries(ordine).sort((a, b) => a[1] - b[1])) { const at = k.indexOf('|'), n = find(doc, k.slice(0, at))?.node, s = n && sourceOf(doc, n, k.slice(at + 1), ref); if (s) { c(s.collection.id); const l = m.get(s.collection.id)!; if (!l.includes(s.key)) l.push(s.key) } }
   return [...[...m].flatMap(([id, visti]): Fonte[] => { const x = collectionOf(doc, id); return x ? [{ id, c: x, visti }] : [] }), ...conFoto(doc, schema).filter(e => e.view.kind === 'page' && e.view.id === p.id).map((e): Fonte => ({ id: chiaveDi(e), e }))]
 }
+/** Che cosa è aperto in Collezioni: una collezione, un elenco scritto in una pagina, o niente quando se ne crea una. */
+export function aperta(doc: CmsDoc, schema: Schema, id?: string): { c?: Collection; e?: Elenco; sparsi: Elenco[] } {
+  const list = doc.collections ?? [], sparsi = elenchi(doc, schema), e = sparsi.find(x => chiaveDi(x) === id), c = e || id === 'nuova' ? undefined : list.find(x => x.id === id) ?? list[0]
+  return { c, e: e ?? (c || id === 'nuova' ? undefined : sparsi[0]), sparsi }
+}

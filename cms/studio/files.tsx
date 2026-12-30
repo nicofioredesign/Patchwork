@@ -4,7 +4,7 @@ import type { Asset, BlockSchema } from '../core/types.ts'
 import { FOLDER_NAME, folderList, folderTree, loose, type FolderNode } from '../core/folders.ts'
 import { uid, usesAsset } from '../core/ops.ts'
 import { Grip, useDrag } from './drag.tsx'
-import { Focus, Row, Sel, thumb, Txt } from './fields.tsx'
+import { Area, Focus, Row, Sel, thumb, Txt } from './fields.tsx'
 import { useTree } from './keys.tsx'
 import { immagini } from '../core/images.ts'
 import { AltEdit } from './alt.tsx'
@@ -98,7 +98,7 @@ export function Files() {
     <div className="pgs" {...keys} {...dnd.box} aria-label="Cartelle">{base(ALL, 'Tutti i file', doc.assets.length, Images)}{tree.map(n => line(n, 0, []))}{edit && !edit.parent && !nameOf(edit.id) && field('', 0)}{tree.length > 0 && rest.length > 0 && base(NONE, 'Senza cartella', rest.length, FolderIcon)}</div>{dnd.ghost}
     <div className="sec fi-top" data-hot={hot === 'zona' || undefined} onDragOver={e => { if (moving.current) return; e.preventDefault(); setHot('zona') }} onDragLeave={() => setHot('')} onDrop={e => { if (moving.current) return; e.preventDefault(); e.stopPropagation(); setHot(''); studio.upload([...e.dataTransfer.files], into) }}>
       <h3>{words ? `Risultati per "${q.trim()}"` : here?.folder.name ?? (where === NONE ? 'Senza cartella' : 'Tutti i file')}<span className="btns"><button className="ic" aria-label="Griglia" aria-pressed={!rows} onClick={() => view(false)}><LayoutGrid size={13} /></button><button className="ic" aria-label="Elenco" aria-pressed={rows} onClick={() => view(true)}><List size={14} /></button></span></h3>
-      {free && <label className="dropz" data-hot={hot === 'zona' || undefined}><span><Upload size={13} /><strong>Carica</strong> o trascina qui{here && `, in ${here.folder.name}`}</span><input type="file" multiple hidden onChange={e => { studio.upload([...e.target.files!], into); e.target.value = '' }} /></label>}
+      {free && <Area multiple sopra={hot === 'zona'} dove={here && `, in ${here.folder.name}`} onFiles={f => studio.upload(f, into)} />}
       {s.jobs.map(j => <div className="job" key={j.id}><span>{j.name}<small>{j.stage}{j.pct !== undefined ? ` ${Math.round(j.pct * 100)}%` : ''}</small></span><i style={{ width: `${(j.pct ?? 0) * 100}%` } as CSSProperties} data-wait={j.pct === undefined || undefined} /></div>)}
       <div className="fi-q"><input type="search" placeholder="Cerca in tutti" aria-label="Cerca un file" value={q} onChange={e => { setQ(e.target.value); setPicks([]) }} /><Sel label="Filtra per tipo" value={kind} onChange={v => { setKind(v); setPicks([]) }} options={[{ value: '', label: 'Tutti i tipi' }, ...Object.entries(KIND).map(([value, label]) => ({ value, label })), { value: 'free', label: 'Non usati' }]} /></div>
       <div className={rows ? 'fi-l' : 'grid3 fi-g'} role="listbox" aria-multiselectable aria-label="File" data-some={picks.length > 1 || undefined}>{list.map(item)}</div>

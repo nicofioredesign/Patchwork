@@ -1,4 +1,5 @@
 import type { CItem, Collection } from '../core/types.ts'
+import { segnaposto } from '../core/collections.ts'
 import { uid } from '../core/ops.ts'
 import { studio } from './state.ts'
 
@@ -8,9 +9,12 @@ export const settingsTab: { first: SettingsTab | '' } = { first: '' }
 export const openSettings = (t: SettingsTab) => { settingsTab.first = t; studio.set({ panel: 'settings' }) }
 export const copy = (t: string) => navigator.clipboard?.writeText(t).then(() => studio.toast('Copiato.'), () => studio.toast('Copia non riuscita: seleziona il testo a mano.', true))
 export const until = (t: number) => { const h = (t - Date.now()) / 36e5; return h <= 0 ? 'scaduto' : h < .95 ? `scade tra ${Math.max(1, Math.round(h * 60))} minuti` : h < 48 ? `scade tra ${Math.round(h)} ${Math.round(h) === 1 ? 'ora' : 'ore'}` : `scade tra ${Math.round(h / 24)} giorni` }
-/** Una copia nasce in bozza e si apre subito. */
-export function copyItem(c: Collection, from: CItem) {
-  const id = uid('v')
-  if (studio.run([{ op: 'item.create', collection: c.id, item: { id, name: `${from.name} copia`, slug: '', values: structuredClone(from.values), draft: true }, index: c.items.indexOf(from) + 1 }])) studio.openItem(c.id, id)
+const nasce = (c: Collection, item: CItem, index: number) => studio.run([{ op: 'item.create', collection: c.id, item, index }])
+/** Una copia nasce in bozza, accanto all'originale. */
+export const copyItem = (c: Collection, i: CItem) => { const id = uid('v'); if (nasce(c, { id, name: `${i.name} copia`, slug: '', values: structuredClone(i.values), draft: true }, c.items.indexOf(i) + 1)) studio.showItem(c.id, id) }
+/** In fondo all'elenco, in bozza e già impaginata: sul sito non si vede finché non la accendi. */
+export function newItem(c: Collection) {
+  const altre = c.items.map(i => i.values), id = uid('v'); let n = c.items.length + 1; while (c.items.some(i => i.name === `${c.singular} ${n}`)) n++
+  if (nasce(c, { id, name: `${c.singular} ${n}`, slug: '', draft: true, values: Object.fromEntries(c.fields.map(f => [f.key, segnaposto(f, altre)] as const).filter(([, v]) => v !== undefined)) }, c.items.length)) { studio.showItem(c.id, id); studio.toast('Creata in bozza, con i segnaposto da sostituire.') }
 }
-export const askItem = (c: Collection) => studio.set({ panel: 'collections', coll: { id: c.id, nuovo: true } })
+export const askItem = (c: Collection) => { studio.openItem(c.id); newItem(c) }

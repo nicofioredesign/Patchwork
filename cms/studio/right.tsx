@@ -23,6 +23,7 @@ import { studio, useStudio } from './state.ts'
 import { fonti, scelta } from './vicine.ts'
 
 const Qui = lazy(() => import('./qui.tsx').then(m => ({ default: m.QuiVoci })))
+const Collezione = lazy(() => import('./qui.tsx').then(m => ({ default: m.Collezione })))
 const PaginaQui = lazy(() => import('./pagina.tsx').then(m => ({ default: m.PaginaQui })))
 const FileInspector = lazy(() => import('./files.tsx').then(m => ({ default: m.FileInspector })))
 const NOMI = { content: 'Contenuto', style: 'Stile', motion: 'Interazioni' }
@@ -35,8 +36,9 @@ export function Inspector() {
   if (s.role === 'view') return <aside className="right"><div className="empty"><p>Stai guardando la bozza.</p><p>Con questo accesso non puoi cambiare nulla.</p></div></aside>
   // la pagina mostra dei progetti: senza niente di scelto si vede l'elenco, con un loro testo o una loro foto scelta quel progetto
   const pagina = studio.page, ref = studio.itemRef(), presa = scelta(s.doc!, s.schema, s.sel, s.path, ref), l = pagina && !s.locale && s.mode === 'edit' ? fonti(s.doc!, s.schema, pagina, s.ordine, ref) : [], libera = !hit || (!s.path && !!studio.block(hit.node.type)?.intero)
-  // con Collezioni aperto l'elenco è già lì
-  const nudo = libera ? hit?.node : undefined, elenco = l.length > 0 && libera && s.panel !== 'collections', suLato = (v: 'content' | 'page', sel = s.sel) => setLato({ view: s.view, sel, v }), /* la pagina di una collezione apre le sue voci, le altre indirizzo e SEO; un clic nella pagina porta al contenuto */ suPagina = (lato && lato.view === s.view && lato.sel === s.sel ? lato.v : hit || pagina?.kind === 'collection' ? 'content' : 'page') === 'page'
+  // con Collezioni aperto a destra c'è quella scelta, finché non clicchi qualcosa nella pagina
+  if (s.panel === 'collections' && libera) return <Suspense fallback={<aside className="right" />}><Collezione /></Suspense>
+  const nudo = libera ? hit?.node : undefined, elenco = l.length > 0 && libera, suLato = (v: 'content' | 'page', sel = s.sel) => setLato({ view: s.view, sel, v }), /* la pagina di una collezione apre le sue voci, le altre indirizzo e SEO; un clic nella pagina porta al contenuto */ suPagina = (lato && lato.view === s.view && lato.sel === s.sel ? lato.v : hit || pagina?.kind === 'collection' ? 'content' : 'page') === 'page'
   let tutta: CmsNode | undefined = nudo; if (!tutta && pagina) walk(pagina.root, n => { if (!tutta && studio.block(n.type)?.intero) tutta = n })
   const campi = tutta && studio.block(tutta.type)?.fields, resto = campi && Object.keys(s.lock ? content(campi) : campi).some(k => k !== 'cmsSlug') ? <Content node={tutta!} canComponent={false} /> : undefined
   // la pagina ha un posto suo, accanto al suo contenuto. Con SEO aperto gli stessi campi sono già a sinistra
@@ -144,7 +146,7 @@ function Order({ c, v, on }: { c: Collection; v: { sort?: string; order?: string
 }
 function ListSettings({ node }: { node: CmsNode }) {
   const { doc, lock } = useStudio(), cs = doc!.collections ?? [], c = cs.find(x => x.id === node.props.collection), put = (props: Record<string, any>) => studio.run([{ op: 'node.update', id: node.id, props }], node.id + 'cl')
-  if (!cs.length) return <div className="sec"><p className="help">Prima crea una collezione, poi scegli qui quali voci mostrare.</p>{!lock && <button className="btn pri" onClick={() => studio.set({ panel: 'collections', coll: { id: 'nuova' } })}>Crea collezione</button>}</div>
+  if (!cs.length) return <div className="sec"><p className="help">Prima crea una collezione, poi scegli qui quali voci mostrare.</p>{!lock && <button className="btn pri" onClick={() => studio.openItem('nuova')}>Crea collezione</button>}</div>
   return <div className="sec">{!lock && <><Row label="Collezione"><Sel label="Collezione" value={c?.id ?? ''} onChange={id => { const n = cs.find(x => x.id === id); if (n) studio.run([{ op: 'node.update', id: node.id, props: { collection: id, sort: '' } }, ...(node.children?.length ? [] : [{ op: 'node.insert' as const, parentId: node.id, node: listCard(n) }])]) }} options={[...(c ? [] : [{ value: '', label: 'Scegli' }]), ...cs.map(x => ({ value: x.id, label: x.name }))]} /></Row>{c && <Order c={c} v={node.props} on={put} />}</>}
     {c && <><p className="help">Disegni la prima voce, le altre la seguono.</p><button className="btn" onClick={() => studio.openItem(c.id)}>Apri le voci</button></>}</div>
 }

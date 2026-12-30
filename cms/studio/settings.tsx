@@ -28,7 +28,7 @@ function Site() {
     <Row label="Lingua" stack help="Codice a due lettere, es. it."><Txt label="Lingua" commit value={site.lang} onChange={lang => put({ lang }, 'l')} /></Row>
     <Row label="Modello dei titoli" stack help="%s diventa il nome della pagina."><Txt label="Modello dei titoli" value={site.titleTemplate} onChange={titleTemplate => put({ titleTemplate }, 't')} /></Row>
     <Row label="Descrizione di riserva" stack><Txt label="Descrizione di riserva" area value={site.description} onChange={description => put({ description }, 'd')} /></Row>
-    <Row label="Favicon" stack help="SVG, oppure PNG quadrato da almeno 180 px."><FilePick kind="image" value={site.favicon ?? ''} onPick={favicon => put({ favicon }, 'f')} /></Row>
+    <Row label="Favicon" stack help="SVG, oppure PNG quadrato da almeno 180 px."><FilePick intera kind="image" value={site.favicon ?? ''} onPick={favicon => put({ favicon }, 'f')} /></Row>
     <Row label="Immagine di condivisione di riserva" stack><FilePick kind="image" value={site.image ?? ''} onPick={image => put({ image }, 'i')} /></Row>
     {storage === 'file' && <><Check label="Mostra l'indicatore di Next.js in sviluppo" value={!!site.devBadge} onChange={devBadge => put({ devBadge }, 'b')} /><p className="help">È il tondo in basso a sinistra. Chi visita il sito non lo vede mai. Cambia al prossimo avvio di npm run dev.</p></>}
   </div>

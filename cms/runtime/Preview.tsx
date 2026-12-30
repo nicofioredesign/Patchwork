@@ -50,8 +50,8 @@ function voiceEl(host: HTMLElement | null, list: string, i: number): HTMLElement
 /** Una foto della pagina che si può sostituire: di un elemento, di una sezione scritta a codice, di un componente o di una voce di collezione. */
 interface Shot { ref: Ref & { from?: { collection: string; item: string; key: string } }; el: HTMLElement; empty: boolean }
 const EDIT_CSS = `
-[data-empty]{min-height:72px;outline:1px dashed color-mix(in srgb,currentColor 35%,transparent);outline-offset:-1px}
-[data-placeholder]{display:grid!important;place-items:center;min-height:140px;background:#8882;border:1px dashed #8888;font:13px system-ui;color:#777}
+[data-empty]{min-height:72px;outline:1px solid color-mix(in srgb,currentColor 35%,transparent);outline-offset:-1px}
+[data-placeholder]{display:grid!important;place-items:center;min-height:140px;background:#8882;border:1px solid #8888;font:13px system-ui;color:#777}
 [data-placeholder]::before{content:attr(data-placeholder)}[data-placeholder="Immagine"]::before{content:'Lascia qui una foto'}
 [data-field],[data-n].c-text,[data-n].c-heading,[data-i].c-text,[data-i].c-heading{cursor:text}
 [data-cms-shot]{cursor:grab}[data-cms-lift]{opacity:.35!important}[data-n] img:not([src]){background:#8882;min-height:80px}
@@ -144,7 +144,7 @@ export function CmsPreview({ cms, anyOrigin = false }: { cms: Cms; anyOrigin?: b
       while (box.children.length > l.length) box.lastChild!.remove()
       l.forEach((p, i) => {
         const b = (box.children[i] ?? box.appendChild(Object.assign(document.createElement('div'), { className: 'cms-o', innerHTML: '<i></i>' }))) as HTMLElement, r = sub(p.sel, p.inner, p.path)?.getBoundingClientRect()
-        b.style.cssText = r && (r.width || r.height) ? `display:block;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;border-color:${p.color}${p.writing ? ';border-style:dashed' : ''}` : 'display:none'
+        b.style.cssText = r && (r.width || r.height) ? `display:block;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;border-color:${p.color}${p.writing ? ';border-width:3px' : ''}` : 'display:none'
         const t = b.firstElementChild as HTMLElement; t.style.background = p.color; t.textContent = p.name + (p.writing ? ' scrive…' : ''); b.toggleAttribute('data-in', (r?.top ?? 0) < 22)
       })
     }
