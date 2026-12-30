@@ -146,6 +146,7 @@ function CollectionPages() {
 }
 function UtilityPages() {
   const { doc: d, view, lock } = useStudio(), doc = d!, all = Object.entries(UTILITY) as [keyof typeof UTILITY, (typeof UTILITY)['notfound']][], icon = { notfound: FileX, search: Search, closed: Construction }
+  if (lock && !doc.pages.some(p => p.utility)) return null
   return <><h3 className="pgs-h">Pagine di utilità</h3><div className="pgs">{all.map(([u, x]) => { const p = doc.pages.find(q => q.utility === u), I = icon[u]; if (!p && lock) return null; return <div className="pg" key={u} data-off={!p || undefined} data-on={(p && view.kind === 'page' && view.id === p.id) || undefined}><i className="tw" />
     <button className="grow" title={p ? undefined : 'Clicca per crearla'} onClick={() => { if (p) return vai(p.id); const n = utilityPage(doc, u); if (studio.run([{ op: 'page.create', page: n }])) vai(n.id, true) }}><I size={14} /><span>{p?.title ?? x.title}<small>{u === 'closed' && doc.site.closed ? 'Attiva: copre tutto il sito' : p && u === 'search' ? p.slug : x.hint}</small></span>{u === 'closed' && doc.site.closed && <TriangleAlert className="warn" size={13} aria-label="Attiva" />}</button>
     {!lock && (p ? <button className="ic" title="Impostazioni pagina" aria-label={`Impostazioni di ${p.title}`} onClick={() => vai(p.id, true)}><SlidersHorizontal size={13} /></button> : <span className="pg-add"><Plus size={13} />Crea</span>)}</div> })}</div></>
