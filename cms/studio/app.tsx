@@ -28,7 +28,7 @@ const SAFE: Panel[] = ['assistant', 'pages', 'collections', 'files', 'images', '
 const DEVICES: [Device, LucideIcon][] = [['wide', Tv], ['base', Monitor], ['tablet', Tablet], ['landscape', Smartphone], ['mobile', Smartphone]]
 
 export function App() {
-  const s = useStudio(), [invite, setInvite] = useState(() => location.hash.match(/^#invito=([\w-]+)$/)?.[1] ?? ''), [reset, setReset] = useState(() => location.hash.match(/^#nuova-password=([\w-]+\.[\w-]+)$/)?.[1] ?? '')
+  const s = useStudio(), [invite, setInvite] = useState(() => location.hash.match(/^#invito=([\w-]+)$/)?.[1] ?? ''), [mail, setMail] = useState(''), [reset, setReset] = useState(() => location.hash.match(/^#nuova-password=([\w-]+\.[\w-]+)$/)?.[1] ?? '')
   useEffect(() => {
     if (innerWidth < 1100) studio.set({ inspector: false, panel: null, device: innerWidth < 700 ? 'mobile' : 'base' })
     studio.load()
@@ -46,8 +46,8 @@ export function App() {
     return () => { removeEventListener('keydown', key); removeEventListener('dragover', stop); removeEventListener('drop', drop) }
   }, [])
   const door = invite && studio.api.enter ? <Invite code={invite} done={() => setInvite('')} />
-    : reset && studio.api.reset ? <NewPassword code={reset} done={() => setReset('')} />
-    : s.login ? <Login />
+    : reset && studio.api.reset ? <NewPassword code={reset} done={m => { setMail(m ?? ''); setReset('') }} />
+    : s.login ? <Login mail={mail} />
     : s.fatal ? <div className="gate"><h1>Lo studio non si apre</h1><p>{s.fatal}</p><button className="btn pri" onClick={() => studio.load()}>Riprova</button></div>
     : !s.doc ? <div className="gate"><p>Apro il sito…</p></div> : null
   if (door || !s.doc) return <main className="door">{door}</main>
@@ -131,8 +131,8 @@ function Peers() {
   return <div className="peers" role="group" aria-label="Persone nello studio">{peers.slice(0, 5).map(p => <button key={p.name + p.tab} style={{ background: peerColor(p) }} aria-label={`${p.name}: vai dove sta lavorando`} data-tip={`${p.me ? 'Tu, in un\'altra finestra' : p.name}${where(p) ? `, ${where(p)}` : ''}${p.writing ? ', sta scrivendo' : ''}`} onClick={() => studio.follow(p)}>{p.name.replace(/[^\p{L}\s]/gu, '').trim().split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase()}{p.writing && <i />}</button>)}{peers.length > 5 && <span>+{peers.length - 5}</span>}</div>
 }
 
-function Login() {
-  const [email, setEmail] = useState(''), [pw, setPw] = useState(''), [ticket, setTicket] = useState(''), [code, setCode] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [lost, setLost] = useState(false), [sent, setSent] = useState(false)
+function Login({ mail }: { /** appena scelta la password: l'email c'è già, manca solo quella */ mail: string }) {
+  const [email, setEmail] = useState(mail), [pw, setPw] = useState(''), [ticket, setTicket] = useState(''), [code, setCode] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [lost, setLost] = useState(false), [sent, setSent] = useState(false)
   const inside = async () => { studio.set({ login: false }); if (studio.s.doc) { await studio.flush(); await studio.load() } else await studio.load() }
   const back = () => { setLost(false); setSent(false); setErr('') }
   if (sent) return <div className="gate"><h1>Controlla la posta</h1><p>Se {email} è di un account, tra poco arriva un'email con il link per scegliere una nuova password. Vale 30 minuti.</p><p className="help">Non la trovi? Guarda nello spam.</p><button className="btn" onClick={back}>Torna all'accesso</button></div>
@@ -147,19 +147,19 @@ function Login() {
   }}>
     <h1>{lost ? 'Password dimenticata' : 'Patchwork'}</h1>
     {ticket ? <><label htmlFor="code">Codice dall'app di autenticazione</label><input id="code" key="code" inputMode="numeric" autoComplete="one-time-code" autoFocus required value={code} onChange={e => setCode(e.target.value)} /><p className="help">Senza telefono puoi usare uno dei codici di riserva.</p></>
-      : <>{lost && <p>Ti mandiamo un link per sceglierne una nuova.</p>}<label htmlFor="email">Email</label><input id="email" type="email" autoComplete="username" spellCheck={false} autoFocus required value={email} onChange={e => setEmail(e.target.value)} />{!lost && <><label htmlFor="pw">Password</label><input id="pw" type="password" autoComplete="current-password" required value={pw} onChange={e => setPw(e.target.value)} /></>}</>}
+      : <>{lost && <p>Ti mandiamo un link per sceglierne una nuova.</p>}<label htmlFor="email">Email</label><input id="email" type="email" autoComplete="username" spellCheck={false} autoFocus={!mail || lost} required value={email} onChange={e => setEmail(e.target.value)} />{!lost && <><label htmlFor="pw">Password</label><input id="pw" type="password" autoComplete="current-password" autoFocus={!!mail} required value={pw} onChange={e => setPw(e.target.value)} /></>}</>}
     <button className="btn pri" disabled={busy}>{busy ? 'Un momento…' : lost ? 'Manda il link' : ticket ? 'Conferma' : 'Entra'}</button>{err && <p className="bad" role="alert">{err}</p>}
     {!ticket && studio.api.forgot && <button type="button" className="link" onClick={() => { lost ? back() : (setLost(true), setErr('')) }}>{lost ? 'Torna all\'accesso' : 'Password dimenticata?'}</button>}</form>
 }
 /** Chi arriva dal link nell'email. Il codice sta dopo il #: non passa dai log del server. */
-function NewPassword({ code, done }: { code: string; done: () => void }) {
+function NewPassword({ code, done }: { code: string; done: (email?: string) => void }) {
   const [pw, setPw] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [ok, setOk] = useState<{ email: string; twoFactor: boolean } | null>(null)
   // il codice non deve restare nella cronologia né nella barra degli indirizzi
   useEffect(() => { history.replaceState(null, '', location.pathname) }, [])
-  if (ok) return <div className="gate"><h1>Password cambiata</h1><p>Ora entra con {ok.email} e la nuova password{ok.twoFactor ? ', poi con il codice dal telefono' : ''}. Le altre sessioni sono state chiuse.</p><button className="btn pri" onClick={done}>Vai all'accesso</button></div>
+  if (ok) return <div className="gate"><h1>Password cambiata</h1><p>Ora entra con {ok.email} e la nuova password{ok.twoFactor ? ', poi con il codice dal telefono' : ''}. Le altre sessioni sono state chiuse.</p><button className="btn pri" onClick={() => done(ok.email)}>Vai all'accesso</button></div>
   return <form className="gate" onSubmit={async e => { e.preventDefault(); setBusy(true); setErr(''); try { setOk(await studio.api.reset!(code, pw)) } catch (x: any) { setErr(x.message) } setBusy(false) }}>
     <h1>Nuova password</h1><label htmlFor="npw">Almeno 12 caratteri</label><input id="npw" type="password" autoComplete="new-password" autoFocus required minLength={12} value={pw} onChange={e => setPw(e.target.value)} />
-    <button className="btn pri" disabled={busy}>{busy ? 'Un momento…' : 'Salva'}</button>{err && <><p className="bad" role="alert">{err}</p><button type="button" className="link" onClick={done}>Torna all'accesso</button></>}</form>
+    <button className="btn pri" disabled={busy}>{busy ? 'Un momento…' : 'Salva'}</button>{err && <><p className="bad" role="alert">{err}</p><button type="button" className="link" onClick={() => done()}>Torna all'accesso</button></>}</form>
 }
 /** Chi arriva con un link temporaneo. Serve un clic: così le anteprime automatiche delle chat non consumano il link. */
 function Invite({ code, done }: { code: string; done: () => void }) {
