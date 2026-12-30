@@ -70,6 +70,8 @@ const slugOf = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 /** Menu "Dove sta": le pagine rientrate per livello, senza quella che si sta spostando. */
 const placeOptions = (doc: CmsDoc, not?: CmsPage) => [{ value: '', label: 'Primo livello' }, ...pageOptions(doc).filter(({ page: p }) => p.slug !== '/' && p !== not && !(not && descendants(doc, not).includes(p))).map(({ page: p, depth }) => ({ value: p.id, label: `${'\u2003'.repeat(depth)}${p.title}` }))]
 
+/** Ciò che manca davvero a una pagina: lo dice il triangolo accanto al nome e, aperta la pagina, la colonna di destra. */
+export const errori = (doc: CmsDoc, p: CmsPage) => auditPage(doc, p).filter(x => x.level === 'errore' && (!x.nodeId || JSON.stringify(p.root).includes(`"${x.nodeId}"`))).map(x => x.text)
 /** Apre una pagina: a destra ci sono nome, indirizzo e SEO. */
 const vai = (id: string, destra = false) => { studio.open({ kind: 'page', id }); studio.set({ scelta: null, ...(destra ? { inspector: true } : {}) }) }
 /** Una copia della pagina, accanto all'originale. empty = con i segnaposto al posto delle foto. */
@@ -110,12 +112,12 @@ function Pages() {
   const lines = (more: boolean[], leaf: boolean) => more.map((m, k) => <i key={k} className="ln" style={{ left: pageIn(k) + 9 }} data-m={k === more.length - 1 ? m ? 'tee' : 'end' : m ? 'on' : 'no'} data-leaf={leaf || undefined} />)
   const line = (n: PageNode, depth: number, more: boolean[]) => {
     const p = n.page, home = n.path === '/', closed = shut.has(n.path), I = home ? House : p ? FileText : Folder, sel = !!p && view.kind === 'page' && view.id === p.id, { over, ...drop } = dnd.row(n.path) as ReturnType<typeof dnd.row> & { over?: number }
-    const bad = p && role !== 'view' && auditPage(doc, p).some(x => x.level === 'errore' && (!x.nodeId || JSON.stringify(p.root).includes(`"${x.nodeId}"`))), c = n.children.length, sub = !lock && !home && !!p && (c > 0 || (sel && !depth)) && !closed
+    const bad = p && role !== 'view' ? errori(doc, p) : [], c = n.children.length, sub = !lock && !home && !!p && (c > 0 || (sel && !depth)) && !closed
     return <div key={n.path} role="none">
       <div className="pg" role="treeitem" aria-level={depth + 1} aria-expanded={c ? !closed : undefined} aria-selected={sel} {...drop} style={{ paddingLeft: pageIn(depth), '--in': over === undefined ? undefined : over + 'px' } as CSSProperties}>
         {lines(more, !c)}
         {c ? <button className="tw" aria-label={`${closed ? 'Apri' : 'Chiudi'} le sottopagine di ${name(n)}`} onClick={() => setShut(s => { const x = new Set(s); closed ? x.delete(n.path) : x.add(n.path); return x })}><ChevronRight size={13} className={closed ? '' : 'turn'} /></button> : <i className="tw" />}
-        <button className="grow" disabled={!p} title={p ? origin + n.path : 'Nessuna pagina a questo indirizzo: serve solo da cartella'} onClick={() => p && vai(p.id)}><I size={14} /><span>{name(n)}<small>{n.path}{c > 0 && `, ${c} ${c === 1 ? 'sottopagina' : 'sottopagine'}`}</small></span>{bad && <TriangleAlert className="warn" size={13} aria-label="Ci sono problemi: vedi Controllo" />}</button>
+        <button className="grow" disabled={!p} title={p ? origin + n.path : 'Nessuna pagina a questo indirizzo: serve solo da cartella'} onClick={() => p && vai(p.id)}><I size={14} /><span>{name(n)}<small>{n.path}{c > 0 && `, ${c} ${c === 1 ? 'sottopagina' : 'sottopagine'}`}</small></span>{bad.length > 0 && <b className="pg-w" title={bad.join('\n')}><TriangleAlert className="warn" size={13} role="img" aria-label={bad.join(' ')} /></b>}</button>
         {!lock && !home && p && !sub && <button className="ic" title="Aggiungi sottopagina" aria-label={`Aggiungi una sottopagina a ${p.title}`} onClick={() => { nuova(p.id); opened(n.path) }}><Plus size={14} /></button>}
         {!lock && p && <button className="ic" title="Impostazioni pagina" aria-label={`Impostazioni di ${p.title}`} onClick={() => vai(p.id, true)}><SlidersHorizontal size={13} /></button>}
         {!lock && !home && p && <Grip />}

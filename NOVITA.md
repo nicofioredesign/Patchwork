@@ -13,6 +13,8 @@ La versione installata in un sito è in `cms/versione.json`. Per aggiornarlo: `/
 - **Versioni**: prima di ripristinare vedi che cosa cambia, che cosa ritorna e che cosa sparisce.
 - Dopo aver scelto una nuova password, l'accesso ha già la tua email: scrivi solo la password. Vale anche se nel browser era aperto un link temporaneo.
 - Chi entra con un link temporaneo può uscire dal pulsante in fondo alla barra a sinistra.
+- **Niente più contorni blu al clic.** Pulsanti, campi, menu e miniature non si cerchiano di blu. Il contorno resta solo per chi si muove con il tasto Tab.
+- **Il triangolo dice cosa manca.** Passaci sopra in Pagine, o apri la pagina: a destra c'è scritto cosa sistemare.
 - **Dashboard in cima.** È la prima icona a sinistra, sopra Aggiungi, ed è sempre visibile. Prima si chiamava Statistiche e compariva solo a raccolta accesa. Finché non scegli, il sito continua a non contare niente.
 - **Stili di testo per formato.** In Tipografia una scheda per formato, con le stesse icone della barra in alto: H1, H2 e gli altri nel loro font e con la misura di quel formato. Cambiando scheda la pagina passa a quel dispositivo, e a destra cambi solo quello.
 - **L'import riconosce H1, H2 e testi.** Legge dal codice font, misura, peso e interlinea su ogni dispositivo. Se lo stesso livello ha aspetti diversi lo dice subito, e nello studio Tipografia mostra quanti sono: a destra scegli quello giusto e unifichi, oppure li lasci diversi. Si può sempre separare. Per un sito già importato: `npm run cms:importa -- --titoli`.
