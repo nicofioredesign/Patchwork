@@ -1,3 +1,4 @@
+import { contrast, hex, needed, over, readable, type RGBA } from './contrast.ts'
 import type { TypeStyle } from './types.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -710,4 +711,15 @@ test('progetto nuovo: nasce con i segnaposto, e lo studio li riconosce', () => {
   assert.ok(!eSegnaposto(f('foto', 'image'), altre[0].foto)); assert.ok(!eSegnaposto(f('role', 'text', 'words'), 'A, B')); assert.ok(!eSegnaposto(f('gal', 'gallery'), undefined))
   const c = { fields: [f('category', 'text'), f('role', 'text', 'words'), f('about', 'text')], items: [{ values: altre[0] }] } as any
   assert.deepEqual(inElenco(c).map(x => x.key), ['role']); assert.deepEqual(inElenco(c, ['category', 'about']).map(x => x.key), ['category', 'role'])
+})
+
+test('contrasto: valori della norma, veli trasparenti e colore più vicino che si legge', () => {
+  const n: RGBA = [0, 0, 0, 1], b: RGBA = [255, 255, 255, 1], g: RGBA = [119, 119, 119, 1]
+  assert.equal(contrast(n, b), 21); assert.equal(contrast(b, b), 1)
+  // il grigio #777 su bianco è il caso classico: 4,48, appena sotto; #767676 passa
+  assert.ok(contrast(g, b) < 4.5 && contrast([118, 118, 118, 1], b) >= 4.5)
+  assert.deepEqual(over([0, 0, 0, .5], b), [128, 128, 128, 1])
+  assert.equal(needed(16, 700), 4.5); assert.equal(needed(24, 400), 3); assert.equal(needed(19, 700), 3)
+  for (const [fg, bg] of [[g, b], [[80, 80, 80, 1], n], [[200, 30, 30, 1], [90, 90, 90, 1]], [b, b]] as [RGBA, RGBA][]) assert.ok(contrast(readable(fg, bg, 4.5), bg) >= 4.5, hex(fg) + hex(bg))
+  assert.equal(hex(readable(g, b, 4.5)), '#767676')
 })

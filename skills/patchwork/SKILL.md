@@ -59,7 +59,7 @@ Se è entrato **a sezioni**, per ognuna di quelle rimaste segui `.claude/command
 
 ## 5. Palette e testi
 L'importatore ha già dato un nome ai colori e agli stili di testo. Qui si sistemano:
-- Se il resoconto dice che un livello (H1, H2…) ha più aspetti, elencameli con misura e punti del sito. Non unificarli tu: li unifico io da Tipografia, oppure mi chiedi quale vale.
+- Se il resoconto dice che un livello (H1, H2…) ha più aspetti, elencameli con misura e punti del sito. Non unificarli tu: li unifico io da Stile, Tipografia, oppure mi chiedi quale vale.
 
 - **Colori**: rinomina quelli generici ("Grigio chiaro 2") secondo l'uso che ne fa il sito ("Fondo sezioni"). Cambia solo `name`, mai `cssVar`. Unisci due colori solo se sono indistinguibili a occhio, e dimmelo.
 - **`coloriNelCodice`**: componenti condivisi con colori della palette scritti a mano. Sostituisci il valore con la variabile: `bg-[#14211c]` diventa `bg-[color:var(--verde-scuro)]`. Con Tailwind 3 lascia stare quelli con l'opacità (`/70`).
@@ -68,6 +68,7 @@ L'importatore ha già dato un nome ai colori e agli stili di testo. Qui si siste
 
 ## 6. Link e contatti
 - `rotto`: trova la pagina giusta. Se non esiste, elencala.
+- Accessibilità: quando incollo una richiesta copiata dal Controllo, sistema solo i punti elencati e non cambiare altro dell'aspetto.
 - `vuoto` (`#`): elencali con sezione e testo. Non inventare destinazioni.
 - Telefono, email, indirizzo e social vanno nei contatti (`set_contact`), e i link li usano con `contact:id`.
 - Moduli e statistiche: `.claude/commands/cms-adatta.md`, punti 9 e 10.

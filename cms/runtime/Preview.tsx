@@ -1,4 +1,5 @@
 'use client'
+import { barriers, showBarrier } from './access.ts'
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import type { CmsDoc, CmsNode, StateKey } from '../core/types.ts'
 import type { Cms } from './define.ts'
@@ -98,6 +99,8 @@ export function CmsPreview({ cms, anyOrigin = false }: { cms: Cms; anyOrigin?: b
         const top = [...n].sort((x, y) => y[1] - x[1])[0]; return top ? [{ tag, n: l.length, css: JSON.parse(top[0]) }] : []
       }), h1: titoliH1().map(e => ({ text: (e.getAttribute('aria-label') || e.textContent || '').trim().slice(0, 60), id: e.closest<HTMLElement>('[data-n]')?.dataset.n })) })
       if (m.t === 'audit') send({ t: 'audit', id: m.id, issues: auditDom() })
+      if (m.t === 'access') send({ t: 'audit', id: m.id, issues: barriers() })
+      if (m.t === 'barrier') send({ t: 'audit', id: m.id, issues: showBarrier(m.key, m.i) ? [1] : [] })
       if (m.t === 'play') playOnce(m.id, m.motion)
       // passando su una voce del menu "Modifichi" la parte si illumina nella pagina
       if (m.t === 'hint') hint.current = m.id ? [m.id, m.inner, m.path] : null

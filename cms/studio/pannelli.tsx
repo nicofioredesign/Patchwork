@@ -1,5 +1,5 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
-import { ALargeSmall, ArrowRight, Check as Tick, Code2, Component as ComponentIcon, Copy, History as Orologio, Link2, Pencil, Plug, Plus, Trash2 } from 'lucide-react'
+import { ArrowRight, Check as Tick, Code2, Component as ComponentIcon, Copy, History as Orologio, Link2, Pencil, Plug, Plus, Trash2 } from 'lucide-react'
 import { auditSite, type Fix } from '../core/audit.ts'
 import { contactOf, contactText } from '../core/contacts.ts'
 import { shown } from '../core/modules.ts'
@@ -15,6 +15,7 @@ import { FieldInput, LinkInput, Row, Switch, thumb, Txt } from './fields.tsx'
 import { dragProps, fisso, PageAddress } from './left.tsx'
 import { Plans } from './publish.tsx'
 import { Page as Seo } from './seo.tsx'
+import { Accessibile } from './accessibile.tsx'
 import { studio, useStudio } from './state.ts'
 
 const chiudi = () => studio.scegli(null), punti = (n: number) => n === 1 ? '1 punto' : `${n} punti`
@@ -51,7 +52,6 @@ export function Palette() {
   return <>
     {group('color', 'Colori', 'Nuovo colore', 'Cambiano ovunque, anche nelle sezioni scritte a codice che usano la variabile.', () => add('color', '#888888', 'colore'))}
     {group('size', 'Misure', 'Nuova misura', 'Spazi e dimensioni da riusare, es. clamp(48px, 8vw, 120px).', () => add('size', '24px', 'misura'))}
-    <div className="sec"><button className="btn" onClick={() => studio.set({ panel: 'type' })}><ALargeSmall size={14} />Font e stili di testo</button></div>
     {t && <Destra id={t.id} titolo={t.name} sotto={t.kind === 'color' ? 'Colore' : 'Misura'} chiudi={chiudi}>
       <div className="sec"><Row label="Nome" stack><Txt label={`Nome: ${t.name}`} value={t.name} onChange={name => put({ ...t, name }, 'n')} /></Row>{t.kind === 'color' ? <ColorPicker label={t.name} value={t.value} onChange={value => put({ ...t, value }, 'v')} /> : <Row label="Valore" stack><Txt label={`Valore: ${t.name}`} commit value={t.value} onChange={value => put({ ...t, value }, 'v')} /></Row>}</div>
       <div className="sec"><h3>Dove si usa</h3><p className="help">{n ? `${n} ${n === 1 ? 'volta' : 'volte'} negli stili dello studio.` : 'Non è negli stili dello studio. Il codice del sito però potrebbe usarlo: prima di eliminarlo controlla.'}</p><button className="mini mono" title="Copia la variabile da usare nel codice" onClick={() => copy(`var(${t.cssVar})`)}><Copy size={12} />{t.cssVar}</button></div>
@@ -108,9 +108,11 @@ export function CheckPanel() {
   const Item = ({ i, dev }: { i: Voce; dev?: string }) => <button className="issue" data-l={i.level} aria-current={(aperta && chiave(aperta) === chiave(i) && (scelta === chiave(i) || (!!sel && sel === i.nodeId))) || undefined} onClick={() => apri(i, dev)}>{testo(i)}</button>
   const p = qui && doc.pages.find(x => x.id === qui.pageId), a = qui?.fix === 'alt' ? doc.assets.find(x => x.url === qui.di) : undefined, usi = qui?.fix === 'link' ? collectLinks(doc).filter(l => l.href === qui.di) : [], dopo = issues.length ? issues[at >= 0 ? (at + 1) % issues.length : Math.min(posto.current, issues.length - 1)] : null
   return <>
-    <div className="sec"><h3>Mobile e tablet</h3><p className="help">Misura la pagina vera a 834, 667 e 390 px: cosa esce dallo schermo, testi piccoli, bottoni difficili da toccare.</p><button className="btn pri" disabled={checking || view.kind !== 'page'} onClick={() => studio.checkDevices()}>{checking ? 'Controllo…' : 'Controlla questa pagina'}</button>
+    <div className="sec"><h3>Pagina aperta</h3><p className="help">Accessibilità: contrasto, nomi, etichette, tastiera, titoli. E a 834, 667 e 390 px: cosa esce dallo schermo, testi piccoli, bottoni difficili da toccare.</p><button className="btn pri" disabled={checking || view.kind !== 'page'} onClick={() => studio.checkDevices()}>{checking ? 'Controllo…' : 'Controlla questa pagina'}</button></div>
+    <Accessibile />
+    {domIssues && <div className="sec"><h3>Mobile e tablet</h3>
       {domIssues && !domIssues.length && <p className="ok">Nessun problema su tablet e mobile.</p>}
-      {domIssues && (['tablet', 'landscape', 'mobile'] as const).map(d => { const l = domIssues.filter(i => i.device === d); return l.length > 0 && <div key={d}><h4>{{ tablet: 'Tablet', landscape: 'Mobile orizzontale', mobile: 'Mobile' }[d]}</h4>{l.map((i, k) => <Item key={k} i={i} dev={d} />)}</div> })}</div>
+      {domIssues && (['tablet', 'landscape', 'mobile'] as const).map(d => { const l = domIssues.filter(i => i.device === d); return l.length > 0 && <div key={d}><h4>{{ tablet: 'Tablet', landscape: 'Mobile orizzontale', mobile: 'Mobile' }[d]}</h4>{l.map((i, k) => <Item key={k} i={i} dev={d} />)}</div> })}</div>}
     {doc.pages.map(p => { const l = issues.filter(i => i.pageId === p.id); return <div className="sec" key={p.id}><h3>{p.title}{l.length > 0 && <small>{l.length}</small>}</h3>{l.length ? l.map((i, k) => <Item key={k} i={i} />) : <p className="ok">Tutto a posto.</p>}</div> })}
     {qui?.fix && p && <Destra id={scelta!} titolo={CORREGGI[qui.fix][0]} sotto={p.title} chiudi={chiudi}>
       {at < 0 ? <div className="sec"><p className="ok fatto"><Tick size={14} />Sistemato</p></div> : <div className="sec"><p className="issue-t" data-l={qui.level}>{testo(qui)}</p><p className="help">{CORREGGI[qui.fix][1]}</p></div>}

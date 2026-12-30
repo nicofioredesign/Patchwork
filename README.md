@@ -79,10 +79,9 @@ Da qui in poi le pagine le mostra il CMS e l'aspetto resta lo stesso. I file ori
 | Pagine, anche con indirizzo variabile come `/project/[slug]` | Pagine e Collezioni |
 | Sezioni, testi, link, immagini | Clic nella pagina, colonna di destra |
 | Menu, piè di pagina, parti nel layout | "In tutte le pagine" |
-| Colori, misure, griglia | Palette e Griglia |
-| Stili di titoli e paragrafi | Tipografia |
+| Colori, misure, griglia, stili di titoli e paragrafi | Stile |
 | Tutto `public/` | File e Immagini |
-| Telefono, email, indirizzo, social | Contatti |
+| Telefono, email, indirizzo, social | Contatti e link |
 
 Ciò che nasce solo dal codice, come una scena 3D o un disegno su canvas, continua a funzionare ma si cambia nel codice.
 
@@ -100,12 +99,12 @@ Le parti, dalla barra a sinistra:
 
 - **Pagine**: a destra trovi nome, indirizzo, anteprima di Google e vecchi indirizzi. Se cambi un indirizzo, quello di prima porta da solo al nuovo.
 - **Immagini**: tutte le foto con testo alternativo, peso e pagine in cui compaiono. Il testo si scrive una volta e vale ovunque; una foto si sostituisce in tutto il sito in un colpo.
-- **Palette**, **Tipografia**, **Griglia**: cambi un colore o uno stile una volta e cambia dappertutto.
+- **Stile**, con le schede Palette, Tipografia e Griglia: cambi un colore o uno stile una volta e cambia dappertutto.
 - **Collezioni**: progetti, articoli, prodotti, ognuno con la sua pagina. Per aggiungerne uno premi **+** in alto a destra: nasce in fondo, in bozza e con i segnaposto da sostituire; quando è pronto, accendi *Sul sito* e poi *Pubblica*. In fondo all'elenco puoi trascinare più foto, e nasce una voce per ognuna, o incollare un elenco. Sotto *Nelle pagine* trovi gli elenchi che stanno dentro una sezione: si gestiscono allo stesso modo, ma non hanno bozze né una pagina propria.
 - **Lingue**: il sito in altre lingue, con indirizzi propri.
-- **Link**: tutte le destinazioni del sito. Ne cambi una e cambia in ogni punto.
+- **Contatti e link**: telefono, email e social scritti una volta sola, e tutte le destinazioni del sito. Ne cambi una e cambia in ogni punto.
 - **SEO, AEO e GEO**: titoli, descrizioni e immagini di condivisione, pagina per pagina.
-- **Controllo**: l'elenco di ciò che non va. Scegli un avviso e a destra trovi solo il campo che lo sistema.
+- **Controllo**: l'elenco di ciò che non va. Scegli un avviso e a destra trovi solo il campo che lo sistema. Controlla anche l'accessibilità della pagina aperta: contrasto, nomi, etichette, tastiera, titoli.
 - **Dashboard**: visite senza cookie, dalla prima icona in alto.
 - **Account e accessi**: persone con ruoli diversi e link temporanei per i clienti.
 - **Impostazioni, Sito**: nome, dominio, favicon. Qui riaccendi anche il tondo di Next.js in basso a sinistra, spento di partenza; si vede solo in sviluppo.

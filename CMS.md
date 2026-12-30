@@ -75,12 +75,12 @@ npm run cms:importa -- --attiva   # le pagine passano al CMS; gli originali vann
 - **Immagini**: tutte quelle di `public/` sono in File, con le stesse cartelle.
 - **SEO e GEO**: non si importano, si rifanno dallo studio. Finché non attivi, online resta quello di prima. Quando tutte le pagine sono passate al CMS escono dal codice titoli, descrizioni, dati strutturati, robots, sitemap e llms.txt; icone, manifest e verifiche restano. Gli originali sono in `blocks/importati/originali`.
 - **Palette**: le variabili di colore che il sito usa davvero, più i colori scritti a mano nelle classi (`bg-[#14211c]`), che nelle sezioni importate diventano variabili con lo stesso valore. Restano nel codice quelle che cambiano col tema scuro o sui dispositivi.
-- **Testi**: con Tailwind ogni variante di H1, H2, H3 e paragrafo diventa uno stile in Tipografia (H2, H2 grande, H2 piccolo). Parte dalle classi del sito, quindi a schermo non cambia nulla; ciò che imposti tu ha la precedenza.
-- **Link**: sono tutti nel pannello Link. Quelli interni seguono la pagina se ne cambi l'indirizzo.
+- **Testi**: con Tailwind ogni variante di H1, H2, H3 e paragrafo diventa uno stile in Stile, Tipografia (H2, H2 grande, H2 piccolo). Parte dalle classi del sito, quindi a schermo non cambia nulla; ciò che imposti tu ha la precedenza.
+- **Link**: sono tutti in Contatti e link. Quelli interni seguono la pagina se ne cambi l'indirizzo.
 - **Titoli**: H1, H2, H3… e i paragrafi, con font, misura, peso, interlinea e spaziatura su ogni dispositivo, letti dal CSS, dai CSS Modules e da Tailwind. Chi ha lo stesso aspetto è lo stesso stile. Se un livello ha più aspetti, l'importatore lo dice e in **Tipografia** trovi **Da unificare**: a destra scegli l'aspetto giusto e gli altri lo prendono. A schermo non cambia nulla finché non lo decidi tu. Restano nel codice le misure scritte in `style`. Per un sito importato con una versione precedente: `npm run cms:importa -- --titoli`.
 - **Cosa resta uguale**: classi, CSS, contenitori, animazioni GSAP. Ogni sezione è una copia in `blocks/importati/`: puoi rinominare campi ed etichette in `index.ts`.
 - **Testata e piè di pagina** diventano componenti. Escono dal layout solo quando tutte le pagine sono passate al CMS.
-- **Contatti**: telefono, email e social trovati nei link e nei testi finiscono nel pannello Contatti.
+- **Contatti**: telefono, email e social trovati nei link e nei testi finiscono in Contatti e link.
 - **Cosa non importa**, e te lo dice con il motivo: sezioni che leggono dati dal server, testi disegnati dentro un canvas o in file troppo grandi da copiare, parole che il codice usa per decidere cosa fare. Segnala anche le regole CSS sui figli diretti (`main > section`), da ricontrollare. Una pagina con sezioni mancanti non si attiva, a meno di aggiungere `--comunque`.
 
 Prima di `--attiva` salva il lavoro in git, poi confronta le pagine.
@@ -270,7 +270,7 @@ Nel documento il testo resta leggibile: `**grassetto**`, `*corsivo*`, `[link](pa
 
 Clicca un testo e cambi font, peso, corpo, interlinea e spaziatura, dalla barra sopra il testo o dal pannello Stile. Senza parole selezionate cambia tutto il testo; in un elenco cambia lo stesso testo in ogni voce. Il menu dei pesi mostra solo quelli che il font ha davvero.
 
-I font si scelgono in Tipografia o da qualsiasi testo: tutto il catalogo Google Fonts, oppure un tuo `.woff2`. Quelli di Google vengono copiati nel sito, così chi lo visita non contatta Google. Se il tuo codice carica già un font con `next/font`, continua a funzionare: è la variabile nella palette a decidere quale si usa.
+I font si scelgono in Stile, Tipografia o da qualsiasi testo: tutto il catalogo Google Fonts, oppure un tuo `.woff2`. Quelli di Google vengono copiati nel sito, così chi lo visita non contatta Google. Se il tuo codice carica già un font con `next/font`, continua a funzionare: è la variabile nella palette a decidere quale si usa.
 
 La scala tipografica vale per i tag `h1`…`h6`, `small` e per il testo base. Nel codice non impostare corpo e interlinea dei titoli, oppure usa le variabili: `--h1-size`, `--h1-line`, `--h1-weight`, `--h1-space`, e così per `h2`, `lead`, `p`, `small`.
 
@@ -367,9 +367,19 @@ Farli scrivere all'AI:
 
 Sono in bozza come il resto: vanno online con Pubblica, alla voce Immagini. Le foto disegnate su canvas, WebGL o come sfondo CSS non hanno un posto dove mettere il testo.
 
+## Accessibilità
+
+In **Controllo**, "Controlla questa pagina" misura la pagina aperta così com'è disegnata, prima a computer e poi a 834, 667 e 390 px.
+
+- **Contrasto**: 4,5 a 1 per i testi e 3 a 1 per quelli grandi, come chiede la norma WCAG 2.2 al livello AA. Propone il colore più vicino che si legge. Se è un colore della palette lo cambi da lì con un clic, e cambia ovunque.
+- **Sopra foto e sfumature** il contrasto cambia da punto a punto: questi testi li segnala con un punto di domanda, da guardare a occhio.
+- **Nel codice**: link e pulsanti senza nome, campi senza etichetta, immagini senza `alt`, clic che la tastiera non raggiunge, titoli che saltano un livello, lingua mancante, zoom bloccato. "Copia la richiesta per Claude Code" prepara il testo con i punti esatti.
+
+Un controllo automatico trova solo una parte dei problemi: non certifica che il sito sia a norma. Prova anche a usarlo con il solo tasto Tab. Controlla una pagina alla volta, nello stato in cui la vedi: menu e finestre chiusi vanno aperti e controllati a parte nel sito.
+
 ## Contatti
 
-Telefono, email, WhatsApp, indirizzo e social si scrivono una volta sola nel pannello Contatti. Quando ne cambi uno cambiano tutti i link che lo usano, e anche il numero o l'email scritti nelle pagine.
+Telefono, email, WhatsApp, indirizzo e social si scrivono una volta sola in Contatti e link. Quando ne cambi uno cambiano tutti i link che lo usano, e anche il numero o l'email scritti nelle pagine.
 
 - **Nei link** scegli "Contatto del sito", sia sui pulsanti sia sulle parole selezionate.
 - I campi dipendono dal sito: compaiono i contatti già scritti nei link, ognuno con la sua etichetta e il suo campo. **Importa dal sito** li collega tutti; gli altri li aggiungi con un clic.
@@ -420,7 +430,7 @@ Per aggiungere uno strumento basta una voce in `agent.ts`: compare in entrambi. 
 
 ## Font e stili globali
 
-In Tipografia:
+In Stile, scheda Tipografia:
 
 - **Font del sito**: i ruoli (Titoli, Testi). Cambi il ruolo e cambia ovunque, codice compreso.
 - **Font in uso**: tutti i font presenti e dove compaiono. **Sostituisci** ne cambia uno con un altro in palette, stili, elementi e singole parole.
@@ -490,7 +500,7 @@ Colonne, griglia e righelli hanno una sezione loro.
 
 ## Griglia e righelli
 
-Nella barra a sinistra, sotto Tipografia. Si vedono solo nello studio.
+In Stile, scheda Griglia. Si vedono solo nello studio.
 
 - **Colonne e gutter**: colonne, gutter e margine letti dalla pagina, per ogni dispositivo. Se vuoi altri valori scrivili: restano salvati per tutti, e "Rileggi dal sito" torna a quelli della pagina.
 - **Griglia** a passo fisso, 8 px o quello che scegli, **righelli** in px o rem, **linee al centro**. Si accendono anche insieme. Tasti: ⇧G colonne, ⇧R righelli.

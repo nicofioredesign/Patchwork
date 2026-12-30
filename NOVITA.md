@@ -2,6 +2,13 @@
 
 La versione installata in un sito è in `cms/versione.json`. Per aggiornarlo: `/patchwork aggiorna` in Claude Code.
 
+## 0.6.0
+
+- **Stile**: palette, tipografia e griglia stanno sotto una sola icona, con le schede in alto. Il numero dice quanti stili di testo sono da unificare.
+- **Contatti e link** insieme, allo stesso modo.
+- **Accessibilità nel Controllo**: contrasto dei testi (WCAG 2.2, livello AA), link e pulsanti senza nome, campi senza etichetta, immagini senza alt nel codice, punti che si usano solo con il mouse, titoli che saltano un livello, zoom bloccato. Di ogni problema vedi dove sta, perché conta e come si sistema; per il contrasto propone il colore più vicino che si legge.
+- Se la pagina non risponde, il Controllo lo dice, invece di dare tutto per buono.
+
 ## 0.5.1
 
 - **Aggiungi, Navigator e Componenti compaiono solo se servono.** Lo capisce dall'import: se ogni pagina è scritta a codice restano nascosti. Tornano da soli quando apri una pagina di blocchi o crei un componente, e li accendi o spegni tu da Impostazioni, Moduli.

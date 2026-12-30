@@ -14,11 +14,12 @@ import { UTILITY } from '../core/pages.ts'
 import { SCREENS, shell, templatePage, utilityPage } from '../core/starters.ts'
 import { contactOf, contactText } from '../core/contacts.ts'
 import { Contacts } from './contacts.tsx'
-import { useTree } from './keys.tsx'
+import { panelOf, Tabs, useTree } from './keys.tsx'
 import { Destra, Riga } from './destra.tsx'
 import { Grip, useDrag, type Spot } from './drag.tsx'
 import { moveTo } from '../core/arrange.ts'
-import { studio, useStudio, type Panel } from './state.ts'
+import { studio, unione, useStudio, type Panel } from './state.ts'
+import { doppioni } from '../core/typography.ts'
 
 // i pannelli che non servono subito si scaricano alla prima apertura: con un modulo spento non si scaricano mai
 const Components = lazy(() => import('./pannelli.tsx').then(m => ({ default: m.Components }))), Palette = lazy(() => import('./pannelli.tsx').then(m => ({ default: m.Palette }))), Links = lazy(() => import('./pannelli.tsx').then(m => ({ default: m.Links }))), CheckPanel = lazy(() => import('./pannelli.tsx').then(m => ({ default: m.CheckPanel }))), Plugins = lazy(() => import('./pannelli.tsx').then(m => ({ default: m.Plugins }))), History = lazy(() => import('./pannelli.tsx').then(m => ({ default: m.History })))
@@ -46,6 +47,9 @@ export function LeftPanel() {
   const W = { collections: Collections, languages: LanguagesPanel, access: Access, settings: Settings, stats: Stats, images: ImagesPanel }[panel as 'access']
   if (W) return <Suspense key={panel} fallback={<section className="left" aria-label={TITLES[panel]} />}><W /></Suspense>
   const P = { assistant: Assistant, add: Add, pages: Pages, tree: Tree, components: Components, palette: Palette, type: Typography, grid: GridPanel, files: Files, contacts: Contacts, links: Links, seo: SeoPanel, check: CheckPanel, plugins: Plugins, history: History }[panel as 'add']
+  // più pannelli sotto la stessa icona: si passa dall'uno all'altro con le schede. Un modulo spento non ha scheda
+  const u = unione(panel), schede = u?.schede.filter(([p]) => p === panel || shown(doc, p)) ?? [], n = u && schede.length > 1 ? doppioni(doc.type).length : 0
+  if (u && schede.length > 1) return <section className="left" aria-label={u.nome}><h2>{u.nome}</h2><Tabs id="unione" label={u.nome} value={panel} onChange={p => studio.set({ panel: p })} list={schede.map(([p, l]) => [p, p === 'type' && n ? <>{l}<small title={`${n} da unificare`}>{n}</small></> : l] as const)} /><div className="scroll" {...panelOf('unione', panel)}><Suspense key={panel}><P /></Suspense></div></section>
   return <section className="left" aria-label={TITLES[panel]}><h2>{TITLES[panel]}</h2><div className="scroll"><Suspense key={panel}><P /></Suspense></div></section>
 }
 

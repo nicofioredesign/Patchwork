@@ -1,4 +1,5 @@
 import { scelta } from './vicine.ts'
+import type { Barrier } from '../runtime/access.ts'
 import type { Heat } from '../runtime/heat.ts'
 import type { Dev } from '../core/stats.ts'
 import { asks } from '../core/track.ts'
@@ -27,6 +28,12 @@ import { prepare, vista } from './media.ts'
 
 export type Panel = 'add' | 'pages' | 'tree' | 'components' | 'palette' | 'type' | 'grid' | 'files' | 'images' | 'contacts' | 'links' | 'seo' | 'collections' | 'languages' | 'check' | 'plugins' | 'history' | 'access' | 'settings' | 'assistant' | 'stats'
 /** Pannelli che a sinistra hanno solo le voci: aprendoli, a destra c'è già la prima. */
+/** Pannelli che stanno insieme sotto una sola icona, con le schede in alto. La chiave è quello che si apre per primo. */
+export const UNITI: Partial<Record<Panel, { nome: string; schede: [Panel, string][] }>> = {
+  palette: { nome: 'Stile', schede: [['palette', 'Palette'], ['type', 'Tipografia'], ['grid', 'Griglia']] },
+  contacts: { nome: 'Contatti e link', schede: [['contacts', 'Contatti'], ['links', 'Link']] },
+}
+export const unione = (p: Panel | null) => Object.values(UNITI).find(u => u.schede.some(([x]) => x === p))
 export const IN_DUE: Panel[] = ['collections', 'settings', 'access', 'languages']
 /** Questi hanno sempre qualcosa da mostrare a destra, anche prima di scegliere. */
 export const SEMPRE: Panel[] = ['settings', 'access', 'languages', 'seo', 'files']
@@ -51,7 +58,7 @@ export interface S {
   role: Role; lock: boolean; theme: Theme
   save: 'saved' | 'saving' | 'error'; login: boolean; fatal: string
   toast: { text: string; bad?: boolean; n: number } | null; /** testi alternativi in scrittura */ alt: { done: number; total: number } | null
-  /** campi delle sezioni importate intere, nell'ordine in cui si vedono nella pagina */ ordine: Record<string, number>; /** dati comuni che una sezione mostra */ visti: Record<string, string[]>; chat: Chat; undo: Step[]; redo: Step[]; peers: Peer[]; /** voce mostrata nella pagina modello, per collezione */ item: Record<string, string>; /** nella colonna di destra: la voce in cui si è entrati, "fonte/voce". null = l'elenco */ dentro: string | null; /** collezione e voce aperte nel pannello */ coll: { id: string; item?: string } | null; canvas: View; domIssues: (Issue & { device: Device })[] | null; checking: boolean; jobs: Job[]; me: Me | null; host: string | null; hosting: string; stack: Stack | null; storage: string; access: boolean; canPublish: boolean; ai: string; /** le visite di questo browser non si contano */ mine: boolean; /** periodo e dispositivo scelti nelle statistiche */ span: { days: number; dev: Dev | ''; vs: boolean }; /** mappa aperta sopra la pagina online */ heat: { online: CmsDoc; page: string; draw: Heat | null; /** il filtro da rimettere quando si chiude */ was: Dev | '' } | null; /** il banner del consenso si vede nella pagina mentre lo si stilizza */ banner: boolean; /** confronto aperto tra sito online e bozza */ compare: { online: CmsDoc; show: 'online' | 'draft'; at: number } | null; /** cambia quando cambiano le pubblicazioni programmate */ plansAt: number; /** lingua mostrata nel canvas; vuoto = la principale */ locale: string; tr: Translating | null; guest: { name: string; exp: number } | null; linksWhy: string | null
+  /** campi delle sezioni importate intere, nell'ordine in cui si vedono nella pagina */ ordine: Record<string, number>; /** dati comuni che una sezione mostra */ visti: Record<string, string[]>; chat: Chat; undo: Step[]; redo: Step[]; peers: Peer[]; /** voce mostrata nella pagina modello, per collezione */ item: Record<string, string>; /** nella colonna di destra: la voce in cui si è entrati, "fonte/voce". null = l'elenco */ dentro: string | null; /** collezione e voce aperte nel pannello */ coll: { id: string; item?: string } | null; canvas: View; domIssues: (Issue & { device: Device })[] | null; /** accessibilità della pagina controllata, e quale pagina era */ barriers: { page: string; list: Barrier[] } | null; checking: boolean; jobs: Job[]; me: Me | null; host: string | null; hosting: string; stack: Stack | null; storage: string; access: boolean; canPublish: boolean; ai: string; /** le visite di questo browser non si contano */ mine: boolean; /** periodo e dispositivo scelti nelle statistiche */ span: { days: number; dev: Dev | ''; vs: boolean }; /** mappa aperta sopra la pagina online */ heat: { online: CmsDoc; page: string; draw: Heat | null; /** il filtro da rimettere quando si chiude */ was: Dev | '' } | null; /** il banner del consenso si vede nella pagina mentre lo si stilizza */ banner: boolean; /** confronto aperto tra sito online e bozza */ compare: { online: CmsDoc; show: 'online' | 'draft'; at: number } | null; /** cambia quando cambiano le pubblicazioni programmate */ plansAt: number; /** lingua mostrata nel canvas; vuoto = la principale */ locale: string; tr: Translating | null; guest: { name: string; exp: number } | null; linksWhy: string | null
 }
 export type Found = { device: Device; tags: { tag: string; n: number; css: Record<string, string> }[] }[]
 /** Con cosa è fatto il sito, letto dal codice quando si installa Patchwork o con npm run cms:stack. */
@@ -69,7 +76,7 @@ export { deviceAt }
 type Drag = { node: () => CmsNode; label: string }
 
 export class Studio {
-  s: S = { ordine: {}, visti: {}, chat: NO_CHAT, doc: null, schema: { /* gli elementi base ci sono sempre; quelli del sito arrivano con la pagina */ blocks: PRIMITIVES, plugins: [] }, rev: 0, publishedRev: 0, view: { kind: 'page', id: '' }, sel: null, inner: null, path: null, computed: null, pickFont: 0, panel: 'add', scelta: null, inspector: true, tab: 'style', device: 'base', state: null, mode: 'edit', role: 'full', lock: false, theme: savedTheme(), save: 'saved', login: false, fatal: '', toast: null, alt: null, undo: [], redo: [], peers: [], item: {}, coll: null, dentro: null, canvas: loadView(), domIssues: null, checking: false, jobs: [], me: null, host: null, hosting: '', stack: null, storage: '', access: false, canPublish: true, ai: '', mine: true, span: { days: 30, dev: '', vs: true }, heat: null, banner: false, compare: null, plansAt: 0, locale: '', tr: null, guest: null, linksWhy: null }
+  s: S = { ordine: {}, visti: {}, chat: NO_CHAT, doc: null, schema: { /* gli elementi base ci sono sempre; quelli del sito arrivano con la pagina */ blocks: PRIMITIVES, plugins: [] }, rev: 0, publishedRev: 0, view: { kind: 'page', id: '' }, sel: null, inner: null, path: null, computed: null, pickFont: 0, panel: 'add', scelta: null, inspector: true, tab: 'style', device: 'base', state: null, mode: 'edit', role: 'full', lock: false, theme: savedTheme(), save: 'saved', login: false, fatal: '', toast: null, alt: null, undo: [], redo: [], peers: [], item: {}, coll: null, dentro: null, canvas: loadView(), domIssues: null, barriers: null, checking: false, jobs: [], me: null, host: null, hosting: '', stack: null, storage: '', access: false, canPublish: true, ai: '', mine: true, span: { days: 30, dev: '', vs: true }, heat: null, banner: false, compare: null, plansAt: 0, locale: '', tr: null, guest: null, linksWhy: null }
   frame: HTMLIFrameElement | null = null
   zoom = 1
   drag: Drag | null = null
@@ -498,17 +505,20 @@ export class Studio {
     this.run(writeOps(doc, this.s.schema, [{ id, inner, path, value }]))
   }
 
-  private measure = () => new Promise<any[]>(res => { const id = uid('a'); this.waits.set(id, res); this.post({ t: 'audit', id }); setTimeout(() => { if (this.waits.delete(id)) res([]) }, 3000) })
+  private measure = (q: Record<string, unknown> = { t: 'audit' }) => new Promise<any[] | null>(res => { const id = uid('a'); this.waits.set(id, res); this.post({ ...q, id }); setTimeout(() => { if (this.waits.delete(id)) res(null) }, q.t === 'access' ? 12_000 : 3000) })
   /** Apre la pagina a ogni larghezza e misura il layout vero. */
   async checkDevices() {
     const back = { device: this.s.device, sel: this.s.sel }, out: S['domIssues'] = [], pageId = this.s.view.id
     this.set({ checking: true, mode: 'edit', sel: null })
+    this.set({ device: 'base' }); await new Promise(r => setTimeout(r, back.device === 'base' ? 200 : 700)); const list: Barrier[] | null = await this.measure({ t: 'access' }); let muta = !list
     for (const device of ['tablet', 'landscape', 'mobile'] as Device[]) {
       this.set({ device }); await new Promise(r => setTimeout(r, 700))
-      for (const i of await this.measure()) out.push({ ...i, area: 'Mobile', pageId, device })
+      const l = await this.measure(); if (!l) muta = true; for (const i of l ?? []) out.push({ ...i, area: 'Mobile', pageId, device })
     }
-    this.set({ ...back, checking: false, domIssues: out })
+    this.set({ ...back, checking: false, domIssues: muta ? null : out, barriers: list && { page: pageId, list } }); if (muta) this.toast('La pagina non ha risposto: aspetta che finisca di caricare e riprova.', true)
   }
+  /** Mostra nella pagina uno dei punti trovati. */
+  async showBarrier(key: string, i: number) { if (!(await this.measure({ t: 'barrier', key, i }))?.length) this.toast('La pagina è cambiata: ripeti il controllo.') }
   /** Titoli e testi che ci sono davvero nella pagina aperta, con le misure che hanno adesso. */
   readTypes(): Promise<Found[number]['tags']> { return new Promise(r => { const id = uid('q'), t = setTimeout(() => { this.types.delete(id); r([]) }, 3000); this.types.set(id, l => { clearTimeout(t); this.types.delete(id); r(l) }); this.post({ t: 'types', id, ids: (this.s.doc?.type ?? []).map(t => t.id).filter(x => !/^(h[1-6]|p|small)$/.test(x)) }) }) }
   h1: { text: string; id?: string }[] = []
