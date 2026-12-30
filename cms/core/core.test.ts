@@ -563,11 +563,23 @@ test('stili di testo: H2 non cambia le sue varianti', async () => {
   assert.notEqual(s('h2'), typeSelector('h2')); assert.equal(s('h2'), 'h2,.t-h2'); assert.equal(s('h2', ['h2', 'h3-2']), 'h2,.t-h2')
   assert.equal(s('h2', ['h2', 'h2-2']), 'h2:where(:not([class*="t-h2-"])),.t-h2'); assert.equal(s('h2-2', ['h2', 'h2-2']), '.t-h2-2')
 })
+test('stili di testo: misure su desktop e su telefono', async () => {
+  const { sulDispositivo } = await import('./typography.ts'), t: TypeStyle = { id: 'h1', name: 'H1', styles: { base: {} }, da: { base: { 'font-size': '120px', 'font-weight': '400' }, tablet: { 'font-size': '80px' } }, px: { base: 120, tablet: 95.9, mobile: 72 } }
+  assert.deepEqual([sulDispositivo(t, 'base').px, sulDispositivo(t, 'mobile').px, sulDispositivo(t, 'mobile').peso], [120, 72, '400'])
+  // cambiando il desktop il telefono tiene la misura che il codice gli dà; se il codice ne ha una sola, la segue. Una solo per il telefono non tocca il desktop
+  const grande = { ...t, styles: { base: { 'font-size': '4rem' } } }, uno = { ...grande, da: { base: { 'font-size': '120px' } }, px: { base: 120 } }; assert.deepEqual([sulDispositivo(grande, 'base').px, sulDispositivo(grande, 'mobile').px, sulDispositivo(uno, 'mobile').px], [64, 72, 64])
+  const { typeCss } = await import('./css.ts'), css = (x: TypeStyle) => typeCss({ ...base(), type: [x] }); assert.match(css(grande), /@media[^{]*991[^{]*\{[^@]*font-size:80px/); assert.doesNotMatch(css(uno), /@media[^{]*\{[^@]*font-size/); assert.doesNotMatch(css(t), /font-size/)
+  // clamp: si adatta da sola, quindi tablet e telefono restano com'erano
+  assert.match(css({ ...uno, da: { base: { 'font-size': 'clamp(64px, 8vw, 120px)' } }, px: { base: 102.4, mobile: 64 } }), /@media[^{]*991[^{]*\{[^@]*font-size:clamp\(64px, 8vw, 120px\)/)
+  const m = { ...t, styles: { base: {}, mobile: { 'font-size': '40px' } } }; assert.deepEqual([sulDispositivo(m, 'base').px, sulDispositivo(m, 'mobile').px], [120, 40])
+  assert.equal(sulDispositivo({ ...uno, styles: { base: { 'font-size': 'clamp(2rem, 1rem + 5vw, 6rem)' } } }, 'mobile').px, 35.5)
+  assert.equal(sulDispositivo({ ...t, px: { landscape: 42 } }, 'base').via, true); assert.equal(sulDispositivo({ ...t, px: { base: 100, tablet: 0 } }, 'mobile').px, null)
+})
 test('titoli: più aspetti dello stesso livello si vedono, si unificano e si separano', async () => {
   const { aspetto, doppioni } = await import('./typography.ts'), { typeCss } = await import('./css.ts')
   const type: TypeStyle[] = [{ id: 'h2', name: 'H2', styles: { base: {} }, da: { base: { 'font-size': '48px' }, mobile: { 'font-size': '30px' } } }, { id: 'h2-2', name: 'H2 piccolo', styles: { base: {} }, da: { base: { 'font-size': '23px' } } }, { id: 'h2-3', name: 'H2 grande', styles: { base: { 'font-size': '90px' } }, da: { base: { 'font-size': '80px', 'font-weight': '700' }, tablet: { 'font-size': '60px' } } }]
   let d = applyOps(base(), [{ op: 'type.set', styles: type }], schema); assert.deepEqual(doppioni(d.type).map(x => x.altri.length), [2]); assert.equal(typeCss(d).includes('23px'), false) // l'importazione non cambia niente a schermo
-  assert.deepEqual(aspetto(type[2]), { base: { 'font-size': '90px', 'font-weight': '700' } })
+  assert.deepEqual(aspetto(type[2]), { base: { 'font-size': '90px', 'font-weight': '700' }, tablet: { 'font-size': '60px' } })
   const u = applyOps(d, [{ op: 'type.unify', ids: ['h2-2'], to: 'h2' }], schema); assert.match(typeCss(u), /\.t-h2-2\{font-size:48px\}|\.t-h2-2[^{]*\{font-size:48px\}/); assert.match(typeCss(u), /@media[^{]*\{[^@]*\.t-h2-2[^{]*\{font-size:30px\}/); assert.equal(doppioni(u.type)[0].altri.length, 1)
   // vale l'aspetto di una variante: lo prende il livello, e con lui tutti
   const v = applyOps(u, [{ op: 'type.unify', ids: ['h2-3'], to: 'h2', look: 'h2-3' }], schema); assert.equal(v.type![0].styles.base!['font-size'], '90px'); assert.equal(doppioni(v.type).length, 0); assert.equal(typeCss(v).match(/font-size:90px/g)!.length, 3)

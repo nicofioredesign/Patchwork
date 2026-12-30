@@ -106,7 +106,7 @@ Le parti, dalla barra a sinistra:
 - **Link**: tutte le destinazioni del sito. Ne cambi una e cambia in ogni punto.
 - **SEO, AEO e GEO**: titoli, descrizioni e immagini di condivisione, pagina per pagina.
 - **Controllo**: l'elenco di ciò che non va. Scegli un avviso e a destra trovi solo il campo che lo sistema.
-- **Statistiche**: visite senza cookie.
+- **Dashboard**: visite senza cookie, dalla prima icona in alto.
 - **Account e accessi**: persone con ruoli diversi e link temporanei per i clienti.
 - **Impostazioni, Sito**: nome, dominio, favicon. Qui riaccendi anche il tondo di Next.js in basso a sinistra, spento di partenza; si vede solo in sviluppo.
 

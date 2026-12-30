@@ -1,7 +1,12 @@
 import type { CItem, Collection } from '../core/types.ts'
 import { segnaposto } from '../core/collections.ts'
 import { uid } from '../core/ops.ts'
-import { studio } from './state.ts'
+import { Monitor, Smartphone, Tablet, Tv, type LucideIcon } from 'lucide-react'
+import { studio, type Device } from './state.ts'
+
+/** I formati, con le stesse icone nella barra in alto e in Tipografia. */
+export const DEVICES: [Device, LucideIcon][] = [['wide', Tv], ['base', Monitor], ['tablet', Tablet], ['landscape', Smartphone], ['mobile', Smartphone]]
+export const vaiSu = (device: Device) => { studio.set({ device }); studio.setCanvas({ width: null, frame: '' }) }
 
 /** Piccole cose usate da più pannelli: stanno qui perché i pannelli si caricano uno alla volta. */
 export type SettingsTab = 'track' | 'look' | 'site' | 'modules' | 'media' | 'domain' | 'backup' | 'ai' | 'keys'

@@ -440,11 +440,13 @@ Impostazioni, Google e Pixel. Incolla il codice o tutto lo script: resta solo l'
 
 Questi codici li può impostare solo chi ha accesso completo: né l'AI né chi modifica i contenuti. Informativa e testi falli controllare a chi segue la privacy.
 
-## Statistiche
+## Dashboard e statistiche
+
+La Dashboard è la prima icona della barra a sinistra, sopra Aggiungi. Si può nascondere da Impostazioni; chi entra con un link temporaneo non la vede.
 
 Dicono come viene usato il sito, senza servizi esterni. Il pannello ha Panoramica, Pagine (fin dove si arriva e quanto si resta su ogni sezione), Clic, Moduli, Obiettivi, Mappa sopra la pagina online e Vista del cliente. Occupano tutto lo spazio di lavoro, anche sul telefono; un clic su una riga chiude le statistiche e porta all'elemento nella pagina.
 
-**Non partono da sole.** La prima volta che apri Statistiche il pannello spiega cosa si conta e chiede come iniziare: sempre attive, solo dopo il consenso, oppure non ora. Fino ad allora il sito non raccoglie nulla. La scelta si cambia da Raccolta e vale dopo aver pubblicato.
+**Non partono da sole.** La prima volta che apri la Dashboard il pannello spiega cosa si conta e chiede come iniziare: sempre attive, solo dopo il consenso, oppure non ora. Fino ad allora il sito non raccoglie nulla. La scelta si cambia da Raccolta e vale dopo aver pubblicato.
 
 | | Di base | Dettagliate, solo con il consenso |
 | --- | --- | --- |

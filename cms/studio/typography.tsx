@@ -4,10 +4,12 @@ import { BREAKPOINTS, type FontFamily, type Styles, type TypeStyle } from '../co
 import { familyOf, fontChoices, fontId, fontUses, readFontName, WEIGHT_NAMES, type FontChoice } from '../core/fonts.ts'
 import { reachable } from '../core/css.ts'
 import { uid } from '../core/ops.ts'
-import { doppioni, generateScale, RATIOS, SCALE_DEFAULT } from '../core/typography.ts'
+import { doppioni, sulDispositivo, generateScale, RATIOS, SCALE_DEFAULT } from '../core/typography.ts'
 import { Destra, Riga } from './destra.tsx'
 import { Row, Sel, Txt } from './fields.tsx'
 import { fitOf, FontPicker } from './fonts.tsx'
+import { DEVICES, vaiSu } from './common.ts'
+import { panelOf, Tabs } from './keys.tsx'
 import { StyleEditor } from './style.tsx'
 import { studio, useStudio, type Found } from './state.ts'
 
@@ -100,6 +102,14 @@ function Global() {
   const missing = found.filter(t => TAG[t.tag] && !scale.some(s => s.id === t.tag))
   const add = () => { const id = uid('s'); let n = 1; while (scale.some(t => t.name === `Stile ${n}`)) n++; if (studio.run([{ op: 'type.set', styles: [...scale, { id, name: `Stile ${n}`, styles: { base: { ...scale.find(t => t.id === 'p')?.styles.base } } }] }])) studio.scegli(id) }
   const vista = (t: TypeStyle) => { const b = t.styles.base ?? {}, seen = found.find(x => x.tag === t.id)?.css, n = count(t.id), w = b['font-weight'] ?? (t.css ? seen?.['font-weight'] : undefined); return { b, seen, n, w, fam: fontChoices(doc).find(f => f.value === b['font-family'])?.family, info: [w && (WEIGHT_NAMES[+w] ?? w), n ? `${n} ${base(t.id) ? 'in pagina' : 'nel sito'}` : base(t.id) ? 'non in pagina' : 'non usato'].filter(Boolean).join(', '), px: sizeLabel(t.styles[device]?.['font-size'] ?? b['font-size'] ?? (seen && parseFloat(seen['font-size']) ? `${Math.round(parseFloat(seen['font-size']) * 10) / 10} px` : quanto(t))) } }
+  // una scheda per formato: cambiandola anche la pagina passa a quel dispositivo, e a destra si lavora su quella misura
+  const riga = (t: TypeStyle) => {
+    const x = sulDispositivo(t, device); if (x.via) return null
+    const live = found.find(f => f.tag === t.id), css = live?.css, fam = fontChoices(doc).find(f => f.value === x.font)?.family ?? (css && nice(familyOf(css['font-family']))), w = /^\d+$/.test(x.peso ?? '') ? x.peso : css?.['font-weight'], n = live?.n ?? 0, px = !x.valore && css ? Math.round(parseFloat(css['font-size']) * 10) / 10 : x.px
+    return <div key={t.id} className="type" data-off={(!n && !uses(t.id)) || undefined}><button className="type-h" aria-current={scelta === t.id || undefined} title={n ? `${n} in questa pagina` : 'Non in questa pagina'} onClick={() => studio.scegli(t.id)}>
+      <span style={{ fontFamily: fam ? `"${fam}", system-ui` : undefined, fontWeight: w as any, fontSize: kin(t.id) ? 17 : ({ h1: 30, h2: 26, h3: 22, h4: 19, h5: 17, h6: 15, lead: 16, p: 14, small: 12 } as Record<string, number>)[t.id] ?? 16 }}>{t.name}</span>
+      <small title={fam || undefined}><b>{px ? `${px} px` : x.valore ? sizeLabel(x.valore) : 'come intorno'}</b><i>{[fam, w && (WEIGHT_NAMES[+w] ?? w)].filter(Boolean).join(', ')}</i></small></button></div>
+  }
   const uniti = scale.filter(t => t.come === scelta), cur = scale.find(t => t.id === scelta), v = cur && vista(cur)
   return <>
     <h3 className="pgs-h">Stili globali{scale.length > 0 && <button className="ic" title="Nuovo stile di testo" aria-label="Nuovo stile di testo" onClick={add}><Plus size={14} /></button>}</h3>
@@ -107,11 +117,9 @@ function Global() {
       {!scale.length && <><p className="help">{found.length ? `Questa pagina usa ${found.filter(t => TAG[t.tag]).map(t => TAG[t.tag]).join(', ')}, con misure scritte nel codice.` : 'Non ci sono ancora stili globali.'} Portali qui per regolarli in un punto solo.</p><button className="btn pri" disabled={busy || !found.length} onClick={read}>{busy ? 'Leggo il sito…' : 'Usa gli stili del sito'}</button></>}
       {scale.length > 0 && missing.length > 0 && <><p className="help">{missing.map(t => TAG[t.tag]).join(', ')}: nel sito ci sono, qui ancora no.</p><button className="btn" disabled={busy} onClick={async () => { setBusy(true); const l = fromSite(await studio.readTypesAll()).filter(s => missing.some(m => m.tag === s.id)); setBusy(false); if (l.length) studio.run([{ op: 'type.set', styles: [...scale, ...l].sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id)) }]) }}>{busy ? 'Leggo il sito…' : 'Aggiungi'}</button></>}
     </div>}
-    {scale.filter(t => !t.come).map(t => { const x = vista(t); return <div key={t.id} className="type" data-off={!x.n || undefined}><button className="type-h" aria-current={scelta === t.id || undefined} onClick={() => studio.scegli(t.id)}>
-      <span style={{ fontFamily: x.fam ? `"${x.fam}", system-ui` : undefined, fontWeight: x.w as any, letterSpacing: x.b['letter-spacing'], fontSize: kin(t.id) ? 17 : ({ h1: 30, h2: 26, h3: 22, h4: 19, h5: 17, h6: 15, lead: 16, p: 14, small: 12 } as Record<string, number>)[t.id] ?? 16 }}>{t.name}</span>
-      <small><b>{x.px}</b>{x.info}</small></button></div> })}
+    {scale.length > 0 && <><Tabs id="formato" label="Formato" value={device} onChange={vaiSu} list={FORMATI} /><div {...panelOf('formato', device)}>{scale.filter(t => !t.come).map(riga)}</div></>}
     <div className="sec"><button className="btn" onClick={() => studio.scegli('scala')}>{scale.length ? 'Ricalcola tutte le misure' : 'Crea una scala nuova'}</button></div>
-    {cur && v && <Destra id={cur.id} titolo={cur.name} sotto={v.px} chiudi={chiudi}>
+    {cur && v && <Destra id={cur.id} titolo={cur.name} sotto={`${BREAKPOINTS[device].label}, ${v.px}`} chiudi={chiudi}>
       <div className="sec"><p className="help">Cambia in tutto il sito, anche nelle sezioni scritte a codice. {DEVICE_HELP(device)}</p>{!base(cur.id) && <Row label="Nome" stack><Txt label="Nome dello stile" commit value={cur.name} onChange={name => name.trim() && studio.run([{ op: 'type.update', id: cur.id, name: name.trim() }])} /></Row>}</div>
       {uniti.length > 0 && <div className="sec"><h3>Unificati</h3><p className="help">Prendono questo aspetto: {uniti.map(t => t.name).join(', ')}.</p><button className="btn" onClick={() => studio.run([{ op: 'type.unify', ids: uniti.map(t => t.id), to: null }])}>Separa</button></div>}
       <div className="sec"><StyleEditor only="text" k={'type' + cur.id} styles={cur.styles} from={measured(v.seen)} put={(styles, m) => studio.run([{ op: 'type.update', id: cur.id, styles }], m)} /></div>
@@ -121,6 +129,7 @@ function Global() {
       <button className="btn pri" onClick={() => { if (studio.run([{ op: 'type.set', styles: generateScale(g, scale) }])) chiudi() }}>{scale.length ? 'Ricalcola le misure' : 'Crea la scala'}</button>{scale.length > 0 && <p className="help">Cambia corpo, interlinea e spaziatura. Font, pesi e colori restano.</p>}</div></Destra>}
   </>
 }
+const FORMATI = DEVICES.map(([d, I]) => [d, <span data-d={d} title={BREAKPOINTS[d].label}><I size={16} role="img" aria-label={BREAKPOINTS[d].label} /></span>] as const)
 const ORDER = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'lead', 'p', 'small']
 /** 120 px, su telefono 42: letto dal codice, anche se la pagina aperta non lo usa. */
 const quanto = (t: TypeStyle) => { const own = t.styles.base?.['font-size']; if (own) return sizeLabel(own); const v = Object.entries(t.px ?? {}).filter(([, n]) => n), b = t.px?.base, m = v.at(-1); return !v.length || !b && t.px?.base === 0 ? (t.da?.base?.['font-size'] === 'inherit' ? 'come il testo intorno' : '') : b === undefined ? `${m![1]} px su telefono` : m![0] === 'base' ? `${b} px` : `${b} px, telefono ${m![1]}` }
@@ -148,4 +157,4 @@ function Doppi() {
       <div className="sec"><p className="help">Aprilo e cambia il livello in Contenuto. Se il titolo è scritto nel codice, il livello si cambia lì.</p></div></Destra>}
   </>
 }
-export const Typography = () => <><Doppi /><Fonts /><Global /></>
+export const Typography = () => <><Doppi /><Global /><Fonts /></>

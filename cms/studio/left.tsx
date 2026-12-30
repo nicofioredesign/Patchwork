@@ -38,7 +38,7 @@ export const dragProps = (label: string, node: () => CmsNode, pic = false) => ({
   // il messaggio di rilascio dal canvas può arrivare dopo la fine del trascinamento
   onDragEnd: () => { const d = studio.drag; setTimeout(() => { if (studio.drag === d) studio.drag = null }, 400) },
 })
-export const TITLES: Record<Panel, string> = { add: 'Aggiungi', pages: 'Pagine', tree: 'Navigator', components: 'Componenti', palette: 'Palette globale', type: 'Tipografia', grid: 'Griglia e righelli', files: 'File', images: 'Immagini', contacts: 'Contatti', links: 'Link', seo: 'SEO, AEO e GEO', languages: 'Lingue', collections: 'Collezioni', stats: 'Statistiche', check: 'Controllo', plugins: 'Plugin', history: 'Versioni', access: 'Account e accessi', settings: 'Impostazioni', assistant: 'Assistente' }
+export const TITLES: Record<Panel, string> = { add: 'Aggiungi', pages: 'Pagine', tree: 'Navigator', components: 'Componenti', palette: 'Palette globale', type: 'Tipografia', grid: 'Griglia e righelli', files: 'File', images: 'Immagini', contacts: 'Contatti', links: 'Link', seo: 'SEO, AEO e GEO', languages: 'Lingue', collections: 'Collezioni', stats: 'Dashboard', check: 'Controllo', plugins: 'Plugin', history: 'Versioni', access: 'Account e accessi', settings: 'Impostazioni', assistant: 'Assistente' }
 
 export function LeftPanel() {
   const { panel, doc } = useStudio()

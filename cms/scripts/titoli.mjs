@@ -100,7 +100,7 @@ export function titoli({ files, src, cwd, types = [], known = {}, tailwind: majo
     const da = look(t, cl, text); if (da) spots.push({ f, n, a, t, named, da, key: `${t} @${JSON.stringify(da)}` })
   }) }
   const where = l => [...new Set(l.map(s => basename(s.f).replace(/\.\w+$/, '').replace(/([a-z\d])([A-Z])/g, '$1-$2').replace(/[-_]+/g, ' ').toLowerCase()).map(x => x[0].toUpperCase() + x.slice(1)))].slice(0, 8)
-  const misure = da => { const out = {}; let v = da.base['font-size'], last; for (const [d, w] of WIDTHS) { if (d === 'wide') continue; v = da[d]?.['font-size'] ?? v; if (/inherit|em$/.test(v.replace(/rem/g, ''))) continue; const x = pixel(v, w, qui(w)), n = Number.isFinite(x) ? Math.round(x * 10) / 10 : 0 /* 0 = si sa solo nella pagina */; if (n !== last) out[d] = last = n } return out }
+  const misure = da => { const out = {}, largo = da.wide?.['font-size'] ?? da.base['font-size'], pw = /inherit|em$/.test(largo.replace(/rem/g, '')) ? NaN : pixel(largo, 1600, qui(1600)); if (Number.isFinite(pw)) out.wide = Math.round(pw * 10) / 10; let v = da.base['font-size'], last; for (const [d, w] of WIDTHS) { if (d === 'wide') continue; v = da[d]?.['font-size'] ?? v; if (/inherit|em$/.test(v.replace(/rem/g, ''))) continue; const x = pixel(v, w, qui(w)), n = Number.isFinite(x) ? Math.round(x * 10) / 10 : 0 /* 0 = si sa solo nella pagina */; if (n !== last) out[d] = last = n } if (out.wide === out.base) delete out.wide; return out }
   const big = da => pixel(da.base['font-size'], 1280, qui(1280)) || 0
   for (const t of Object.keys(LABEL)) {
     const all = spots.filter(s => s.t === t), groups = new Map(); for (const s of all) { const k = s.named ?? given[s.key] ?? s.key; (groups.get(k) ?? groups.set(k, []).get(k)).push(s) }

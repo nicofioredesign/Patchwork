@@ -1,7 +1,7 @@
 import { doppioni } from '../core/typography.ts'
 import { elenchi } from '../core/elenchi.ts'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ChevronDown, Bot, ChartNoAxesColumn, Contact, ALargeSmall, Blocks, SquareSplitHorizontal, Languages as LanguagesIcon, Database, Moon, Sun, UsersRound, ArrowLeft, Lock, LockOpen, Component as ComponentIcon, FileText, Images, FolderOpen, History as HistoryIcon, Link2, ListTree, Monitor, Palette as PaletteIcon, Play, Plus, Puzzle, Redo2, Search, Settings, SlidersHorizontal, Smartphone, Square, Tablet, ShieldCheck, Tv, Undo2, Ruler, type LucideIcon , LogOut } from 'lucide-react'
+import { ChevronDown, Bot, LayoutDashboard, Contact, ALargeSmall, Blocks, SquareSplitHorizontal, Languages as LanguagesIcon, Database, Moon, Sun, UsersRound, ArrowLeft, Lock, LockOpen, Component as ComponentIcon, FileText, Images, FolderOpen, History as HistoryIcon, Link2, ListTree, Palette as PaletteIcon, Play, Plus, Puzzle, Redo2, Search, Settings, SlidersHorizontal, Square, ShieldCheck, Undo2, Ruler, type LucideIcon , LogOut } from 'lucide-react'
 import { BREAKPOINTS } from '../core/types.ts'
 import { find } from '../core/ops.ts'
 import { openSettings, until } from './common.ts'
@@ -17,16 +17,16 @@ import type { Peer } from './adapter.ts'
 import { pageOptions } from '../core/pages.ts'
 import { LeftPanel, TITLES } from './left.tsx'
 import { Inspector } from './right.tsx'
-import { peerColor, studio, useStudio, type S, type Device, type Panel } from './state.ts'
+import { DEVICES, vaiSu } from './common.ts'
+import { peerColor, studio, useStudio, type S, type Panel } from './state.ts'
 
 const HeatBar = lazy(() => import('./stats.tsx').then(m => ({ default: m.HeatBar })))
 const Publish = lazy(() => import('./publish.tsx').then(m => ({ default: m.Publish })))
-const RAIL: ([Panel, LucideIcon] | null)[] = [['add', Plus], ['pages', FileText], ['collections', Database], ['tree', ListTree], ['components', ComponentIcon], null, ['palette', PaletteIcon], ['type', ALargeSmall], ['grid', Ruler], ['files', FolderOpen], ['images', Images], null, ['contacts', Contact], ['links', Link2], ['seo', Search], ['languages', LanguagesIcon], ['check', ShieldCheck], ['stats', ChartNoAxesColumn], null, ['assistant', Bot], ['plugins', Puzzle]]
+const RAIL: ([Panel, LucideIcon] | null)[] = [['stats', LayoutDashboard], null, ['add', Plus], ['pages', FileText], ['collections', Database], ['tree', ListTree], ['components', ComponentIcon], null, ['palette', PaletteIcon], ['type', ALargeSmall], ['grid', Ruler], ['files', FolderOpen], ['images', Images], null, ['contacts', Contact], ['links', Link2], ['seo', Search], ['languages', LanguagesIcon], ['check', ShieldCheck], null, ['assistant', Bot], ['plugins', Puzzle]]
 /** In fondo a sinistra: versioni e impostazioni. */
 const BOTTOM: [Panel, LucideIcon][] = [['history', HistoryIcon], ['access', UsersRound], ['settings', Settings]]
 /** Col design bloccato restano solo i pannelli dei contenuti. */
 const SAFE: Panel[] = ['assistant', 'pages', 'collections', 'files', 'images', 'contacts', 'links', 'seo', 'languages', 'check', 'stats', 'history', 'access', 'settings']
-const DEVICES: [Device, LucideIcon][] = [['wide', Tv], ['base', Monitor], ['tablet', Tablet], ['landscape', Smartphone], ['mobile', Smartphone]]
 
 export function App() {
   const s = useStudio(), [invite, setInvite] = useState(() => location.hash.match(/^#invito=([\w-]+)$/)?.[1] ?? ''), [mail, setMail] = useState<string | null>(null), [reset, setReset] = useState(() => location.hash.match(/^#nuova-password=([\w-]+\.[\w-]+)$/)?.[1] ?? '')
@@ -85,7 +85,7 @@ function Top() {
         : <select aria-label="Pagina" value={s.view.id} onChange={e => studio.set({ view: { kind: 'page', id: e.target.value }, sel: null })}><optgroup label="Statiche">{pageOptions(doc).map(({ page: p, depth }) => <option key={p.id} value={p.id}>{'\u2003'.repeat(depth) + p.title}</option>)}</optgroup>{(['collection', 'utility'] as const).map(k => { const l = doc.pages.filter(p => p.kind === k); return l.length > 0 && <optgroup key={k} label={k === 'collection' ? 'Collezioni' : 'Utilità'}>{l.map(p => <option key={p.id} value={p.id}>{k === 'collection' ? `${doc.collections?.find(c => c.id === p.collection)?.name}: modello` : p.title}</option>)}</optgroup> })}</select>}
       {!comp && ref && <select aria-label="Voce mostrata" data-tip="Voce mostrata nel modello" value={ref.item.id} onChange={e => studio.showItem(ref.collection.id, e.target.value)}>{ref.collection.items.map(i => <option key={i.id} value={i.id}>{i.name}</option>)}</select>}
       {!!doc.site.locales?.length && <select className="lang" aria-label="Lingua mostrata" data-on={s.locale || undefined} value={s.locale} onChange={e => studio.set({ locale: e.target.value })}>{['', ...doc.site.locales.map(l => l.code)].map(c => <option key={c} value={c}>{langName(c || doc.site.lang)}</option>)}</select>}</div>
-    <div className="dev-w"><CanvasSettings shown={frameSize(s, stage)} /><div className="seg dev" role="group" aria-label="Dispositivo">{DEVICES.map(([d, I]) => <button key={d} aria-pressed={s.device === d} data-d={d} aria-label={BREAKPOINTS[d].label} data-tip={BREAKPOINTS[d].label} onClick={() => { studio.set({ device: d }); studio.setCanvas({ width: null, frame: '' }) }}><I size={16} /></button>)}</div></div>
+    <div className="dev-w"><CanvasSettings shown={frameSize(s, stage)} /><div className="seg dev" role="group" aria-label="Dispositivo">{DEVICES.map(([d, I]) => <button key={d} aria-pressed={s.device === d} data-d={d} aria-label={BREAKPOINTS[d].label} data-tip={BREAKPOINTS[d].label} onClick={() => vaiSu(d)}><I size={16} /></button>)}</div></div>
     <div className="top-r"><Peers />
       {s.role === 'full' && <button className="ic" aria-pressed={s.lock} aria-label="Blocca il design" data-tip={s.lock ? 'Design bloccato: solo contenuti' : 'Blocca il design'} onClick={() => studio.set({ lock: !s.lock, panel: s.lock ? s.panel : 'pages' })}>{s.lock ? <Lock size={15} /> : <LockOpen size={15} />}</button>}
       {s.guest && <span className="guest">{s.guest.name}, {until(s.guest.exp)}</span>}{s.guest && studio.api.asGuest && <button className="btn" onClick={() => studio.api.asGuest!(null)}>Torna al tuo accesso</button>}

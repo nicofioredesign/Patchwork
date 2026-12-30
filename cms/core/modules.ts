@@ -11,7 +11,7 @@ export const MODULES: { id: ModuleId; name: string; help: string; used(d: CmsDoc
   { id: 'languages', name: 'Lingue', help: 'Traduzioni, anche automatiche, con i loro indirizzi.', used: d => !!d.site.locales?.length },
   { id: 'links', name: 'Gestione link', help: 'Tutti i link in un elenco: trovi i rotti e li cambi insieme.', used: d => d.pages.length > 3 },
   { id: 'plugins', name: 'Plugin', help: 'Scroll morbido, font di Google, blocchi animati e quelli che aggiungi nel codice.', used: d => Object.entries(d.plugins).some(([k, p]) => p.on && k !== 'gsap') },
-  { id: 'stats', name: 'Statistiche', help: 'Visite, clic, attenzione, moduli e obiettivi. Spegnere lo strumento non ferma la raccolta: quella si ferma da Statistiche, Raccolta.', used: d => ['on', 'consent'].includes(d.site.stats?.base ?? '') || !!d.site.stats?.detail },
+  { id: 'stats', name: 'Dashboard', help: 'Visite, clic, attenzione, moduli e obiettivi. Spegnere lo strumento non ferma la raccolta: quella si ferma da Dashboard, Raccolta.', used: () => true },
   { id: 'plans', name: 'Pubblicazioni programmate', help: 'Scegli giorno e ora in cui una modifica va online.', used: () => false },
 ]
 /** Senza scelte (siti nati prima dei moduli) si vede tutto. Con {} ognuno compare quando il sito lo usa. true e false sono scelte tue. */

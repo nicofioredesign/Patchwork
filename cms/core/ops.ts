@@ -458,7 +458,7 @@ function apply(doc: CmsDoc, o: Op, schema?: Schema): CmsDoc {
       const to = find(o.to), look = o.look && o.look !== o.to ? find(o.look) : null
       if (to.come || look?.come) fail(`"${(to.come ? to : look!).name}" è già unificato con un altro stile.`)
       if (o.ids.includes(o.to)) fail('Uno stile non si unifica con se stesso.')
-      const l = o.ids.map(find); if (look) to.styles = aspetto(look)
+      const l = o.ids.map(find); if (look) { to.styles = aspetto(look); to.da = look.da; to.px = look.px }
       // chi era già unito a uno di questi segue il gruppo
       for (const t of l) { for (const x of doc.type!) if (x.come === t.id) x.come = o.to; t.come = o.to; delete t.ok }
       return doc

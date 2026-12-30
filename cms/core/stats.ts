@@ -129,7 +129,7 @@ export function digest(doc: CmsDoc, schema: Schema, r: Report) {
   const d = r.detail
   return {
     periodo: { da: r.days![0], a: r.days!.at(-1) }, nota: 'Somme senza riconoscere le persone: gli arrivi non sono visitatori unici. Chi blocca gli script non si vede.',
-    ...(!counting(doc.site.stats) ? { stato: 'La raccolta è spenta: la accende una persona dal pannello Statistiche.' } : {}),
+    ...(!counting(doc.site.stats) ? { stato: 'La raccolta è spenta: la accende una persona dalla Dashboard.' } : {}),
     ...(r.now!.full ? { avviso: 'In almeno un giorno si è raggiunto il limite di conteggi: quel giorno i numeri sono più bassi del vero.' } : {}),
     arrivi: { ora: sum(now, 'arr'), periodoPrima: sum(old, 'arr') }, pagineViste: { ora: v, periodoPrima: sum(old, 'view') }, secondiAttiviPerPagina: v ? Math.round(sum(now, 'view', 's') / v) : 0,
     provenienza: top(now, 'arr', x => siteName(x.e)).slice(0, 10).map(x => ({ da: x.key, arrivi: x.n })), dispositivi: top(now, 'view', x => x.d).map(x => ({ tipo: DEV[x.key as Dev], quota: `${Math.round(x.n / v * 100)}%` })),
