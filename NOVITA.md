@@ -2,6 +2,15 @@
 
 La versione installata in un sito è in `cms/versione.json`. Per aggiornarlo: `/patchwork aggiorna` in Claude Code.
 
+## 0.10.0
+
+- **Patchwork parla la lingua del sito.** All'installazione legge i testi del sito: se sono in inglese lo studio è in inglese, se sono in italiano in italiano, negli altri casi in inglese. Ognuno può cambiarla per sé in Account e accessi, Il mio accesso, o nella pagina di accesso.
+- **Cambia per chi c'è già**: le versioni prima segnavano ogni sito come italiano. Aggiornando, un sito scritto in un'altra lingua viene corretto, anche nell'attributo `lang` delle pagine fatte con lo studio. Se il sito tiene i contenuti online te lo propone Impostazioni, Sito.
+- **ChatGPT, Claude, Codex, Gemini, Cursor e VS Code** lavorano sul sito online: in Impostazioni, AI e MCP crei un indirizzo personale e lo incolli. Nessun accesso da confermare. L'assistente ha i tuoi permessi, mai di più, e si scollega con un clic.
+- **Colori da unificare**: in Design, Palette, i colori quasi uguali si vedono subito in cima. Scegli quale vale e gli altri lo prendono in tutto il sito, codice compreso. Si può sempre separare. Lo fanno anche gli assistenti collegati.
+- **Passkey**: entri con impronta, volto o PIN del dispositivo, senza password.
+- **Recupero password da una casella che hai già**: Gmail, iCloud, Yahoo, Libero, Aruba o quella del tuo dominio, con due variabili. Resend non serve più; se vuoi una chiave vanno bene anche Brevo e SendGrid. "Mandami una prova" controlla che funzioni.
+
 ## 0.9.0
 
 - **Tecnologie**, in Impostazioni: hosting e archivio di adesso, servizi esterni (statistiche, pixel, video, mappe, font, pagamenti), framework, stile, animazioni e 3D con le versioni. L'elenco si copia.

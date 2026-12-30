@@ -1,3 +1,4 @@
+import { tr } from '../core/lingua.ts'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
 
@@ -21,6 +22,6 @@ export function Pick({ label, value, groups, onPick, onHint, show, float }: { la
   }
   return <div className="vp" data-float={float || undefined} ref={box} onKeyDown={move}>
     <button className="vp-b" aria-haspopup="listbox" aria-expanded={open} aria-label={`${label}: ${cur?.label ?? ''}`} onClick={() => setOpen(!open)}>{cur?.icon}<span>{show ?? cur?.label ?? label}</span><ChevronDown size={14} /></button>
-    {open && <div className="vp-l dd-in" role="listbox" aria-label={label}>{groups.map((g, i) => <div key={i} role="group" aria-label={g.group}>{g.group && <h4>{g.group}</h4>}{g.list.map(x => <button key={x.v} role="option" aria-selected={x.v === value} onPointerEnter={onHint && (() => onHint(x.v))} onFocus={onHint && (() => onHint(x.v))} onClick={() => { onPick(x.v); shut() }}><i>{x.v === value && <Check size={14} />}</i>{x.icon}<span>{x.label}</span>{x.set ? <small>già impostato</small> : x.hint && <small>{x.hint}</small>}</button>)}</div>)}</div>}
+    {open && <div className="vp-l dd-in" role="listbox" aria-label={label}>{groups.map((g, i) => <div key={i} role="group" aria-label={g.group && tr(g.group)}>{g.group && <h4>{tr(g.group)}</h4>}{g.list.map(x => <button key={x.v} role="option" aria-selected={x.v === value} onPointerEnter={onHint && (() => onHint(x.v))} onFocus={onHint && (() => onHint(x.v))} onClick={() => { onPick(x.v); shut() }}><i>{x.v === value && <Check size={14} />}</i>{x.icon}<span>{x.label}</span>{x.set ? <small>già impostato</small> : x.hint && <small>{x.hint}</small>}</button>)}</div>)}</div>}
   </div>
 }

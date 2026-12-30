@@ -753,3 +753,30 @@ test('segnaposto: anche quando ne resta uno solo, o è il nome del campo', () =>
   const f = (o: object) => ({ key: 'x', label: 'Role', type: 'text', ...o }) as any
   assert.ok(eSegnaposto(f({ list: 'words' }), 'Role 2')); assert.ok(!eSegnaposto(f({ list: 'words' }), 'Role 2, Design')); assert.ok(eSegnaposto(f({}), 'Role')); assert.ok(!eSegnaposto(f({}), 'Role one'))
 })
+
+test('lingua: dizionario, testi composti, lingua del sito e di chi usa lo studio', async () => {
+  const { tr, linguaDi, linguaStudio } = await import('./lingua.ts'), { readFileSync } = await import('node:fs'), { nomeInglese } = await import('../scripts/lingua.mjs' as string)
+  const D = JSON.parse(readFileSync(new URL('../lingue/en.json', import.meta.url), 'utf8')) as Record<string, string>, seg = (s: string) => [...s.matchAll(/\{\d\}/g)].map(m => m[0]).sort().join()
+  assert.deepEqual(Object.entries(D).filter(([k, v]) => !v || seg(k) !== seg(v)).map(([k]) => k), [], 'stessi segnaposto')
+  const d = { Testo: 'Text', 'Collegato {0}': 'Connected {0}' }
+  assert.equal(tr('Testo 2', d), 'Text 2'); assert.equal(tr('Collegato ChatGPT', d), 'Connected ChatGPT'); assert.equal(tr('Mai visto', d), 'Mai visto'); assert.equal(tr('Testo'), 'Testo')
+  assert.equal(linguaDi(['We design brands and products for people who care', 'All of our work is on this site, with more to come from the studio']), 'en')
+  assert.equal(linguaDi(['Progettiamo il sito con cura per ogni cliente', 'Una selezione dei lavori più recenti, che sono nella pagina']), 'it'); assert.equal(linguaDi(['Huy Phan', '2024']), '')
+  assert.equal(linguaStudio(undefined, 'it-IT'), 'it'); assert.equal(linguaStudio('it', 'en'), 'it'); assert.equal(linguaStudio('xx', 'de'), 'en')
+  assert.equal(nomeInglese('Grigio scuro 2'), 'Dark grey 2'); assert.equal(nomeInglese('H1 alternativo'), 'H1 alternate'); assert.equal(nomeInglese('Hm bg'), 'Hm bg'); assert.equal(nomeInglese('Colore 4'), 'Color 4')
+})
+
+test('palette: i colori quasi uguali si vedono, si uniscono, seguono e si separano', async () => {
+  const { simili } = await import('./palette.ts'), t = (id: string, value: string) => ({ id, kind: 'color' as const, name: id, cssVar: '--' + id, value })
+  const d0 = { ...base(), tokens: [t('a', '#c9c9c9'), t('b', '#cacaca'), t('c', '#808080'), t('d', '#ff0000'), t('e', 'rgba(201, 201, 201, 0.5)'), t('f', 'rgb(200,200,200)')] }
+  assert.deepEqual(simili(d0.tokens).map(g => g.map(x => x.id)), [['a', 'b', 'f']])
+  const v = (d: CmsDoc, id: string) => d.tokens.find(x => x.id === id)!.value
+  const u = applyOps(d0, [{ op: 'token.unify', ids: ['b', 'f'], to: 'a' }], schema); assert.equal(v(u, 'b'), '#c9c9c9'); assert.equal(simili(u.tokens).length, 0)
+  const m = applyOps(u, [{ op: 'token.set', token: { ...u.tokens[0], value: '#111111' } }], schema); assert.equal(v(m, 'f'), '#111111')
+  const s = applyOps(m, [{ op: 'token.unify', ids: ['b', 'f'], to: null }], schema); assert.deepEqual([v(s, 'b'), v(s, 'f'), s.tokens.some(x => x.come || x.prima)], ['#cacaca', 'rgb(200,200,200)', false])
+  // cambiato a mano: si separa
+  const h = applyOps(u, [{ op: 'token.set', token: { ...u.tokens[1], value: '#00ff00' } }], schema); assert.equal(h.tokens[1].come, undefined)
+  const g = applyOps(u, [{ op: 'token.unify', ids: ['a'], to: 'c' }], schema); assert.deepEqual([v(g, 'b'), g.tokens[1].come], ['#808080', 'c'])
+  assert.equal(simili(applyOps(d0, [{ op: 'token.keep', ids: ['b', 'f'], ok: true }], schema).tokens).length, 0)
+  assert.throws(() => applyOps(u, [{ op: 'token.delete', id: 'a' }], schema)); assert.throws(() => applyOps(u, [{ op: 'token.unify', ids: ['c'], to: 'b' }], schema)); assert.throws(() => applyOps(d0, [{ op: 'token.unify', ids: ['a'], to: 'a' }], schema))
+})

@@ -39,6 +39,9 @@ export type Op =
   | { op: 'font.replace'; /** id del font, oppure nome della famiglia */ from: string; /** id di un font del sito */ to: string }
   | { op: 'token.set'; token: Token }
   | { op: 'token.delete'; id: string }
+  /** Unisce colori: gli ids prendono il valore di to, dovunque siano usati, anche nel codice. to null = tornano com'erano. */
+  | { op: 'token.unify'; ids: string[]; to: string | null }
+  | { op: 'token.keep'; ids: string[]; ok: boolean }
   | { op: 'type.set'; styles: TypeStyle[] }
   | { op: 'type.update'; id: string; name?: string; styles?: Styles }
   | { op: 'type.delete'; id: string }
@@ -439,11 +442,26 @@ function apply(doc: CmsDoc, o: Op, schema?: Schema): CmsDoc {
     case 'token.set': {
       if (!/^--[a-z0-9-]+$/i.test(o.token.cssVar)) fail('La variabile CSS deve essere del tipo --nome.')
       if (doc.tokens.some(t => t.cssVar === o.token.cssVar && t.id !== o.token.id)) fail(`${o.token.cssVar} esiste già.`)
-      const i = doc.tokens.findIndex(t => t.id === o.token.id)
-      if (i < 0) doc.tokens.push(o.token); else doc.tokens[i] = o.token
+      const i = doc.tokens.findIndex(t => t.id === o.token.id), n = { ...o.token }
+      // cambiare a mano un colore unito lo separa; cambiare quello che vale cambia anche gli altri
+      if (i >= 0 && n.come && n.value !== doc.tokens[i].value) { delete n.come; delete n.prima }
+      if (i < 0) doc.tokens.push(n); else doc.tokens[i] = n
+      for (const t of doc.tokens) if (t.come === n.id) t.value = n.value
       return doc
     }
-    case 'token.delete': doc.tokens = doc.tokens.filter(t => t.id !== o.id); return doc
+    case 'token.delete': { const p = doc.tokens.filter(t => t.come === o.id); if (p.length) fail(`Altri colori sono uniti a questo: ${p.map(t => t.name).join(', ')}. Prima separali.`); doc.tokens = doc.tokens.filter(t => t.id !== o.id); return doc }
+    case 'token.keep': case 'token.unify': {
+      const find = (id: string) => doc.tokens.find(x => x.id === id) ?? fail('Colore non trovato nella palette.') as never
+      if (o.op === 'token.keep') { for (const id of o.ids) { const t = find(id); if (o.ok) t.ok = true; else delete t.ok } return doc }
+      if (o.to === null) { for (const id of o.ids) { const t = find(id); if (t.come) { t.value = t.prima ?? t.value; delete t.come; delete t.prima } } return doc }
+      const to = find(o.to), l = o.ids.map(find)
+      if (to.come) fail(`"${to.name}" è già unito a un altro colore.`)
+      if (l.includes(to)) fail('Un colore non si unisce con se stesso.')
+      if ([to, ...l].some(t => t.kind !== 'color')) fail('Si uniscono solo i colori.')
+      // chi era già unito a uno di questi segue il gruppo
+      for (const t of l) { for (const x of doc.tokens) if (x.come === t.id) { x.come = to.id; x.value = to.value } t.prima ??= t.value; t.value = to.value; t.come = to.id; delete t.ok }
+      return doc
+    }
     case 'type.set': o.styles.forEach(t => okId(t.id)); doc.type = o.styles; return doc
     case 'type.update': {
       const t = doc.type?.find(x => x.id === o.id) ?? fail(`"${o.id}" non è nella scala tipografica.`) as never

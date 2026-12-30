@@ -1,3 +1,4 @@
+import { tr } from '../core/lingua.ts'
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Images, BetweenHorizontalStart, BetweenVerticalStart, ClipboardList, Database, ArrowDown, ArrowUp, Component as ComponentIcon, Copy, Eye, EyeOff, Pencil, Trash2, Unlink, Split } from 'lucide-react'
 import { BREAKPOINTS, type CmsNode, type Collection, type Field, type ListSource, type Device } from '../core/types.ts'
@@ -118,7 +119,7 @@ function Content({ node, canComponent }: { node: CmsNode; canComponent: boolean 
   const one = ([k, f]: [string, Field]) => <Bindable key={k} node={node} k={k} f={f}><Fields cur={path?.split('.')[0]} fields={{ [k]: f }} values={{ ...b.defaults, ...node.props }} onChange={(k, v) => studio.run([{ op: 'node.update', id: node.id, props: { [k]: v } }], node.id + k)} /></Bindable>
   return <>
     {node.type === 'collection-list' && <ListSettings node={node} />}
-    {node.type !== 'collection-list' && <div className="sec">{shown.length ? groups.length > 1 ? groups.map(g => <details key={g} className="fgroup" open={g === cur || undefined}><summary>{g}</summary>{shown.filter(([, f]) => (f.gruppo ?? 'Altro') === g).map(one)}</details>) : shown.map(one) : <p className="help">Qui non ci sono testi, link o immagini.</p>}</div>}
+    {node.type !== 'collection-list' && <div className="sec">{shown.length ? groups.length > 1 ? groups.map(g => <details key={g} className="fgroup" open={g === cur || undefined}><summary>{tr(g)}</summary>{shown.filter(([, f]) => (f.gruppo ?? 'Altro') === g).map(one)}</details>) : shown.map(one) : <p className="help">Qui non ci sono testi, link o immagini.</p>}</div>}
     {canComponent && <div className="sec">{name === null ? <button className="btn" onClick={() => setName(studio.label(node))}><ComponentIcon size={14} />Crea componente</button>
       : <form className="inline" onSubmit={e => { e.preventDefault(); if (name.trim()) studio.toComponent(name.trim()) }}><input autoFocus aria-label="Nome del componente" value={name} onChange={e => setName(e.target.value)} /><button className="btn pri">Crea</button></form>}</div>}
   </>

@@ -102,7 +102,8 @@ Le parti, dalla barra a sinistra:
 - **Immagini**: tutte le foto con testo alternativo, peso e pagine in cui compaiono. Il testo si scrive una volta e vale ovunque; una foto si sostituisce in tutto il sito in un colpo.
 - **Design**, con le schede Palette, Tipografia e Griglia: cambi un colore o uno stile una volta e cambia dappertutto.
 - **Collezioni**: progetti, articoli, prodotti, ognuno con la sua pagina. Per aggiungerne uno premi **+** in alto a destra: nasce in fondo, in bozza e con i segnaposto da sostituire; quando è pronto, accendi *Sul sito* e poi *Pubblica*. In fondo all'elenco puoi trascinare più foto, e nasce una voce per ognuna, o incollare un elenco. Sotto *Nelle pagine* trovi gli elenchi che stanno dentro una sezione: si gestiscono allo stesso modo, ma non hanno bozze né una pagina propria.
-- **Lingue**: il sito in altre lingue, con indirizzi propri.
+- **Lingue**: il sito in altre lingue, con indirizzi propri. Lo studio è in italiano o in inglese, secondo la lingua del sito.
+- **Accesso**: password, passkey, verifica in due passaggi, ruoli e link temporanei.
 - **Contatti e link**: telefono, email e social scritti una volta sola, e tutte le destinazioni del sito. Ne cambi una e cambia in ogni punto.
 - **SEO, AEO e GEO**: titoli, descrizioni e immagini di condivisione, pagina per pagina.
 - **Controllo**: l'elenco di ciò che non va. Scegli un avviso e a destra trovi solo il campo che lo sistema. Controlla anche l'accessibilità della pagina aperta: contrasto, nomi, etichette, tastiera, titoli.
@@ -113,6 +114,8 @@ Le parti, dalla barra a sinistra:
 ## Usare l'AI
 
 ### Da Claude Code, senza chiave
+
+Sul sito online puoi collegare ChatGPT, Claude, Codex, Gemini, Cursor e VS Code: in Impostazioni, AI e MCP, crei un indirizzo personale e lo incolli.
 
 Con il sito acceso (`npm run dev`), Claude Code usa gli strumenti dello studio tramite MCP: l'installazione li configura in `.mcp.json`. Puoi chiedere in parole tue ("aggiungi una pagina Servizi con tre schede") o usare i comandi:
 

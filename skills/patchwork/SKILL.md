@@ -56,6 +56,7 @@ Se è entrato **a sezioni**, per ognuna di quelle rimaste segui `.claude/command
 - Testi in file di lingua (next-intl e simili): porta la lingua principale nei `defaults`. Le altre si rifanno poi nello studio con `/cms-traduci`.
 - Dati da un altro CMS o da un database: lascia la sezione com'è e dimmelo.
 - Dai alle etichette dei campi un nome che capirebbe il cliente: "Titolo", "Foto di sfondo", non "text2".
+- **Lingua**: l'installazione legge i testi e imposta `site.lang` in `content/site.json`, che decide anche la lingua dello studio (italiano o inglese). Controlla che sia giusta e correggila lì se non lo è. Le etichette dei campi scrivile in quella lingua.
 
 ## 5. Palette e testi
 L'importatore ha già dato un nome ai colori e agli stili di testo. Qui si sistemano:

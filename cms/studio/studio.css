@@ -169,7 +169,7 @@ kbd { font: 12px system-ui; color: var(--dim); margin-left: auto; white-space: n
 @media (max-width: 700px) { .crumbs.cmp { height: auto; flex-wrap: wrap; padding: 8px 10px; white-space: normal; } .cmp .push { display: none; } .cmp-t { flex: 1 0 100%; order: 3; } }
 @media (max-width: 700px) { .cmp-b { font-size: 0; gap: 0; } .cmp-b svg { width: 15px; height: 15px; } }
 @media (max-width: 700px) { .crumbs .zoom { display: none; } }
-.door { height: 100%; } .oops { display: grid; gap: 10px; }
+.btn svg { flex: none; } .sec.form .people { padding: 0; border: 0; } .sec.form > .people { max-width: none; } .door { height: 100%; position: relative; } .door-l { position: absolute; right: 16px; bottom: 16px; } .oops { display: grid; gap: 10px; }
 .node .tw { width: 24px; margin: 0; }
 .arr { padding: 10px 16px 12px; display: grid; gap: 10px; border-bottom: 1px solid var(--line); } .arr-r { display: grid; gap: 5px; } .arr .lab { display: flex; justify-content: space-between; } .arr .lab small { color: var(--dim); } .arr .btns { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; } .arr .btns .btn { justify-content: center; padding-inline: 6px; }
 .paste { display: grid; gap: 10px; } .paste label:not(.check) { display: grid; gap: 5px; } .paste textarea { width: 100%; resize: vertical; } .paste-p { border: 1px solid var(--g3); border-radius: 6px; padding: 6px 8px; overflow: hidden; } .paste-p table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 12px; } .paste-p th { text-align: left; font-weight: 500; color: var(--dim); } .paste-p :is(th, td) { padding: 3px 6px 3px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -1,7 +1,7 @@
 import { doppioni } from '../core/typography.ts'
 import { elenchi } from '../core/elenchi.ts'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ChevronDown, Bot, LayoutDashboard, Contact, Blocks, SquareSplitHorizontal, Languages as LanguagesIcon, Database, Moon, Sun, UsersRound, ArrowLeft, Lock, LockOpen, Minus, Component as ComponentIcon, FileText, Images, FolderOpen, History as HistoryIcon, ListTree, Palette as PaletteIcon, Play, Plus, Puzzle, Redo2, Search, Settings, PanelRightClose, PanelRightOpen, Square, ShieldCheck, Undo2, type LucideIcon , LogOut } from 'lucide-react'
+import { Fingerprint, ChevronDown, Bot, LayoutDashboard, Contact, Blocks, SquareSplitHorizontal, Languages as LanguagesIcon, Database, Moon, Sun, UsersRound, ArrowLeft, Lock, LockOpen, Minus, Component as ComponentIcon, FileText, Images, FolderOpen, History as HistoryIcon, ListTree, Palette as PaletteIcon, Play, Plus, Puzzle, Redo2, Search, Settings, PanelRightClose, PanelRightOpen, Square, ShieldCheck, Undo2, type LucideIcon , LogOut } from 'lucide-react'
 import { BREAKPOINTS } from '../core/types.ts'
 import { find } from '../core/ops.ts'
 import { openSettings, until } from './common.ts'
@@ -19,10 +19,11 @@ import { LeftPanel, TITLES } from './left.tsx'
 import { Inspector } from './right.tsx'
 import { DEVICES, vaiSu } from './common.ts'
 import { Percorso } from './percorso.tsx'
+import { Lingua } from './lingua.tsx'
+import { entra, siPuo } from './passkey.tsx'
 import { ACCANTO, apre, disegna, peerColor, scrive, UNITI, unione, studio, useStudio, type S, type Panel } from './state.ts'
 
 const HeatBar = lazy(() => import('./stats.tsx').then(m => ({ default: m.HeatBar })))
-import { Collega } from './assistenti.tsx'
 const Publish = lazy(() => import('./publish.tsx').then(m => ({ default: m.Publish })))
 const RAIL: ([Panel, LucideIcon] | null)[] = [['stats', LayoutDashboard], null, ['add', Plus], ['pages', FileText], ['collections', Database], ['tree', ListTree], ['components', ComponentIcon], null, ['palette', PaletteIcon], ['files', FolderOpen], ['images', Images], null, ['contacts', Contact], ['seo', Search], ['languages', LanguagesIcon], ['check', ShieldCheck], null, ['assistant', Bot], ['plugins', Puzzle]]
 /** Riaprendo un'icona con più schede si torna a quella di prima. */
@@ -32,7 +33,6 @@ const BOTTOM: [Panel, LucideIcon][] = [['history', HistoryIcon], ['access', User
 
 export function App() {
   const s = useStudio(), [invite, setInvite] = useState(() => location.hash.match(/^#invito=([\w-]+)$/)?.[1] ?? ''), [mail, setMail] = useState<string | null>(null), [reset, setReset] = useState(() => location.hash.match(/^#nuova-password=([\w-]+\.[\w-]+)$/)?.[1] ?? '')
-  const [collega, setCollega] = useState(() => location.hash.match(/^#collega=([\w.-]+)$/)?.[1] ?? '')
   useEffect(() => {
     if (innerWidth < 1100) studio.set({ inspector: false, panel: null, device: innerWidth < 700 ? 'mobile' : 'base' })
     studio.load()
@@ -53,8 +53,8 @@ export function App() {
     : reset && studio.api.reset ? <NewPassword code={reset} done={m => { setMail(m ?? ''); setReset('') }} />
     : /* con una password appena scelta si entra con quella, anche se nel browser è aperto un link temporaneo */ s.login || mail !== null ? <Login mail={mail ?? ''} fresco={mail !== null} />
     : s.fatal ? <div className="gate"><h1>Lo studio non si apre</h1><p>{s.fatal}</p><button className="btn pri" onClick={() => studio.load()}>Riprova</button></div>
-    : !s.doc ? <div className="gate"><p>Apro il sito…</p></div> : collega && studio.api.consenso ? <Collega req={collega} done={() => setCollega('')} /> : null
-  if (door || !s.doc) return <main className="door">{door}</main>
+    : !s.doc ? <div className="gate"><p>Apro il sito…</p></div> : null
+  if (door || !s.doc) return <main className="door">{door}{!!door && <Lingua door />}</main>
   // i font del sito servono anche qui, per le anteprime nei pannelli
   const fonts = fontsCss(s.doc)
   const doppi = doppioni(s.doc.type).length
@@ -155,13 +155,14 @@ function Login({ mail, fresco }: { /** appena scelta la password: l'email c'è g
       if (lost) { await studio.api.forgot!(email); setSent(true) }
       else if (ticket) { await studio.api.code!(ticket, code); await inside() }
       else { const r = await studio.api.login!(email, pw); setPw(''); if (r.ticket) setTicket(r.ticket); else await inside() }
-    } catch (x: any) { setErr(x.message); if (/accedi di nuovo/.test(x.message)) setTicket('') }
+    } catch (x: any) { setErr(x.message); if (x.status === 410) setTicket('') }
     setBusy(false)
   }}>
     <h1>{lost ? 'Password dimenticata' : 'Patchwork'}</h1>
     {ticket ? <><label htmlFor="code">Codice dall'app di autenticazione</label><input id="code" key="code" inputMode="numeric" autoComplete="one-time-code" autoFocus required value={code} onChange={e => setCode(e.target.value)} /><p className="help">Senza telefono puoi usare uno dei codici di riserva.</p></>
       : <>{lost && <p>Ti mandiamo un link per sceglierne una nuova.</p>}<label htmlFor="email">Email</label><input id="email" type="email" autoComplete="username" spellCheck={false} autoFocus={!mail || lost} required value={email} onChange={e => setEmail(e.target.value)} />{!lost && <><label htmlFor="pw">Password</label><input id="pw" type="password" autoComplete="current-password" autoFocus={!!mail} required value={pw} onChange={e => setPw(e.target.value)} /></>}</>}
     <button className="btn pri" disabled={busy}>{busy ? 'Un momento…' : lost ? 'Manda il link' : ticket ? 'Conferma' : 'Entra'}</button>{err && <p className="bad" role="alert">{err}</p>}
+    {!ticket && !lost && studio.api.passkey && siPuo() && <button type="button" className="btn" disabled={busy} onClick={async () => { setBusy(true); setErr(''); try { if (await entra()) await inside() } catch (x: any) { setErr(x.message) } setBusy(false) }}><Fingerprint size={14} />Entra con una passkey</button>}
     {!ticket && studio.api.forgot && <button type="button" className="link" onClick={() => { lost ? back() : (setLost(true), setErr('')) }}>{lost ? 'Torna all\'accesso' : 'Password dimenticata?'}</button>}</form>
 }
 /** Chi arriva dal link nell'email. Il codice sta dopo il #: non passa dai log del server. */

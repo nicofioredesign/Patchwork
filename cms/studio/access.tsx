@@ -7,6 +7,8 @@ import { Check, Row, Txt } from './fields.tsx'
 import { copy, until } from './common.ts'
 import { Assistenti } from './assistenti.tsx'
 import { Destra } from './destra.tsx'
+import { Lingua } from './lingua.tsx'
+import { Email, Passkey } from './passkey.tsx'
 import { studio, useStudio } from './state.ts'
 
 type Tab = 'people' | 'links' | 'me' | 'ai' | 'log'
@@ -102,7 +104,8 @@ function useBusy() { const [busy, set] = useState(false); return [busy, async (f
 const Pw = ({ v, set, label, auto = 'current-password' }: { v: string; set: (s: string) => void; label: string; auto?: string }) => <label className="pw"><span className="lab">{label}</span><input type="password" autoComplete={auto} value={v} onChange={e => set(e.target.value)} required /></label>
 const Form = ({ children, on }: { children: ReactNode; on: () => void }) => <form className="sec form" onSubmit={(e: FormEvent) => { e.preventDefault(); on() }}>{children}</form>
 
-function Account() {
+function Account() { return <><Lingua /><Mio /></> }
+function Mio() {
   const { me, access } = useStudio(), [cur, setCur] = useState(''), [next, setNext] = useState(''), [busy, go] = useBusy()
   const [fa, setFa] = useState<{ secret: string; pending: string; uri: string } | null>(null), [code, setCode] = useState(''), [codes, setCodes] = useState<string[]>([]), [off, setOff] = useState('')
   const qr = useMemo(() => fa ? `data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(fa.uri, { border: 2 }))}` : '', [fa])
@@ -113,12 +116,14 @@ function Account() {
   return <>
     <div className="sec form"><div className="who"><UserRound size={18} /><div><strong>{me.name}</strong><small>{me.email}, {ROLES[me.role][0].toLowerCase()}</small></div></div>
       <div className="btns"><button className="btn" onClick={() => go(async () => { await studio.flush(); await studio.api.logout!(); location.reload() })}><LogOut size={13} />Esci</button><button className="btn" disabled={busy} onClick={() => go(async () => { await acc('sessions'); studio.toast('Le altre sessioni sono chiuse.') })}>Esci dagli altri dispositivi</button></div></div>
+    <Passkey />
     <div className="sec form"><h3>Verifica in due passaggi<em className={`tag ${me.twoFactor ? '' : 'vuoto'}`}>{me.twoFactor ? 'attiva' : 'non attiva'}</em></h3>
       {codes.length > 0 ? <><p className="ok">Attivata.</p><p className="help">Salva questi codici in un posto sicuro. Ognuno vale una volta, se perdi il telefono. Non li vedrai più.</p><pre>{codes.join('\n')}</pre><div className="btns"><button className="btn" onClick={() => copy(codes.join('\n'))}><Copy size={13} />Copia</button><button className="btn pri" onClick={() => { setCodes([]); studio.load() }}>Li ho salvati</button></div></>
         : me.twoFactor ? <form className="form" onSubmit={e => { e.preventDefault(); go(async () => { await acc('2fa-off', { current: off }); setOff(''); await studio.load() }) }}><Pw label="Password, per disattivarla" v={off} set={setOff} /><button className="btn" disabled={busy}>Disattiva</button></form>
         : fa ? <form className="form" onSubmit={e => { e.preventDefault(); go(async () => { const r = await acc('2fa-confirm', { pending: fa.pending, code }); setCodes(r.codes); setFa(null) }) }}><p className="help">Inquadra il codice con la tua app di autenticazione, poi scrivi le 6 cifre.</p><img className="qr" src={qr} alt="Codice QR per l'app di autenticazione" /><p className="help mono">{fa.secret.match(/.{4}/g)!.join(' ')}</p><input aria-label="Codice a 6 cifre" inputMode="numeric" autoComplete="one-time-code" placeholder="000000" value={code} onChange={e => setCode(e.target.value)} /><button className="btn pri" disabled={busy}>Conferma</button></form>
         : <><p className="help">Oltre alla password serve un codice dal telefono. È la protezione che conta di più.</p><Pw label="La tua password" v={off} set={setOff} /><button className="btn pri" disabled={busy} onClick={() => go(async () => { setFa(await acc('2fa-start', { current: off })); setOff('') })}>Attiva</button></>}</div>
     <Form on={() => go(async () => { await acc('password', { current: cur, next }); setCur(''); setNext(''); studio.toast('Password cambiata. Le altre sessioni sono chiuse.') })}><h3>Cambia password</h3><Pw label="Password attuale" v={cur} set={setCur} /><Pw label="Nuova password, almeno 12 caratteri" v={next} set={setNext} auto="new-password" /><button className="btn pri" disabled={busy}>Cambia</button></Form>
+    {me.role === 'full' && <Email />}
   </>
 }
 function Log() {

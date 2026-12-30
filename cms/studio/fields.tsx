@@ -56,7 +56,7 @@ export function ColorInput({ value, placeholder, onChange, label }: { value: str
       {own.t ? <button className="tok" onClick={() => setOpen(!open)}>{own.t.name}</button> : !value && same ? <button className="tok" data-from="" title="Il colore che ha adesso" onClick={() => setOpen(!open)}>{same.name}</button> : <Txt label={label} commit value={value} placeholder={placeholder || 'nessuno'} onChange={onChange} />}
     </div>
     {open && <div className="color-p">
-      {colors.length > 0 && <div className="swatches" role="group" aria-label="Colori della palette">{colors.map(t => <button key={t.id} className="sw" title={t.name} aria-label={t.name} style={{ background: t.value }} aria-pressed={own.t === t} onClick={() => { onChange(`var(${t.cssVar})`); setFree(false); setOpen(false) }} />)}</div>}
+      {colors.length > 0 && <div className="swatches" role="group" aria-label="Colori della palette">{colors.filter(t => !t.come || own.t === t).map(t => <button key={t.id} className="sw" title={t.name} aria-label={t.name} style={{ background: t.value }} aria-pressed={own.t === t} onClick={() => { onChange(`var(${t.cssVar})`); setFree(false); setOpen(false) }} />)}</div>}
       {edit ? <ColorPicker label={label} value={own.t ? own.css : value || up.css || '#888888'} onChange={onChange} /> : null}
       <div className="btns">{!edit && <button className="mini" onClick={() => setFree(true)}><Plus size={12} />Un altro colore</button>}{value && <button className="mini" onClick={() => { onChange(''); setFree(false); setOpen(false) }}>Togli</button>}</div>
     </div>}

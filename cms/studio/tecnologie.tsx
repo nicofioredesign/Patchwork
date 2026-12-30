@@ -1,3 +1,4 @@
+import { tr } from '../core/lingua.ts'
 import { useMemo } from 'react'
 import { Box, Code2, Component, Copy, Database, Languages, Palette, PackageX, Plug, Server, Shapes, Sparkles, type LucideIcon } from 'lucide-react'
 import SERVIZI from '../core/servizi.json'
@@ -27,20 +28,20 @@ export function Tecnologie() {
     // servizi: quelli accesi nelle impostazioni, quelli scritti nel codice, quelli incorporati nelle pagine
     const s = new Map<string, Voce>(), metti = (name: string, dove: string, dati: boolean, nota = '') => { if (!s.has(name)) s.set(name, { name, note: [dove, nota || (dati ? VISITA : '')].filter(Boolean).join('. ') }) }
     for (const [k, name] of Object.entries(TRACCE)) if (doc.site.track?.[k as 'ga']) metti(name, 'Da Google e Pixel', k !== 'google' && k !== 'meta')
-    for (const x of stack?.servizi ?? []) metti(x.name, `${x.group}, nel codice`, x.dati, x.note)
-    const testo = JSON.stringify([doc.pages, doc.components, doc.collections]); for (const [g, name, re, n] of SERVIZI) if (!s.has(name) && new RegExp(re).test(testo)) metti(name, `${g}, nelle pagine`, n === 'visita')
+    for (const x of stack?.servizi ?? []) metti(x.name, `${tr(x.group)}, nel codice`, x.dati, x.note && tr(x.note))
+    const testo = JSON.stringify([doc.pages, doc.components, doc.collections]); for (const [g, name, re, n] of SERVIZI) if (!s.has(name) && new RegExp(re).test(testo)) metti(name, `${tr(g)}, nelle pagine`, n === 'visita')
     if (doc.fonts?.some(f => !f.faces?.length)) metti('Google Fonts, da Google', 'Font, da Design', true); else if (doc.fonts?.length) metti('Google Fonts', 'Font, da Design', false, 'Copiati nel sito: Google non riceve dati da chi visita')
     out.push(['Servizi', [...s.values()]])
     const usate = list.filter(x => x.group !== 'Hosting' && x.uso !== 'no'), nomi = [...new Set([...ORDINE, ...usate.map(x => x.group)])]
-    for (const g of nomi) out.push([g, usate.filter(x => x.group === g).map(x => ({ name: x.name, version: x.version, note: x.uso === 'cms' ? 'Serve allo studio: il codice del sito non la usa' : x.note && grande(x.note) }))])
+    for (const g of nomi) out.push([g, usate.filter(x => x.group === g).map(x => ({ name: x.name, version: x.version, note: x.uso === 'cms' ? 'Serve allo studio: il codice del sito non la usa' : x.note && grande(tr(x.note)) }))])
     out.push(['Installate ma non usate', list.filter(x => x.uso === 'no').map(x => ({ name: x.name, version: x.version, note: 'Nel codice del sito non compare: puoi chiedere di toglierla' }))])
     return out.filter(([g, l]) => l.length || g === 'Servizi')
   }, [doc, stack, hosting, storage, access, ai, t])
-  const testo = () => gruppi.filter(g => g[1].length).map(([g, l]) => `${g}\n${l.map(x => `- ${[x.name, x.version].filter(Boolean).join(' ')}`).join('\n')}`).join('\n\n')
+  const testo = () => gruppi.filter(g => g[1].length).map(([g, l]) => `${tr(g)}\n${l.map(x => `- ${[x.name, x.version].filter(Boolean).join(' ')}`).join('\n')}`).join('\n\n')
   return <div className="tec">
-    {gruppi.map(([g, l]) => { const I = ICONE[g] ?? Plug; return <div className="sec" key={g}><h3><I size={14} />{g}<small>{l.length || ''}</small></h3>
+    {gruppi.map(([g, l]) => { const I = ICONE[g] ?? Plug; return <div className="sec" key={g}><h3><I size={14} />{tr(g)}<small>{l.length || ''}</small></h3>
       {l.length ? <ul>{l.map(x => <li key={x.name}><strong>{x.name}</strong>{corta(x.version) && <span title={x.version}>{corta(x.version)}</span>}{x.note && <small>{x.note}</small>}</li>)}</ul> : <p className="help">Nessun servizio esterno riconosciuto nel codice, nelle pagine e nelle impostazioni.</p>}</div> })}
-    {!!stack?.notes.length && <div className="sec"><h3>Da sapere</h3>{stack.notes.map(n => <p className="help" key={n}>{n}</p>)}</div>}
+    {!!stack?.notes.length && <div className="sec"><h3>Da sapere</h3>{stack.notes.map(n => <p className="help" key={n}>{tr(n)}</p>)}</div>}
     <div className="sec"><div className="btns"><button className="btn" onClick={() => copy(testo())}><Copy size={13} />Copia l&apos;elenco</button></div><p className="help">Il codice si rilegge a ogni aggiornamento di Patchwork, o con <code>npm run cms:stack</code>. Il resto è sempre quello di adesso.</p></div>
   </div>
 }

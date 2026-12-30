@@ -1,3 +1,4 @@
+import { trSchema } from '../core/lingua.ts'
 import { scelta } from './vicine.ts'
 import { shown } from '../core/modules.ts'
 import type { Barrier } from '../runtime/access.ts'
@@ -489,7 +490,7 @@ export class Studio {
   private onMessage = async (e: MessageEvent) => {
     if (!this.frame || e.source !== this.frame.contentWindow || (!this.api.demo && e.origin !== location.origin) || !e.data?.cms) return
     const m = e.data
-    if (m.t === 'ready') { this.set({ schema: m.schema }); this.push(); this.post({ t: 'zoom', z: this.zoom, spazio: this.spazio }) }
+    if (m.t === 'ready') { this.set({ schema: trSchema(m.schema) }); this.push(); this.post({ t: 'zoom', z: this.zoom, spazio: this.spazio }) }
     if (m.t === 'key') return void this.key(m)
     if (this.s.heat) return
     if (this.s.compare) { if (m.t === 'select') { const i = this.diffs().findIndex(d => d.id === m.id); if (i >= 0) this.set({ compare: { ...this.s.compare, at: i } }) } return }

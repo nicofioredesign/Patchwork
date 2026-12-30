@@ -1,3 +1,4 @@
+import { tr } from '../core/lingua.ts'
 import { KINDS } from '../core/contacts.ts'
 import type { CmsDoc } from '../core/types.ts'
 import { cssValue } from '../core/css.ts'
@@ -146,10 +147,10 @@ const tidyNum = (n: number, d: number) => String(+n.toFixed(d))
 function toolbar(doc: CmsDoc, design: boolean, light: boolean | undefined, api: BarApi) {
   const host = document.createElement('div'), root = host.attachShadow({ mode: 'open' })
   host.dataset.cmsBar = ''; host.toggleAttribute('data-light', !!light); host.style.display = 'none'
-  const h = (tag: string, attrs: Record<string, any> = {}, ...kids: (Node | string)[]) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v !== undefined) e.setAttribute(k, v); e.append(...kids); return e }
+  const h = (tag: string, attrs: Record<string, any> = {}, ...kids: (Node | string)[]) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v !== undefined) e.setAttribute(k, /^(aria-label|title|placeholder)$/.test(k) ? tr(v) : v); e.append(...kids); return e }
   const svg = (k: keyof typeof ICON) => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`; return t.content.firstChild! }
   const flag = (k: 'b' | 'i' | 'u' | 's', label: string, style: string, tip: string) => h('button', { 'data-k': k, 'aria-label': label, title: tip, onclick: () => api.toggle(k) }, h('span', { style }, { b: 'B', i: 'I', u: 'U', s: 'S' }[k]))
-  const colors = doc.tokens.filter(t => t.kind === 'color'), fonts = fontChoices(doc), isOn = () => api.rich && api.get().on
+  const colors = doc.tokens.filter(t => t.kind === 'color' && !t.come), fonts = fontChoices(doc), isOn = () => api.rich && api.get().on
   const pop = h('div', { class: 'p' }) as HTMLElement; let open = ''
   const show = (id: string, ...kids: Node[]) => { if (open === id) return hide(); open = id; pop.replaceChildren(...kids); pop.setAttribute('data-open', ''); segna(); sync() }
   const hide = () => { open = ''; pop.removeAttribute('data-open'); segna(); sync() }, segna = () => root.querySelectorAll<HTMLElement>('[data-p]').forEach(b => b.setAttribute('aria-expanded', String(b.dataset.p === open)))
@@ -157,25 +158,25 @@ function toolbar(doc: CmsDoc, design: boolean, light: boolean | undefined, api: 
   const put = (set: Marks, css: Record<string, string>) => { isOn() ? api.apply(set as any) : api.style(css) }
   const palette = (k: 'c' | 'h', label: string) => {
     const set = (v: string | null) => { if (k === 'c' && !isOn()) api.style({ color: v ? markValue(v) : '' }); else api.apply({ [k]: v }); hide() }
-    const free = h('input', { type: 'color', 'aria-label': `${label}: colore libero`, style: 'width:28px;max-width:28px;flex:none;padding:1px', onchange: (e: any) => set(e.target.value) })
-    show(k, ...colors.map(t => h('button', { class: 'sw', title: t.name, 'aria-label': t.name, style: `background:${cssValue(t.value)}`, onclick: () => set(t.cssVar) })), free, h('button', { class: 'x', onclick: () => set(null) }, 'Togli'))
+    const free = h('input', { type: 'color', 'aria-label': tr(`${label}: colore libero`), style: 'width:28px;max-width:28px;flex:none;padding:1px', onchange: (e: any) => set(e.target.value) })
+    show(k, ...colors.map(t => h('button', { class: 'sw', title: t.name, 'aria-label': t.name, style: `background:${cssValue(t.value)}`, onclick: () => set(t.cssVar) })), free, h('button', { class: 'x', onclick: () => set(null) }, tr('Togli')))
   }
   const link = () => {
     const cur = api.get().m.a ?? '', names = (doc.contacts ?? []).map(c => ({ id: `contact:${c.id}`, name: c.label || `${KINDS[c.kind].label} ${c.value.replace(/^https?:\/\/(www\.)?/, '')}` }))
     const inp = h('input', { 'aria-label': 'Indirizzo del link', placeholder: 'https:// o scegli una pagina', list: 'pp', value: cur.startsWith('contact:') ? names.find(n => n.id === cur)?.name ?? '' : cur.startsWith('page:') ? doc.pages.find(p => `page:${p.id}` === cur)?.slug ?? '' : cur }) as HTMLInputElement
     const save = () => { let v = inp.value.trim(); const p = doc.pages.find(p => p.slug === v), k = names.find(n => n.name === v); if (k) v = k.id; else if (p) v = `page:${p.id}`; else if (/^[^\s@/]+@[^\s@]+\.\w+$/.test(v)) v = `mailto:${v}`; else if (v && !/^(https?:\/\/|\/|#|mailto:|tel:)/.test(v)) v = `https://${v}`; hide(); api.focus(); api.apply({ a: v || null }) }
     inp.addEventListener('keydown', (e: any) => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); save() } if (e.key === 'Escape') { hide(); api.focus() } })
-    const list = h('datalist', { id: 'pp' }, ...names.map(n => h('option', { value: n.name }, 'Contatto')), ...doc.pages.map(p => h('option', { value: p.slug }, p.title)))
-    show('a', inp, list, h('button', { class: 'x', onclick: save }, 'Applica'), ...(cur ? [h('button', { class: 'x', onclick: () => { hide(); api.apply({ a: null }) } }, 'Togli')] : []))
+    const list = h('datalist', { id: 'pp' }, ...names.map(n => h('option', { value: n.name }, tr('Contatto'))), ...doc.pages.map(p => h('option', { value: p.slug }, p.title)))
+    show('a', inp, list, h('button', { class: 'x', onclick: save }, tr('Applica')), ...(cur ? [h('button', { class: 'x', onclick: () => { hide(); api.apply({ a: null }) } }, tr('Togli'))] : []))
     if (open) { api.hold(); inp.focus() }
   }
-  const group = (g: string) => { const l = fonts.filter(f => f.group === g); return l.length ? [h('optgroup', { label: g }, ...l.map(f => h('option', { value: f.value }, f.group === 'Del sito' ? `${f.label}: ${f.family}` : f.label)))] : [] }
-  const font = h('select', { class: 'f', 'aria-label': 'Font', title: 'Font', onchange: (e: any) => { const v = e.target.value; if (v === '+') return api.moreFonts(); put({ f: v.slice(4, -1) }, { 'font-family': v }) } }, h('option', { value: '', disabled: '' }, 'Font'), ...group('Del sito'), ...group('Google'), ...group('Caricati'), h('option', { value: '+' }, 'Altri font…')) as HTMLSelectElement
+  const group = (g: string) => { const l = fonts.filter(f => f.group === g); return l.length ? [h('optgroup', { label: tr(g) }, ...l.map(f => h('option', { value: f.value }, f.group === 'Del sito' ? `${f.label}: ${f.family}` : f.label)))] : [] }
+  const font = h('select', { class: 'f', 'aria-label': 'Font', title: 'Font', onchange: (e: any) => { const v = e.target.value; if (v === '+') return api.moreFonts(); put({ f: v.slice(4, -1) }, { 'font-family': v }) } }, h('option', { value: '', disabled: '' }, tr('Font')), ...group('Del sito'), ...group('Google'), ...group('Caricati'), h('option', { value: '+' }, tr('Altri font…'))) as HTMLSelectElement
   const weight = h('select', { class: 'g', 'aria-label': 'Peso', title: 'Peso', onchange: (e: any) => put({ w: e.target.value }, { 'font-weight': e.target.value }) }) as HTMLSelectElement
   const number = (nome: string, label: string, step: number, min: number, max: number, on: (n: number) => void) => {
     const inp = h('input', { type: 'number', step, min, max, 'aria-label': label, onfocus: () => api.hold(), oninput: (e: any) => { const n = num(e.target.value); if (Number.isFinite(n) && n >= min && n <= max) on(n) }, onkeydown: (e: any) => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); api.focus() } } }) as HTMLInputElement
     // il nome è una manopola: trascinandolo il valore scorre, come nel pannello
-    const grip = h('span', { class: 'gr', title: `${label}: trascina` }, nome); let from: [number, number] | null = null
+    const grip = h('span', { class: 'gr', title: tr(`${label}: trascina`) }, tr(nome)); let from: [number, number] | null = null
     grip.addEventListener('pointerdown', (e: any) => { e.preventDefault(); api.hold(); from = [e.clientX, num(inp.value || inp.placeholder) || 0]; grip.setPointerCapture(e.pointerId) })
     grip.addEventListener('pointermove', (e: any) => { if (!from) return; const n = Math.min(max, Math.max(min, +(from[1] + Math.round((e.clientX - from[0]) / 3) * step).toFixed(3))); if (String(n) !== inp.value) { inp.value = String(n); on(n) } })
     for (const t of ['pointerup', 'pointercancel']) grip.addEventListener(t, () => { if (from) { from = null; api.focus() } })
@@ -183,7 +184,7 @@ function toolbar(doc: CmsDoc, design: boolean, light: boolean | undefined, api: 
   }
   const size = number('Corpo', 'Corpo in px', 1, 6, 400, n => put({ z: `${tidyNum(n / num(api.look().all.fontSize), 3)}em` }, { 'font-size': `${n}px` }))
   const space = number('Spaziatura', 'Spaziatura in em', 0.005, -0.3, 2, n => put({ l: `${n}em` }, { 'letter-spacing': `${n}em` }))
-  const riga = (nome: string, el: HTMLElement) => h('div', { class: 'r' }, h('span', {}, nome), el)
+  const riga = (nome: string, el: HTMLElement) => h('div', { class: 'r' }, h('span', {}, tr(nome)), el)
   // qui c'è solo ciò che vale per le parole scelte: lo stile di tutto il testo sta nella colonna di destra
   const parole = h('div', { style: 'display:contents' }, flag('b', 'Grassetto', 'font-weight:700', 'Grassetto ⌘B'), flag('i', 'Corsivo', 'font-style:italic', 'Corsivo ⌘I'),
     ...(design ? [flag('u', 'Sottolineato', 'text-decoration:underline', 'Sottolineato ⌘U'), flag('s', 'Barrato', 'text-decoration:line-through', 'Barrato')] : []), h('hr'),
@@ -192,7 +193,7 @@ function toolbar(doc: CmsDoc, design: boolean, light: boolean | undefined, api: 
       h('button', { 'data-p': 'h', 'aria-label': 'Evidenziatore', title: 'Evidenziatore', onclick: () => palette('h', 'Evidenziatore') }, h('span', { class: 'i' }, '▮', h('i', { 'data-c': 'h' }))),
       h('button', { 'data-p': 'f', 'aria-label': 'Font e misura delle parole', title: 'Font e misura', onclick: () => { show('f', riga('Font', font), riga('Peso', weight), size.el, space.el); if (open) api.hold() } }, 'Aa')] : []), h('hr'),
     h('button', { title: 'Togli la formattazione', 'aria-label': 'Togli la formattazione', onclick: () => { hide(); api.apply({ b: null, i: null, a: null, ...(design ? { u: null, s: null, c: null, h: null, f: null, w: null, z: null, l: null } : {}) }) } }, svg('via')))
-  const stile = h('button', { 'aria-label': 'Stile del testo', title: 'Font, misura, colore e allineamento di tutto il testo', onclick: () => api.apriStile() }, svg('stile'), h('span', {}, 'Stile'))
+  const stile = h('button', { 'aria-label': 'Stile del testo', title: 'Font, misura, colore e allineamento di tutto il testo', onclick: () => api.apriStile() }, svg('stile'), h('span', {}, tr('Stile')))
   const wrap = h('div', { class: 'w', role: 'toolbar', 'aria-label': 'Formatta le parole scelte' }, parole, stile)
   root.append(h('style', {}, BAR_CSS), wrap, pop)
   const paint = document.createElement('style'); paint.textContent = '::highlight(cms-sel){background:#2f6bff66}'; document.head.append(paint)

@@ -1,4 +1,5 @@
 'use client'
+import { tr } from '../core/lingua.ts'
 import { barriers, nameOf, showBarrier } from './access.ts'
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import type { CmsDoc, CmsNode, StateKey } from '../core/types.ts'
@@ -82,7 +83,7 @@ export function CmsPreview({ cms, anyOrigin = false }: { cms: Cms; anyOrigin?: b
   }, [])
   const selBox = useRef<HTMLDivElement>(null), addBox = useRef<HTMLDivElement>(null), hovBox = useRef<HTMLDivElement>(null), dropBox = useRef<HTMLDivElement>(null)
   const hint = useRef<[string, string | null, string | null] | null>(null), hover = useRef<string | null>(null), dropAt = useRef<{ parentId: string; index: number } | null>(null)
-  const label = useCallback((n: CmsNode, doc: CmsDoc) => n.name || (n.type === 'component' ? doc.components.find(c => c.id === n.props.ref)?.name : cms.schema.blocks.find(b => b.type === n.type)?.label) || n.type, [cms])
+  const label = useCallback((n: CmsNode, doc: CmsDoc) => n.name || (n.type === 'component' ? doc.components.find(c => c.id === n.props.ref)?.name : tr(cms.schema.blocks.find(b => b.type === n.type)?.label ?? '')) || n.type, [cms])
 
   useEffect(() => {
     const on = (e: MessageEvent) => {
@@ -235,7 +236,7 @@ export function CmsPreview({ cms, anyOrigin = false }: { cms: Cms; anyOrigin?: b
   const shotUnder = useCallback((x: number, y: number, press = false): Shot | null => { for (const el of document.elementsFromPoint(x, y)) { if (press && el.closest('[data-field],.c-text,.c-heading,.c-btn,[data-cms-add]') && !shotOf(el)) return null; const s = shotOf(el); if (s) return s } return null }, [shotOf])
   const middle = (el: HTMLElement, x: number, y: number) => { const r = el.getBoundingClientRect(), m = (n: number) => Math.min(n * .22, 60); return x > r.left + m(r.width) && x < r.right - m(r.width) && y > r.top + m(r.height) && y < r.bottom - m(r.height) }
   /** Copre una foto con quello che sta per succedere. */
-  const cover = (el: HTMLElement | null, l = '') => { const b = dropBox.current; if (!b) return; if (!el) { if (b.hasAttribute('data-l')) { b.removeAttribute('data-l'); b.style.display = 'none' } return } const r = el.getBoundingClientRect(); b.setAttribute('data-l', l); b.style.cssText = `display:grid;border:0;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;background:#2f6bff40;box-shadow:inset 0 0 0 2px #2f6bff` }
+  const cover = (el: HTMLElement | null, l = '') => { const b = dropBox.current; if (!b) return; if (!el) { if (b.hasAttribute('data-l')) { b.removeAttribute('data-l'); b.style.display = 'none' } return } const r = el.getBoundingClientRect(); b.setAttribute('data-l', tr(l)); b.style.cssText = `display:grid;border:0;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;background:#2f6bff40;box-shadow:inset 0 0 0 2px #2f6bff` }
   // i campi vuoti dicono cosa manca, e le foto mostrano che si possono prendere
   useEffect(() => {
     if (!edit || !st) return
@@ -267,7 +268,7 @@ export function CmsPreview({ cms, anyOrigin = false }: { cms: Cms; anyOrigin?: b
         e.preventDefault(); e.stopPropagation()
         if (vero && apre) return send({ t: 'navigate', href: va })
         const tasto = a ? null : (e.target as Element).closest?.<HTMLElement>('button,[role="button"]') ?? null
-        if (tasto) salto.current?.mostra(tasto, `${[...st.doc.pages.map(p => p.title), ...(st.doc.collections ?? []).flatMap(c => c.items.map(i => i.name))].some(t => t.toLowerCase() === nameOf(tasto).toLowerCase()) ? 'Apri' : 'Clicca'} ${nameOf(tasto).slice(0, 24)}`.trim(), () => { libero.current = true; tasto.click() }); else salto.current?.mostra(a ?? null, apre && `Apri ${apre}`, () => send({ t: 'navigate', href: va }))
+        if (tasto) salto.current?.mostra(tasto, `${[...st.doc.pages.map(p => p.title), ...(st.doc.collections ?? []).flatMap(c => c.items.map(i => i.name))].some(t => t.toLowerCase() === nameOf(tasto).toLowerCase()) ? tr('Apri') : tr('Clicca')} ${nameOf(tasto).slice(0, 24)}`.trim(), () => { libero.current = true; tasto.click() }); else salto.current?.mostra(a ?? null, apre && tr(`Apri ${apre}`), () => send({ t: 'navigate', href: va }))
         const t = sotto(e.clientX, e.clientY, e.target as Element) ?? e.target as Element, host = t.closest?.<HTMLElement>('[data-n]') ?? null, inn = t.closest<HTMLElement>('[data-i]'), fld = t.closest<HTMLElement>('[data-field]'), isComp = host && find(st.doc, host.dataset.n!)?.node.type === 'component'
         send({ t: 'select', id: host?.dataset.n ?? null, inner: isComp && inn && host.contains(inn) ? inn.dataset.i : null, path: fld && host?.contains(fld) && !isPic(st.doc, host, fld) ? fld.dataset.field : null })
         if (!e.shiftKey && !st.readonly) write(e, t)
@@ -397,7 +398,7 @@ export function CmsPreview({ cms, anyOrigin = false }: { cms: Cms; anyOrigin?: b
     {(st.doc.fonts ?? []).filter(f => !f.faces?.length).map(f => <link key={f.id} rel="stylesheet" href={fontLink(f)} />)}
     <style>{css}</style>
     {edit && st.state && st.sel && <style>{forcedCss(st.doc, find(st.doc, st.inner ?? st.sel)?.node ?? find(st.doc, st.sel)!.node, st.path ? partKey(st.path) : null, st.state)}</style>}
-    <Boundary reset={st.doc} fallback={e => <div style={{ padding: 40, font: '15px/1.5 system-ui' }}><strong>Una sezione di questa pagina va in errore.</strong><br />Annulla l'ultima modifica, oppure controlla il componente nel codice.<br /><small>{e.message.slice(0, 200)}</small></div>}><RenderNode key={st.mode} node={root} ctx={{ doc: st.doc, cms, edit, drafts: true, item: st.item, page: st.view.id }} /></Boundary>
+    <Boundary reset={st.doc} fallback={e => <div style={{ padding: 40, font: '15px/1.5 system-ui' }}><strong>{tr('Una sezione di questa pagina va in errore.')}</strong><br />{tr('Annulla l\'ultima modifica, oppure controlla il componente nel codice.')}<br /><small>{e.message.slice(0, 200)}</small></div>}><RenderNode key={st.mode} node={root} ctx={{ doc: st.doc, cms, edit, drafts: true, item: st.item, page: st.view.id }} /></Boundary>
     {items.length > 0 && <MotionRunner items={items} split={on('split')} />}
     {Object.entries(cms.effects).map(([id, E]) => on(id) && (!edit || cms.inEditor.includes(id)) ? <E key={id} {...st.doc.plugins[id].options} /> : null)}
     {st.banner && !st.heat && <BannerView still b={st.doc.site.banner} lang={st.locale || st.doc.site.lang} privacy="#" legacy={st.locale ? '' : st.doc.site.track?.text} {...st.banner} />}
@@ -406,9 +407,9 @@ export function CmsPreview({ cms, anyOrigin = false }: { cms: Cms; anyOrigin?: b
       <div ref={mates} />
       <div className="cms-o" ref={hovBox} style={{ opacity: .6 }}><i /></div>
       <div className="cms-o" ref={selBox}><i /></div>
-      <div className="cms-o" ref={addBox} data-c={hit?.node.type === 'component' ? '' : undefined} style={{ border: 0 }}><i hidden />{(hit?.parent || entry) && <div className="cms-acts" data-cms-add="">{(hit?.parent || (entry && entry.index >= 0)) && <button type="button" className="cms-add cms-grip" aria-label="Trascina per spostare" title={entry && entry.index >= 0 ? 'Trascina per spostare la voce' : 'Trascina per spostare'} onPointerDown={grab} onPointerMove={pull} onPointerUp={() => endDrag(true)} onPointerCancel={() => endDrag(false)} />}
-        {entry ? <button type="button" className="cms-add" aria-label={entry.index < 0 ? 'Aggiungi una voce in fondo' : 'Aggiungi una voce qui sotto'} title={`${entry.field.label}: aggiungi una voce`} onPointerDown={e => { e.preventDefault(); dispatchEvent(new Event('cms-commit')) }} onClick={() => send({ t: 'voice', id: entry.id, inner: entry.inner, path: entry.index < 0 ? null : `${entry.list}.${entry.index}` })} />
-          : hit && repeatable(st.doc, hit.node.id) && <button type="button" className="cms-add" aria-label="Aggiungi sotto, stesso layout" title="Aggiungi sotto, stesso layout" onClick={() => send({ t: 'below' })} />}</div>}</div>
+      <div className="cms-o" ref={addBox} data-c={hit?.node.type === 'component' ? '' : undefined} style={{ border: 0 }}><i hidden />{(hit?.parent || entry) && <div className="cms-acts" data-cms-add="">{(hit?.parent || (entry && entry.index >= 0)) && <button type="button" className="cms-add cms-grip" aria-label={tr('Trascina per spostare')} title={tr(entry && entry.index >= 0 ? 'Trascina per spostare la voce' : 'Trascina per spostare')} onPointerDown={grab} onPointerMove={pull} onPointerUp={() => endDrag(true)} onPointerCancel={() => endDrag(false)} />}
+        {entry ? <button type="button" className="cms-add" aria-label={tr(entry.index < 0 ? 'Aggiungi una voce in fondo' : 'Aggiungi una voce qui sotto')} title={tr(`${entry.field.label}: aggiungi una voce`)} onPointerDown={e => { e.preventDefault(); dispatchEvent(new Event('cms-commit')) }} onClick={() => send({ t: 'voice', id: entry.id, inner: entry.inner, path: entry.index < 0 ? null : `${entry.list}.${entry.index}` })} />
+          : hit && repeatable(st.doc, hit.node.id) && <button type="button" className="cms-add" aria-label={tr('Aggiungi sotto, stesso layout')} title={tr('Aggiungi sotto, stesso layout')} onClick={() => send({ t: 'below' })} />}</div>}</div>
       <style ref={veil} />
       <div className="cms-o" ref={dropBox} style={{ border: 0 }} />
     </>}
@@ -476,16 +477,16 @@ function auditDom() {
   const w = document.documentElement.clientWidth, out: { text: string; nodeId?: string; level: 'errore' | 'avviso' }[] = []
   const id = (el: Element) => el.closest<HTMLElement>('[data-n]')?.dataset.n
   const clipped = (el: Element) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) if (/(hidden|clip|auto|scroll)/.test(getComputedStyle(p).overflowX)) return true; return false }
-  const h1 = titoliH1(); if (h1.length > 1) out.push({ level: 'avviso', text: `Ci sono ${h1.length} titoli H1 nella pagina: ne basta uno.`, nodeId: id(h1[1]) })
+  const h1 = titoliH1(); if (h1.length > 1) out.push({ level: 'avviso', text: tr(`Ci sono ${h1.length} titoli H1 nella pagina: ne basta uno.`), nodeId: id(h1[1]) })
   const seen = new Set<string>()
   const push = (key: string, i: (typeof out)[number]) => { const k = key + i.nodeId; if (!seen.has(k)) { seen.add(k); out.push(i) } }
   document.querySelectorAll<HTMLElement>('[data-n], [data-n] *').forEach(el => {
     const r = el.getBoundingClientRect(), cs = getComputedStyle(el)
     if (!r.width || !r.height || cs.visibility === 'hidden') return
-    if ((r.right > w + 1 || r.left < -1) && cs.position !== 'fixed' && !clipped(el)) push('x', { level: 'errore', text: `Esce dallo schermo di ${Math.round(Math.max(r.right - w, -r.left))} px.`, nodeId: id(el) })
+    if ((r.right > w + 1 || r.left < -1) && cs.position !== 'fixed' && !clipped(el)) push('x', { level: 'errore', text: tr(`Esce dallo schermo di ${Math.round(Math.max(r.right - w, -r.left))} px.`), nodeId: id(el) })
     const own = Array.from(el.childNodes).some(n => n.nodeType === 3 && n.textContent!.trim())
-    if (own && parseFloat(cs.fontSize) < 12) push('f', { level: 'avviso', text: `Testo a ${parseFloat(cs.fontSize)} px: sotto i 12 si legge male.`, nodeId: id(el) })
-    if (w < 900 && /^(A|BUTTON)$/.test(el.tagName) && cs.display !== 'inline' && r.height < 40) push('t', { level: 'avviso', text: `Area di tocco alta ${Math.round(r.height)} px: meglio almeno 40.`, nodeId: id(el) })
+    if (own && parseFloat(cs.fontSize) < 12) push('f', { level: 'avviso', text: tr(`Testo a ${parseFloat(cs.fontSize)} px: sotto i 12 si legge male.`), nodeId: id(el) })
+    if (w < 900 && /^(A|BUTTON)$/.test(el.tagName) && cs.display !== 'inline' && r.height < 40) push('t', { level: 'avviso', text: tr(`Area di tocco alta ${Math.round(r.height)} px: meglio almeno 40.`), nodeId: id(el) })
   })
   return out
 }

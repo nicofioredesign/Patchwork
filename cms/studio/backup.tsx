@@ -13,7 +13,7 @@ const save = (name: string, b: Blob) => { if (studio.api.save) return studio.api
 /** Tutto avviene in questo browser: il server legge solo i file, uno alla volta. */
 export function Backup() {
   const { doc } = useStudio(), [job, setJob] = useState<{ v: number; label: string } | null>(null), [lost, setLost] = useState<string[]>([]), [last, setLast] = useState<string | null>(null), [open, setOpen] = useState<{ m: Manifest; z: Awaited<ReturnType<typeof unzip>>; size: number } | null>(null), [which, setWhich] = useState<'draft' | 'online'>('draft'), [ask, setAsk] = useState(false)
-  const seen = () => studio.api.log?.().then(l => setLast(l.find(e => e.what === 'Backup scaricato')?.at ?? ''), () => {}); useEffect(() => { seen() }, [])
+  const seen = () => studio.api.log?.().then(l => setLast(l.find(e => (e.cosa ?? e.what) === 'Backup scaricato')?.at ?? ''), () => {}); useEffect(() => { seen() }, [])
   const days = last ? Math.floor((Date.now() - +new Date(last)) / 864e5) : null, host = studio.api.demo ? 'https://cms.nomedominio.it' : location.origin
   const make = async () => {
     setLost([]); setJob({ v: 0, label: 'Preparo il backup…' })

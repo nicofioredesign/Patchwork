@@ -25,13 +25,11 @@ export function withCms(config: NextConfig = {}): NextConfig {
     ...(host?.includes('.localhost') ? { allowedDevOrigins: [...(config.allowedDevOrigins ?? []), host.split(':')[0]] } : {}),
     async rewrites() {
       const r = await config.rewrites?.() ?? [], a = Array.isArray(r) ? { beforeFiles: [], afterFiles: r, fallback: [] } : { beforeFiles: r.beforeFiles ?? [], afterFiles: r.afterFiles ?? [], fallback: r.fallback ?? [] }
-      // come ChatGPT, Claude e gli altri assistenti scoprono da dove si entra
-      const ai = ['protected-resource', 'authorization-server'].map(x => ({ source: `/.well-known/oauth-${x}/:p*`, ...(on ? { has: on } : {}), destination: `/api/cms/oauth/${x === 'protected-resource' ? 'risorsa' : 'server'}` }))
-      return { ...a, beforeFiles: [...ai, ...(on ? [{ source: '/', has: on, destination: '/studio' }] : []), ...a.beforeFiles] }
+      return on ? { ...a, beforeFiles: [{ source: '/', has: on, destination: '/studio' }, ...a.beforeFiles] } : a
     },
     async redirects() {
       const r = await config.redirects?.() ?? []
-      // sul sottodominio esiste solo lo studio: le pagine del sito restano sul dominio pubblico
+      // sul sottodominio esiste solo lo studio: le pagine del sito restano sul dominio pubblico. Chi cerca OAuth deve trovare "non c'è", non lo studio
       return on ? [{ source: '/:path((?!\\.well-known/oauth-|studio|cms-preview|cms-studio|api/cms|uploads|_next|__next|favicon).+)', has: on, destination: '/', permanent: false }, ...r] : r
     },
     async headers() {

@@ -7,6 +7,8 @@ import { cp, mkdir, readdir, readFile, rm, writeFile, access } from 'node:fs/pro
 import { dirname, join, resolve, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { detect, sayStack } from './cms/scripts/stack.mjs'
+import { linguaSito, nomi } from './cms/scripts/lingua.mjs'
+import { langName } from './cms/core/i18n.ts'
 
 const [major, minor] = process.versions.node.split('.').map(Number)
 if (major < 22 || (major === 22 && minor < 18)) { console.error(`Serve Node 22.18 o più recente, qui c'è ${process.versions.node}. Vale anche per i comandi cms:… e per l'MCP.`); process.exit(1) }
@@ -56,8 +58,12 @@ await put(join(app, home ? '[...slug]' : '[[...slug]]', 'page.tsx'), home ? (awa
 await put(join(base, 'cms.config.ts'), `import { defineCms } from './cms/runtime/define.ts'\nimport { allPlugins } from './cms/plugins/index.ts'\nimport { blocks } from './blocks/index.ts'\n\nexport const cms = defineCms({ blocks, plugins: allPlugins })\n`)
 await put(join(base, 'blocks/index.ts'), `import { defineBlock } from '../cms/runtime/define.ts'\n\n/** Le sezioni di questo sito modificabili dallo studio. Vedi CMS.md. */\nexport const blocks: ReturnType<typeof defineBlock>[] = []\n`)
 const name = JSON.parse(await readFile(join(to, 'package.json'), 'utf8')).name ?? 'Il mio sito'
+// la lingua del sito la dicono i suoi testi, e diventa anche quella di Patchwork
+const letta = linguaSito(to), linguaDi = letta || 'it'
+// le versioni prima scrivevano sempre "it": se il sito è in un'altra lingua e nessuno l'ha tradotto, si corregge. Quella scelta a mano, diversa da "it", resta
+if (letta && letta !== 'it' && before && /^0\.\d\./.test(before.version)) for (const f of ['content/site.json', 'content/draft.json']) if (await has(join(to, f))) { const t = await readFile(join(to, f), 'utf8'), d = JSON.parse(t); if (d.site?.lang === 'it' && !d.site.locales?.length) { d.site.lang = letta; nomi(d); await writeFile(join(to, f), JSON.stringify(d, null, 2) + (t.endsWith('\n') ? '\n' : '')); done.push(`${f} (lingua del sito: ${langName(letta).toLowerCase()})`) } }
 // niente scala tipografica: valgono gli stili del sito. In Tipografia, "Usa gli stili del sito" li porta nello studio
-await put('content/site.json', JSON.stringify({ version: 1, rev: 1, site: { name, url: 'https://example.com', lang: 'it', titleTemplate: `%s — ${name}`, description: '', modules: {} }, tokens: [], components: [], pages: [{ id: 'home', title: 'Home', slug: '/', seo: {}, root: { id: 'root-home', type: 'stack', name: 'Pagina', props: { tag: 'main', anchor: '' }, children: [] } }], type: [], classes: [], assets: [], plugins: { gsap: { on: true, options: {} } }, redirects: [] }, null, 2))
+await put('content/site.json', JSON.stringify({ version: 1, rev: 1, site: { name, url: 'https://example.com', lang: linguaDi, titleTemplate: `%s — ${name}`, description: '', modules: {} }, tokens: [], components: [], pages: [{ id: 'home', title: 'Home', slug: '/', seo: {}, root: { id: 'root-home', type: 'stack', name: 'Pagina', props: { tag: 'main', anchor: '' }, children: [] } }], type: [], classes: [], assets: [], plugins: { gsap: { on: true, options: {} } }, redirects: [] }, null, 2))
 await writeFile(join(to, 'CMS.md'), await copy('CMS.md')); done.push('CMS.md')
 await put('.env.example', await copy('.env.example'))
 // i comandi sono del kit, come CMS.md: seguono la sua versione

@@ -191,6 +191,7 @@ Serve `withCms()` in `next.config.ts` (lo aggiunge l'installer). Usa solo rewrit
 | SEO | Email, password, codice dal telefono | Titoli e descrizioni, indirizzi e reindirizzamenti, testi alternativi, dati per Google e per le AI, sitemap e robots, statistiche complete. Testi e immagini della pagina solo con **Può modificare i testi** |
 | Sola visione | Email, password, codice dal telefono | Guarda la bozza. Il server rifiuta ogni modifica |
 | Ospite | Link temporaneo | Il ruolo che scegli, mai Admin, fino alla scadenza. Pubblica solo se lo permetti, non vede le statistiche |
+| Assistente collegato (MCP) | Indirizzo personale | Quello che può la persona che l'ha collegato, in bozza. Non inserisce HTML, non ripristina, non gestisce utenti, non pubblica (salvo `CMS_AI_PUBLISH=1`, se la persona può pubblicare) |
 | AI (MCP) | `CMS_TOKEN` | Tutto in bozza. Non inserisce HTML, non ripristina, non vede gli utenti, non pubblica (salvo `CMS_AI_PUBLISH=1`) |
 
 - **Può pubblicare** è un permesso a parte, su ogni persona e su ogni link: senza, le modifiche restano in bozza. L'Admin pubblica sempre, chi ha la sola visione mai. Un cambio di permessi vale subito, anche per chi è già dentro.
@@ -214,12 +215,29 @@ Serve `withCms()` in `next.config.ts` (lo aggiunge l'installer). Usa solo rewrit
 
 L'accesso con Google c'è solo con Cloudflare Access.
 
+### Passkey
+
+In Account e accessi, **Il mio accesso**, aggiungi una passkey: da quel momento entri con impronta, volto o PIN del dispositivo, senza password e senza codice dal telefono. Vale solo sul dominio dello studio, quindi un sito che lo imita non la può usare. Se cambi dominio ne serve una nuova.
+
+La password resta, per le azioni delicate e come riserva. Chi la reimposta via email, o la riceve da un Admin, riparte senza passkey: così nessuno mantiene un accesso aggiunto di nascosto.
+
 ### Recupero della password via email
 
-1. Su [Resend](https://resend.com) verifica il tuo dominio e crea una chiave con il solo permesso di invio.
-2. Imposta `CMS_MAIL_FROM` (es. `Studio <studio@nomedominio.it>`) e `CMS_MAIL_KEY`. Senza sottodominio serve anche `CMS_STUDIO_URL`.
+Basta una casella che hai già. Imposta due variabili:
 
-Su Cloudflare, al posto di Resend, puoi usare Email Service: richiede il piano Workers a pagamento. Verifica il dominio, aggiungi a `wrangler.jsonc` `"send_email": [{ "name": "EMAIL" }]` e imposta solo `CMS_MAIL_FROM`. Un altro servizio si collega con `CMS_MAIL_URL`.
+```
+CMS_MAIL_USER=tu@gmail.com
+CMS_MAIL_PASSWORD=password per le app
+```
+
+- **Gmail, iCloud, Yahoo**: serve una "password per le app", che si crea nelle impostazioni di sicurezza del tuo account. Quella normale viene rifiutata.
+- **Libero, Virgilio, Aruba, Zoho, Fastmail, GMX**: il server si trova da solo.
+- **Una casella del tuo dominio**: aggiungi `CMS_MAIL_HOST`, es. `smtps.aruba.it`, oppure `smtp.nomedominio.it:587`. Il collegamento è sempre cifrato.
+- **Con un servizio di invio**: `CMS_MAIL_KEY` e `CMS_MAIL_FROM` (es. `Studio <studio@nomedominio.it>`). Resend, Brevo e SendGrid si riconoscono dalla chiave.
+- **Un servizio tuo**: `CMS_MAIL_URL`.
+- **Su Cloudflare** puoi usare anche Email Service, che richiede il piano Workers a pagamento: verifica il dominio, aggiungi a `wrangler.jsonc` `"send_email": [{ "name": "EMAIL" }]` e imposta solo `CMS_MAIL_FROM`.
+
+Le caselle Microsoft personali non accettano più questo tipo di invio. L'indirizzo dello studio si ricava da `CMS_HOST`, da Vercel o da Netlify; altrove imposta `CMS_STUDIO_URL`. **Mandami una prova**, in Il mio accesso, controlla che tutto funzioni.
 
 Con Cloudflare Access non serve: dell'accesso si occupa Cloudflare.
 
@@ -313,6 +331,12 @@ Da sapere:
 - Dopo la prima pubblicazione inserisci la sitemap in Google Search Console e Bing Webmaster Tools.
 
 Se il sito aveva già `app/sitemap.ts` o `app/robots.ts`, l'installer non li tocca: per avere quelli nuovi eliminali e rilancialo.
+
+## La lingua di Patchwork
+
+Menu e messaggi seguono la lingua principale del sito (Impostazioni, Sito). L'installazione la ricava dai testi, non da `<html lang>`, che spesso è rimasto quello del modello. Ci sono italiano e inglese; con un sito in un'altra lingua lo studio è in inglese. Ognuno può scegliere la sua in Account e accessi, Il mio accesso: vale per quel browser e non cambia il sito.
+
+Per aggiungerne una: un file in `cms/lingue`, con le stesse chiavi di `en.json`, una riga in `LINGUE` (`cms/core/lingua.ts`) e `npm run studio:build` nel kit.
 
 ## Lingue e traduzione
 
@@ -444,7 +468,13 @@ In Design, scheda Tipografia:
 
 Corpo, interlinea e spaziatura hanno ognuno la sua unità. Cambiandola la misura a schermo resta la stessa. I valori più tenui sono quelli già attivi nella pagina, che arrivano dal codice o da uno stile.
 
-Via MCP: `add_font`, `replace_font`, `set_type_style`.
+Via MCP: `add_font`, `replace_font`, `set_type_style`, `unify_type_styles`.
+
+### Colori da unificare
+
+In Design, scheda Palette, **Da unificare** raccoglie i colori che a occhio quasi non si distinguono. Scegli quello che vale: gli altri ne prendono il valore in tutto il sito, codice compreso, perché le variabili restano dove sono. **Separa**, dal colore che vale, li riporta com'erano; **Lascia diversi** toglie la segnalazione. Un colore unito non compare più tra quelli da scegliere.
+
+Via MCP: `site_overview` li elenca in `coloriSimili`, `unify_colors` li unisce e li separa.
 
 ## Google e Pixel
 
@@ -514,6 +544,30 @@ Anche le sezioni a codice con un elenco in griglia mostrano **Colonne di…** ne
  I dispositivi simulano le misure, non il motore: Safari si comporta a modo suo, quindi prova anche su un telefono vero.
 
 ## MCP
+
+### ChatGPT, Claude e gli altri, sul sito online
+
+In Impostazioni, AI e MCP, scegli l'assistente e premi **Crea indirizzo**. Lo incolli nell'assistente come server MCP senza autenticazione, e ha finito: non c'è un accesso da confermare.
+
+- L'indirizzo è una chiave: chi lo ha lavora sulla bozza con i tuoi permessi. Non metterlo in un file pubblico o su git. Come ogni indirizzo può restare nei registri del tuo hosting.
+- Si vede una volta sola. Ognuno si scollega da solo, e smette di valere se cambi password, chiudi gli altri dispositivi, perdi l'accesso o non lo usi per 90 giorni.
+- Se il programma permette un'intestazione, puoi usare `/api/cms/mcp` con `Authorization: Bearer` e l'ultimo pezzo dell'indirizzo.
+- Con Cloudflare Access gli assistenti sul web non arrivano: dal computer usa `CMS_TOKEN` e un service token.
+
+### Che cosa può fare
+
+| Sì, in bozza | Solo nello studio |
+| --- | --- |
+| Testi, link, immagini già nel sito, sezioni, colonne, stili, animazioni | Caricare file dal sito online (dal computer del progetto sì) |
+| Pagine, indirizzi, reindirizzamenti, SEO, collezioni e voci | Codice HTML |
+| Palette, colori simili, scala tipografica, titoli diversi, font | Persone, ruoli, password, accessi |
+| Contatti, lingue, traduzioni, obiettivi | Codici di Google e Pixel, banner dei cookie |
+| Controllo del sito, statistiche | Ripristino delle versioni e backup |
+
+Non tocca il codice del sito: per quello c'è Claude Code nella cartella del progetto. Esempi: "Nella palette ci sono troppi grigi quasi uguali, uniscili", "Gli H2 hanno tre misure diverse: tieni quella della home".
+
+### Dal computer del progetto
+
 
 Per visibilità e lingue: `audit`, `set_site`, `set_language`, `set_glossary`, `list_translations`, `save_translations`. Per i testi alternativi: `image_library`, `update_file` e `replace_file`. Comandi pronti: `/cms-visibilita`, `/cms-alt` e `/cms-traduci en`.
 

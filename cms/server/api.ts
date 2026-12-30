@@ -1,11 +1,12 @@
+import { BISCOTTO, linguaStudio } from '../core/lingua.ts'
 import { revalidatePath, revalidateTag } from 'next/cache'
 import type { Asset, CmsDoc } from '../core/types.ts'
 import type { Cms } from '../runtime/define.ts'
 import { applyOps, CmsError, uid, type Op } from '../core/ops.ts'
 import { problem } from '../core/check.ts'
 import { guard, unsafeSvg, type Role } from '../core/guard.ts'
-import { account, AuthError, enterLink, guestHost, forgot, hostAllowed, isOpen, linksReady, login, logout, mine, publicLink, publicUser, resetPassword, sameOrigin, second, setupProblem, whoIs, type Who } from './auth.ts'
-import { chiMcp, consenso, manca, oauth } from './oauth.ts'
+import { account, AuthError, enterLink, guestHost, forgot, hostAllowed, isOpen, linksReady, login, logout, mine, passkeyLogin, passkeyStart, publicLink, publicUser, resetPassword, sameOrigin, second, setupProblem, whoIs, type Who } from './auth.ts'
+import { chiMcp, nuovoIndirizzo } from './mcp.ts'
 import { rispondi, strumenti } from '../core/mcp.ts'
 import { accessOn } from './access.ts'
 import { hosting, rete } from './hosting.ts'
@@ -133,9 +134,9 @@ async function sicuro(f: () => Promise<Response>): Promise<Response> {
 
 export function createCmsApi(cms: Cms) {
   /** L'indirizzo per ChatGPT, Claude e gli altri: ogni strumento passa dalle stesse regole dello studio. */
-  async function mcp(req: Request, host: string) {
+  async function mcp(req: Request, host: string, chiave: string) {
     if (req.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } })
-    const who = await chiMcp(req, host); if (!who) return accessOn() ? json({ error: 'Accesso negato: serve CMS_TOKEN.' }, 401) : manca(host)
+    const who = await chiMcp(req, host, chiave); if (!who) return chiave ? json({ error: 'Questo indirizzo non vale più: creane uno nuovo dallo studio.' }, 404) : json({ error: accessOn() ? 'Accesso negato: serve CMS_TOKEN.' : "Usa l'indirizzo che trovi nello studio, Impostazioni, AI e MCP." }, 401)
     const api = async (path: string, b?: unknown) => { const r = await sicuro(() => azione(new Request(`http://studio/api/cms/${path}`, b === undefined ? {} : { method: 'POST', body: JSON.stringify(b) }), path.split('?')[0], host, who)), d: any = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error ?? `Errore ${r.status}`); return d }
     let m: unknown; try { m = JSON.parse(new TextDecoder().decode(await body(req, LARGE))) } catch (e) { if (e instanceof AuthError) throw e; return json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'JSON non valido.' } }, 400) }
     const t = strumenti(api, who.per?.role === 'view'), l = (Array.isArray(m) ? m : [m]).slice(0, 20), out: object[] = []
@@ -148,16 +149,17 @@ export function createCmsApi(cms: Cms) {
       // arriva dal sito pubblico, che può stare su un dominio diverso dallo studio: ha i suoi controlli
       if (key === 'POST stats') return await collect(req, host, body)
       if (!hostAllowed(host)) return json({ error: 'Non trovato.' }, 404)
-      if (path === 'mcp') return await mcp(req, host)
-      const o = await oauth(key, req, host, async () => new TextDecoder().decode(await body(req, SMALL))); if (o) return o
+      if (path === 'mcp' || /^mcp\/[^/]+$/.test(path)) return await mcp(req, host, path.slice(4))
       if (accessOn() && path.startsWith('login') && path !== 'login-link') return json({ error: 'Qui si entra con Cloudflare Access.' }, 403)
-      if (['POST login', 'POST login-code', 'POST login-link', 'POST login-forgot', 'POST login-reset'].includes(key)) {
+      if (['POST login', 'POST login-code', 'POST login-link', 'POST login-forgot', 'POST login-reset', 'POST login-passkey', 'POST login-passkey-start'].includes(key)) {
         if (!sameOrigin(req, host)) return json({ error: 'Richiesta non valida.' }, 403)
         const b = await read(req)
         if (key === 'POST login-link') { await enterLink(String(b.code ?? '')); return json({ ok: true }) }
         if (guestHost(host)) return json({ error: 'Non trovato.' }, 404)
         if (key === 'POST login-forgot') return json(await forgot(String(b.email ?? ''), host))
         if (key === 'POST login-reset') return json(await resetPassword(String(b.code ?? ''), String(b.password ?? '')))
+        if (key === 'POST login-passkey-start') return json(await passkeyStart(host))
+        if (key === 'POST login-passkey') { await passkeyLogin(b, host); return json({ ok: true }) }
         if (key === 'POST login') return json(await login(String(b.email ?? ''), String(b.password ?? '')))
         await second(String(b.ticket ?? ''), String(b.code ?? '')); return json({ ok: true })
       }
@@ -169,7 +171,7 @@ export function createCmsApi(cms: Cms) {
   async function azione(req: Request, path: string, host: string, who: Who & { user?: User }): Promise<Response> {
       const key = `${req.method} ${path}`
       const role: Role = who.role, publish = role === 'full' || (['design', 'content', 'seo'].includes(role) && who.publish !== false) || (role === 'ai' && process.env.CMS_AI_PUBLISH === '1' && (!who.per || (who.per.role !== 'view' && who.per.publish !== false)))
-      if ((who.per?.role ?? role) === 'view' && req.method !== 'GET' && !['logout', 'account', 'here', 'oauth/consenso', 'i18n-list'].includes(path)) return json({ error: 'Hai un accesso in sola visione.' }, 403)
+      if ((who.per?.role ?? role) === 'view' && req.method !== 'GET' && !['logout', 'account', 'here', 'i18n-list'].includes(path)) return json({ error: 'Hai un accesso in sola visione.' }, 403)
       const store = getStore()
       if (['GET doc', 'GET rev', 'POST here', 'GET plans', 'POST publish'].includes(key)) await settle(cms, key === 'POST publish')
       switch (key) {
@@ -190,11 +192,10 @@ export function createCmsApi(cms: Cms) {
           const all = await store.here({ tab, who: who.id, name: who.name, at: now, view: t(b.view), sel: t(b.sel), inner: t(b.inner), path: t(b.path, 200), writing: !!b.writing }, now - 15_000), rev = await store.rev()
           return json({ rev, source: last.rev === rev ? last.source : '', others: all.filter(p => p.tab !== tab || p.who !== who.id).map(({ who: w, ...p }) => ({ ...p, me: w === who.id })) })
         }
-        case 'POST oauth/consenso': return json(await consenso(who, await read(req, SMALL), host))
         case 'GET users': if (role !== 'full') return json({ error: 'Non consentito.' }, 403); return json((await store.users()).map(publicUser))
         case 'GET links': if (role !== 'full') return json({ error: 'Non consentito.' }, 403); return json((await store.links()).sort((a, b) => b.at.localeCompare(a.at)).map(publicLink))
         case 'GET log': if (role !== 'full') return json({ error: 'Non consentito.' }, 403); return json(await store.logs())
-        case 'POST account': { if (role === 'ai') return json({ error: 'Non consentito.' }, 403); if (who.guest) return json({ error: 'Con un link temporaneo non c\'è un account da gestire.' }, 403); const b = await read(req); return json(await account(who.user, String(b.action), b, host)) }
+        case 'POST account': { if (role === 'ai') return json({ error: 'Non consentito.' }, 403); if (who.guest) return json({ error: 'Con un link temporaneo non c\'è un account da gestire.' }, 403); const b = await read(req); if (b.action === 'app-add' && who.user && !accessOn()) return json(await nuovoIndirizzo(who.user, b.name, host)); return json(await account(who.user, String(b.action), b, host)) }
         case 'POST upload-url': {
           const n = fileName(String((await read(req)).name ?? ''))
           if (!n.type || !BIG.test(n.safe)) return json({ direct: null })
@@ -338,10 +339,11 @@ export async function serveUpload(req: Request, { params }: { params: Promise<{ 
 }
 
 /** HTML dello studio: un'app a sé, così i CSS del sito e quelli dell'editor non si toccano. */
-export function studioHtml(req: Request) {
+export async function studioHtml(req: Request) {
   if (!hostAllowed(req.headers.get('host') ?? '')) return new Response('Non trovato', { status: 404 })
   const store = process.env.CMS_SUPABASE_URL ? ` ${new URL(process.env.CMS_SUPABASE_URL).origin}` : ''
-  return new Response(`<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="dark light"><meta name="robots" content="noindex"><title>Patchwork</title><link rel="stylesheet" href="/cms-studio/studio.css"></head><body><div id="root"></div><script type="module" src="/cms-studio/studio.js"></script></body></html>`,
+  const l = linguaStudio(req.headers.get('cookie')?.match(new RegExp(`(?:^|; *)${BISCOTTO}=([a-z]{2})`))?.[1], await getStore().draft().then(d => d.site.lang, () => 'it'))
+  return new Response(`<!DOCTYPE html><html lang="${l}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="dark light"><meta name="robots" content="noindex"><title>Patchwork</title><link rel="stylesheet" href="/cms-studio/studio.css"></head><body><div id="root"></div>${l === 'it' ? '' : `<script src="/cms-studio/${l}.js"></script>`}<script type="module" src="/cms-studio/studio.js"></script></body></html>`,
     { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Opener-Policy': 'same-origin', 'X-Robots-Tag': 'noindex',
       'Content-Security-Policy': `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com${store}; img-src 'self' https: data: blob:; media-src 'self' https: blob:; connect-src 'self'${store} https://fonts.googleapis.com https://fonts.gstatic.com; frame-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; require-trusted-types-for 'script'` } })
 }

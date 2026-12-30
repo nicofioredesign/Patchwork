@@ -1,3 +1,4 @@
+import { lingua } from './lingua.ts'
 import { gemelle } from './images.ts'
 import type { BlockSchema, CmsDoc, CmsNode, CmsPage, Field, Schema, Tr } from './types.ts'
 import { collectionOf, templateOf } from './collections.ts'
@@ -24,7 +25,7 @@ export function hash(s: string) {
 /** Campi che sono testo per la macchina, non per chi legge. */
 const FIXED = ['href', 'src', 'ref', 'level', 'tag', 'embed', 'anchor', 'sizes', 'css']
 const words = (t: unknown): t is string => typeof t === 'string' && /\p{L}/u.test(t) && !/^(https?:\/\/|mailto:|tel:|\/)\S*$/.test(t.trim())
-export const langName = (code: string, inside = 'it') => { try { const n = new Intl.DisplayNames([inside], { type: 'language' }).of(code) ?? code; return n[0].toUpperCase() + n.slice(1) } catch { return code } }
+export const langName = (code: string, inside = lingua()) => { try { const n = new Intl.DisplayNames([inside], { type: 'language' }).of(code) ?? code; return n[0].toUpperCase() + n.slice(1) } catch { return code } }
 export const isRtl = (code: string) => /^(ar|he|fa|ur)\b/.test(code)
 export const langs = (doc: CmsDoc) => [doc.site.lang, ...(doc.site.locales ?? []).map(l => l.code)]
 export const publicLangs = (doc: CmsDoc) => [doc.site.lang, ...(doc.site.locales ?? []).filter(l => l.on).map(l => l.code)]

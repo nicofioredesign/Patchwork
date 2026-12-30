@@ -1,3 +1,4 @@
+import { tr } from '../core/lingua.ts'
 import { altOf } from '../core/images.ts'
 import { blankEntry } from '../core/entries.ts'
 import type { ReactNode } from 'react'
@@ -85,11 +86,11 @@ export function RenderNode({ node, ctx }: { node: CmsNode; ctx: Ctx }): ReactNod
     case 'link': return <a {...attrs} {...linkAttrs(doc, p.link)}>{p.text}</a>
     case 'linkbox': return <a {...attrs} {...linkAttrs(doc, p.link)} data-empty={(edit && !node.children?.length) || undefined}>{kids()}</a>
     case 'image': {
-      if (!p.image?.src) return edit ? <div {...attrs} data-placeholder="Immagine" /> : null
+      if (!p.image?.src) return edit ? <div {...attrs} data-placeholder={tr('Immagine')} /> : null
       return <img {...cls('c-img')} src={p.image.src} alt={altOf(doc, p.image)} {...imageAttrs(doc, p.image.src, p.sizes || (p.priority ? '' : 'auto, 100vw'))} loading={p.priority ? 'eager' : 'lazy'} fetchPriority={p.priority ? 'high' : undefined} />
     }
     case 'video': {
-      if (!p.src) return edit ? <div {...attrs} data-placeholder="Video" /> : null
+      if (!p.src) return edit ? <div {...attrs} data-placeholder={tr('Video')} /> : null
       const a = doc.assets.find(x => x.url === p.src)
       const own = { poster: p.poster?.src || a?.poster, width: a?.width, height: a?.height }, src = <><source src={p.src} type={/\.webm($|\?)|^data:video\/webm/.test(p.src) ? 'video/webm' : 'video/mp4'} />{a?.fallback && <source src={a.fallback} type="video/mp4" />}</>
       if (p.autoplay && !p.controls && !edit) return <Loop {...cls('c-video')} {...own}>{src}</Loop>
@@ -99,33 +100,33 @@ export function RenderNode({ node, ctx }: { node: CmsNode; ctx: Ctx }): ReactNod
     case 'faq': return <div {...cls('c-faq')}>{(p.items ?? []).map((x: { q?: string; a?: string }, i: number) => !edit && !x.q ? null : <details key={i} open={edit || (i === 0 && p.open) || undefined}><summary><span data-field={`items.${i}.q`}>{plain(x.q ?? '')}</span></summary><div data-field={`items.${i}.a`}>{r(x.a ?? '')}</div></details>)}</div>
     case 'languages': {
       const l = alternates(doc, ctx.item ? `${ctx.item.collection.id}/${ctx.item.item.id}` : ctx.page ?? '', ctx.drafts), now = doc.site.lang
-      if (!l.length) return edit ? <span {...attrs} data-placeholder="Lingue: aggiungine una" /> : null
+      if (!l.length) return edit ? <span {...attrs} data-placeholder={tr('Lingue: aggiungine una')} /> : null
       return <ul {...cls('c-lang')}>{l.map(a => <li key={a.code}><a href={a.path} hrefLang={a.code} lang={a.code} aria-current={a.code === now || undefined} aria-label={langName(a.code, a.code)}>{p.short ? a.code.slice(0, 2).toUpperCase() : langName(a.code, a.code)}</a></li>)}</ul>
     }
     case 'contacts': {
       const l = (doc.contacts ?? []).filter(c => contactHref(c) && (!p.show || (p.show === 'social') === SOCIAL.includes(c.kind)))
-      if (!l.length) return edit ? <span {...attrs} data-placeholder="Contatti: aggiungili dal pannello Contatti" /> : null
+      if (!l.length) return edit ? <span {...attrs} data-placeholder={tr('Contatti: aggiungili dal pannello Contatti')} /> : null
       return <ul {...cls('c-contacts')}>{l.map(c => { const web = /^https?:/.test(contactHref(c)); return <li key={c.id}><a href={contactHref(c)} {...(web ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{p.names ? c.label || KINDS[c.kind].label : contactText(c)}</a></li> })}</ul>
     }
     case 'search': return <div {...cls('c-search')}><SearchBox index={edit ? [] : searchIndex(doc)} placeholder={p.placeholder} empty={p.empty} /></div>
     case 'collection-list': {
       const c = collectionOf(doc, p.collection), l = c ? listItems(c, p, ctx.item?.collection === c ? ctx.item.item.id : undefined, ctx.drafts) : []
-      if (!l.length || !node.children?.length) return edit ? <div {...attrs} data-empty={!node.children?.length || undefined} data-placeholder={node.children?.length ? (c ? `${c.name}: ancora nessuna voce` : 'Scegli una collezione') : undefined}>{!node.children?.length ? null : undefined}</div> : null
+      if (!l.length || !node.children?.length) return edit ? <div {...attrs} data-empty={!node.children?.length || undefined} data-placeholder={node.children?.length ? (c ? tr(`${c.name}: ancora nessuna voce`) : tr('Scegli una collezione')) : undefined}>{!node.children?.length ? null : undefined}</div> : null
       // nel canvas si modifica la prima voce: le altre la seguono
       return <div {...attrs}>{l.map((item, i) => <div key={item.id} className="c-item" data-item={edit ? `${c!.id}/${item.id}` : undefined}>{node.children!.map(k => <RenderNode key={k.id} node={k} ctx={{ ...ctx, edit: edit && !i, item: { collection: c!, item } }} />)}</div>)}</div>
     }
     case 'divider': return <hr {...cls('c-hr')} />
     case 'embed':
-      if (edit) return <div {...attrs} data-placeholder={p.embed ? 'Codice: visibile in anteprima' : 'Codice'} />
+      if (edit) return <div {...attrs} data-placeholder={tr(p.embed ? 'Codice: visibile in anteprima' : 'Codice')} />
       return <div {...attrs} dangerouslySetInnerHTML={{ __html: p.embed ?? '' }} />
     case 'component': {
       const c = doc.components.find(x => x.id === p.ref)
-      if (!c || ctx.stack?.includes(c.id)) return edit ? <div {...attrs} data-placeholder="Componente mancante" /> : null
+      if (!c || ctx.stack?.includes(c.id)) return edit ? <div {...attrs} data-placeholder={tr('Componente mancante')} /> : null
       return <div {...attrs}><RenderNode node={c.root} ctx={{ ...ctx, stack: [...(ctx.stack ?? []), c.id], instance: { id: node.id, overrides: node.overrides ?? {} } }} /></div>
     }
   }
   const C = cms.components[node.type]
-  if (!C || (def?.plugin && !doc.plugins[def.plugin]?.on)) return edit ? <div {...attrs} data-placeholder={C ? `${def!.label}: plugin spento` : `Blocco "${node.type}" non trovato nel codice`} /> : null
+  if (!C || (def?.plugin && !doc.plugins[def.plugin]?.on)) return edit ? <div {...attrs} data-placeholder={tr(C ? `${def!.label}: plugin spento` : `Blocco "${node.type}" non trovato nel codice`)} /> : null
   if (def?.area === 'shell') return null
   if (def?.intero) return <div {...attrs}><C v={valori(doc, cms.schema, node, ctx.item, ctx.drafts)} edit={edit} /></div>
   return <div {...attrs}><C {...resolveAll(doc, { ...def?.defaults, ...p }, def?.fields, edit)} /></div>

@@ -6,6 +6,7 @@
 import { createRequire } from 'node:module'
 import { statSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative, sep } from 'node:path'
+import { nomi } from './lingua.mjs'
 import { app, attr, count, cwd, first, found, jsx, mod, parseFile, parses, place, rel, routeOf, sectionsOf, sitePages, src, tag, target, unwrap } from './read.mjs'
 import { cssStyle, griglia, siteStyle } from './stile.mjs'
 import { titoli } from './titoli.mjs'
@@ -563,7 +564,7 @@ if (Object.keys(defs).length) {
   if (t && !t.includes('importati')) { const n = t.replace(/(export const blocks[^=]*=\s*)\[/, '$1[...importati, '); if (n !== t) writeFileSync(bf, n.replace(/^/, "import { importati } from './importati/index.ts'\n").replace('[...importati, ]', '[...importati]')) ; else report.push({ avvisi: ['in blocks/index.ts aggiungi ...importati all\'elenco'] }) }
 }
 const wrong = problem(doc); if (wrong) { console.error(`Non salvo le pagine: ${wrong}`); process.exit(1) }
-writeFileSync(SITE, JSON.stringify(doc, null, 2) + '\n')
+writeFileSync(SITE, JSON.stringify(nomi(doc), null, 2) + '\n')
 
 // ogni sezione sta in un riquadro suo: le regole "figlio diretto" sulle sezioni non la trovano più
 const strict = new Set(), css = d => { for (const e of readdirSync(d, { withFileTypes: true })) { const f = join(d, e.name); if (e.isDirectory()) { if (!/^(node_modules|\.next|cms|public|\..*)$/.test(e.name)) css(f) } else if (/\.(css|scss)$/.test(e.name)) for (const m of readFileSync(f, 'utf8').replace(/\/\*[^]*?\*\//g, '').matchAll(/[^{};]*(?:(?:main|body)[\w.#-]*\s*>\s*(?:section|header|footer|div|\*|:)|section\s*[+~]\s*section|section:(?:first|last|nth)[\w-]*)[^{};]*(?=\{)/g)) strict.add(`${m[0].trim().replace(/\s+/g, ' ')}  ${rel(f)}`) } }; css(src)

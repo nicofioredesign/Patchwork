@@ -1,3 +1,4 @@
+import { tr } from '../core/lingua.ts'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, ChevronDown, Maximize2, RotateCw } from 'lucide-react'
 import { BREAKPOINTS, type Device } from '../core/types.ts'
@@ -24,7 +25,7 @@ function VisionPick({ value }: { value: Vision }) {
     <button className="vp-b" aria-haspopup="listbox" aria-expanded={open} aria-label="Simula la vista" onClick={() => setOpen(!open)}>{cur && <Cones dots={cur.dots} />}<span>{labelOf(value)}</span><ChevronDown size={14} /></button>
     {open && <div className="vp-l" role="listbox" aria-label="Simula la vista" ref={box} onKeyDown={move}>
       <button role="option" aria-selected={!value} onClick={() => pick('')}><i>{!value && <Check size={14} />}</i>Nessuna</button>
-      {VISIONS.map(g => <div key={g.group} role="group" aria-label={g.group}><h4>{g.group}</h4>{g.list.map(x => <button key={x.v} role="option" aria-selected={value === x.v} onClick={() => pick(x.v)}><i>{value === x.v && <Check size={14} />}</i><Cones dots={x.dots} />{x.label}<small>{x.name}</small></button>)}</div>)}
+      {VISIONS.map(g => <div key={g.group} role="group" aria-label={tr(g.group)}><h4>{tr(g.group)}</h4>{g.list.map(x => <button key={x.v} role="option" aria-selected={value === x.v} onClick={() => pick(x.v)}><i>{value === x.v && <Check size={14} />}</i><Cones dots={x.dots} />{x.label}<small>{x.name}</small></button>)}</div>)}
     </div>}
   </div>
 }

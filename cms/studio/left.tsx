@@ -1,3 +1,4 @@
+import { tr } from '../core/lingua.ts'
 import { type CSSProperties, lazy, Suspense, useEffect, useState, type DragEvent } from 'react'
 import { Contact as ContactIcon, TriangleAlert, GalleryVertical, Images, ChevronRight, Code2, Component as ComponentIcon, Copy, FileText, Heading, Image as ImageIcon, Link2, Film, SquareDashed, Minus, MousePointerClick, Plus, Square, Trash2, Type, Video, Rows3, Columns3, Grid3x3, Box as BoxIcon, PanelTop, Sparkles, Zap, type LucideIcon, Folder, House, Search, SlidersHorizontal, Construction, Database, FileX, LayoutTemplate, AlignLeft, MessageCircleQuestion, Languages as LanguagesIcon, Signpost, X } from 'lucide-react'
 import type { CmsDoc, CmsNode, CmsPage } from '../core/types.ts'
@@ -63,7 +64,7 @@ function Add() {
   const Item = ({ label, icon: I, make }: { label: string; icon: LucideIcon; make: () => CmsNode }) => <button className="tile" {...dragProps(label, make)} onClick={() => studio.insert(make())}><I size={20} strokeWidth={1.5} /><span>{label}</span></button>
   return <>
     <div className="sec"><input type="search" placeholder="Cerca un elemento" aria-label="Cerca un elemento" value={q} onChange={e => setQ(e.target.value)} /><p className="help">Clicca per aggiungere, o trascina sulla pagina.</p></div>
-    {groups.map(g => <div className="sec" key={g}><h3>{g}</h3><div className="grid3">{blocks.filter(b => b.group === g).map(b => <Item key={b.type} label={b.label} icon={iconOf(b.type, b.plugin)} make={() => studio.makeNode(b)} />)}</div></div>)}
+    {groups.map(g => <div className="sec" key={g}><h3>{tr(g ?? '')}</h3><div className="grid3">{blocks.filter(b => b.group === g).map(b => <Item key={b.type} label={b.label} icon={iconOf(b.type, b.plugin)} make={() => studio.makeNode(b)} />)}</div></div>)}
     {SCREENS.some(x => ok(x.label)) && <div className="sec"><h3>Schermate con segnaposto</h3><div className="grid3">{SCREENS.filter(x => ok(x.label)).map(x => <Item key={x.id} label={x.label} icon={x.id === 'grid' ? Images : GalleryVertical} make={x.make} />)}</div></div>}
     {comps.length > 0 && <div className="sec"><h3>Componenti</h3><div className="grid3">{comps.map(c => <Item key={c.id} label={c.name} icon={ComponentIcon} make={() => studio.makeInstance(c.id)} />)}</div></div>}
     {!groups.length && !comps.length && !SCREENS.some(x => ok(x.label)) && <div className="sec"><p className="help">Nessun elemento con questo nome.</p></div>}

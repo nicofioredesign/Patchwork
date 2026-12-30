@@ -4,6 +4,7 @@ import { auditSite, type Fix } from '../core/audit.ts'
 import { contactOf, contactText } from '../core/contacts.ts'
 import { shown } from '../core/modules.ts'
 import { collectLinks, countInstances, linkState, uid } from '../core/ops.ts'
+import { simili } from '../core/palette.ts'
 import { changes } from '../core/publish.ts'
 import type { CmsDoc, Token } from '../core/types.ts'
 import type { Version } from './adapter.ts'
@@ -42,20 +43,38 @@ export function Components() {
 }
 
 /* ---------- Palette: a sinistra colori e misure, a destra il valore ---------- */
+/** Colori quasi uguali: si vedono appena arrivi. A sinistra quali, a destra si sceglie quale vale. */
+function Simili() {
+  const { doc, scelta } = useStudio(), l = simili(doc!.tokens), cur = l.find(g => 's:' + g[0].id === scelta), [tiene, setTiene] = useState(''), [no, setNo] = useState<string[]>([])
+  useEffect(() => { setTiene(''); setNo([]) }, [scelta])
+  if (!l.length) return null
+  const vale = cur?.find(t => t.id === tiene) ?? cur?.[0], altri = cur?.filter(t => t !== vale && !no.includes(t.id)) ?? [], pallino = (t: Token) => <i className="tk-c" style={{ '--c': t.value } as CSSProperties} />
+  return <><h3 className="pgs-h">Da unificare</h3>
+    <div className="rows">{l.map(g => <Riga key={g[0].id} id={'s:' + g[0].id} icona={pallino(g[0])} nome={g[0].name} sotto={`${g.length} colori quasi uguali`} fine={<span className="tag">{g.length}</span>} />)}</div>
+    {cur && vale && <Destra id={'s:' + cur[0].id} titolo={cur[0].name} sotto={`${cur.length} colori`} chiudi={chiudi}>
+      <div className="sec"><p className="help">A occhio quasi non si distinguono. Scegli quello giusto: gli altri lo prendono in tutto il sito.</p></div>
+      <div className="uni" role="radiogroup" aria-label="Colore giusto">{cur.map(t => <div key={t.id} className="uni-r" data-on={t === vale || undefined}><label><input type="radio" name="simili" checked={t === vale} onChange={() => { setTiene(t.id); setNo(no.filter(x => x !== t.id)) }} />{pallino(t)}<span>{t.name}<small>{hexOf(t.value)}</small></span></label>
+        {t === vale ? <span className="tag">Vale</span> : <button className="btn" aria-pressed={!no.includes(t.id)} onClick={() => setNo(no.includes(t.id) ? no.filter(x => x !== t.id) : [...no, t.id])}>{no.includes(t.id) ? 'Resta' : 'Unisci'}</button>}</div>)}</div>
+      <div className="sec"><button className="btn pri" disabled={!altri.length} onClick={() => { if (studio.run([{ op: 'token.unify', ids: altri.map(t => t.id), to: vale.id }])) { studio.toast('Colori unificati in tutto il sito.'); chiudi() } }}>{altri.length === cur.length - 1 ? 'Unifica tutti' : `Unifica ${altri.length + 1}`}</button><button className="btn" onClick={() => { if (studio.run([{ op: 'token.keep', ids: cur.filter(t => t !== vale).map(t => t.id), ok: true }])) chiudi() }}>Lascia diversi</button><p className="help">Si può sempre separare, dal colore che vale.</p></div></Destra>}
+  </>
+}
 export function Palette() {
   const { doc, scelta } = useStudio()
   const uses = useMemo(() => { const j = JSON.stringify([doc!.pages, doc!.components, doc!.type, doc!.classes]); return (t: Token) => j.split(`var(${t.cssVar})`).length - 1 + (j.match(new RegExp(`[ch]=${t.cssVar}(?![\\w-])`, 'g'))?.length ?? 0) }, [doc])
   const put = (t: Token, k: string) => studio.run([{ op: 'token.set', token: t }], t.id + k), t = doc!.tokens.find(x => x.id === scelta && x.kind !== 'font'), n = t ? uses(t) : 0
   const add = (kind: Token['kind'], value: string, stem: string) => { let n = 1; while (doc!.tokens.some(t => t.cssVar === `--${stem}-${n}`)) n++; const id = uid('t'); put({ id, kind, name: `${stem[0].toUpperCase()}${stem.slice(1)} ${n}`, cssVar: `--${stem}-${n}`, value }, 'new'); studio.scegli(id) }
   const group = (kind: Token['kind'], title: string, nuovo: string, help: string, onAdd: () => void) => <><h3 className="pgs-h">{title}<button className="ic" title={nuovo} aria-label={nuovo} onClick={onAdd}><Plus size={14} /></button></h3>
-    <div className="rows">{doc!.tokens.filter(x => x.kind === kind).map(x => <Riga key={x.id} id={x.id} icona={kind === 'color' ? <i className="tk-c" style={{ '--c': x.value } as CSSProperties} /> : undefined} nome={x.name} sotto={kind === 'color' ? hexOf(x.value) : x.value} />)}<p className="help pgs-n">{help}</p></div></>
+    <div className="rows">{doc!.tokens.filter(x => x.kind === kind && !x.come).map(x => <Riga key={x.id} id={x.id} icona={kind === 'color' ? <i className="tk-c" style={{ '--c': x.value } as CSSProperties} /> : undefined} nome={x.name} sotto={kind === 'color' ? hexOf(x.value) : x.value} />)}<p className="help pgs-n">{help}</p></div></>
+  const uniti = t ? doc!.tokens.filter(x => x.come === t.id) : []
   return <>
+    <Simili />
     {group('color', 'Colori', 'Nuovo colore', 'Cambiano ovunque, anche nelle sezioni scritte a codice che usano la variabile.', () => add('color', '#888888', 'colore'))}
     {group('size', 'Misure', 'Nuova misura', 'Spazi e dimensioni da riusare, es. clamp(48px, 8vw, 120px).', () => add('size', '24px', 'misura'))}
     {t && <Destra id={t.id} titolo={t.name} sotto={t.kind === 'color' ? 'Colore' : 'Misura'} chiudi={chiudi}>
       <div className="sec"><Row label="Nome" stack><Txt label={`Nome: ${t.name}`} value={t.name} onChange={name => put({ ...t, name }, 'n')} /></Row>{t.kind === 'color' ? <ColorPicker label={t.name} value={t.value} onChange={value => put({ ...t, value }, 'v')} /> : <Row label="Valore" stack><Txt label={`Valore: ${t.name}`} commit value={t.value} onChange={value => put({ ...t, value }, 'v')} /></Row>}</div>
+      {uniti.length > 0 && <div className="sec"><h3>Unificati</h3><p className="help">Prendono questo colore: {uniti.map(x => x.name).join(', ')}.</p><button className="btn" onClick={() => studio.run([{ op: 'token.unify', ids: uniti.map(x => x.id), to: null }])}>Separa</button></div>}
       <div className="sec"><h3>Dove si usa</h3><p className="help">{n ? `${n} ${n === 1 ? 'volta' : 'volte'} negli stili dello studio.` : 'Non è negli stili dello studio. Il codice del sito però potrebbe usarlo: prima di eliminarlo controlla.'}</p><button className="mini mono" title="Copia la variabile da usare nel codice" onClick={() => copy(`var(${t.cssVar})`)}><Copy size={12} />{t.cssVar}</button></div>
-      <div className="sec"><button className="btn" title={n ? 'Prima toglilo da dove è usato' : undefined} aria-label={`Elimina ${t.name}`} disabled={n > 0} onClick={() => { studio.run([{ op: 'token.delete', id: t.id }]); chiudi() }}><Trash2 size={13} />Elimina</button></div></Destra>}
+      <div className="sec"><button className="btn" title={n ? 'Prima toglilo da dove è usato' : undefined} aria-label={`Elimina ${t.name}`} disabled={n > 0 || uniti.length > 0} onClick={() => { studio.run([{ op: 'token.delete', id: t.id }]); chiudi() }}><Trash2 size={13} />Elimina</button></div></Destra>}
   </>
 }
 

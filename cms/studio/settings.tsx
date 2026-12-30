@@ -1,4 +1,7 @@
 import { ChartNoAxesColumn, Archive, Blocks, Bot, Copy, Globe, Image as ImageIcon, Keyboard, Layers, Waypoints, type LucideIcon } from 'lucide-react'
+import { useMemo } from 'react'
+import { langName, rows } from '../core/i18n.ts'
+import { linguaDi } from '../core/lingua.ts'
 import { MEDIA_DEFAULT, type CmsDoc } from '../core/types.ts'
 import { Check, FilePick, Row, Switch, Txt } from './fields.tsx'
 import { MODULES, shown } from '../core/modules.ts'
@@ -19,11 +22,11 @@ export function Settings() {
 }
 
 function Site() {
-  const { doc, storage, role } = useStudio(), seo = role === 'seo', site = doc!.site, put = (s: Partial<CmsDoc['site']>, k: string) => studio.run([{ op: 'site.update', site: s }], 'site' + k)
+  const { doc, schema, storage, role } = useStudio(), seo = role === 'seo', site = doc!.site, letta = useMemo(() => linguaDi(rows(doc!, schema, '-').flatMap(g => g.units.map(u => u.text))), [doc, schema]), put = (s: Partial<CmsDoc['site']>, k: string) => studio.run([{ op: 'site.update', site: s }], 'site' + k)
   return <div className="sec form">
     {!seo && <><Row label="Nome" stack><Txt label="Nome del sito" value={site.name} onChange={name => put({ name }, 'n')} /></Row>
     {role === 'full' && <Row label="Dominio pubblico" stack help="Serve per sitemap, canonical e condivisione."><Txt label="Dominio" commit value={site.url} onChange={url => put({ url: /^https?:\/\//.test(url) ? url : 'https://' + url }, 'u')} /></Row>}
-    <Row label="Lingua" stack help="Codice a due lettere, es. it."><Txt label="Lingua" commit value={site.lang} onChange={lang => put({ lang }, 'l')} /></Row></>}
+    <Row label="Lingua" stack help="Codice a due lettere, es. it. È anche la lingua di Patchwork. Ognuno può cambiarla per sé in Account e accessi."><Txt label="Lingua" commit value={site.lang} onChange={lang => put({ lang }, 'l')} />{letta && letta !== site.lang.toLowerCase().split('-')[0] && !site.locales?.some(l => l.code === letta) && <div className="btns"><small className="help">I testi sembrano in {langName(letta).toLowerCase()}.</small><button className="btn" onClick={() => put({ lang: letta }, 'l')}>Usa {letta}</button></div>}</Row></>}
     <Row label="Modello dei titoli" stack help="%s diventa il nome della pagina."><Txt label="Modello dei titoli" value={site.titleTemplate} onChange={titleTemplate => put({ titleTemplate }, 't')} /></Row>
     <Row label="Descrizione di riserva" stack><Txt label="Descrizione di riserva" area value={site.description} onChange={description => put({ description }, 'd')} /></Row>
     {!seo && <Row label="Favicon" stack help="SVG, oppure PNG quadrato da almeno 180 px."><FilePick intera kind="image" value={site.favicon ?? ''} onPick={favicon => put({ favicon }, 'f')} /></Row>}

@@ -5,6 +5,7 @@ import { accessEmail, accessOn } from './access.ts'
 import { checkPassword, checkTotp, hashPassword, mac, newTotp, open, passwordProblem, same, seal, secretReady, sha, sign, token, unsign } from './crypto.ts'
 import { hosting } from './hosting.ts'
 import { mailReady, sendMail } from './mail.ts'
+import { dominio, firma, registra, sfida, usata } from './passkey.ts'
 import { getStore, type GuestLink, type User } from './store.ts'
 
 const prod = () => process.env.NODE_ENV === 'production'
@@ -31,7 +32,7 @@ export const linksReady = () => accessOn() && !process.env.CMS_GUEST_HOST ? 'acc
 const byEmail = async (email: string) => (await getStore().users()).find(u => u.email === email)
 /** Il titolare è chi sta in CMS_OWNER_EMAIL adesso: se consegni il sito a un'altra persona, chi c'era prima diventa un utente come gli altri. */
 const isOwner = (u: User) => u.email === env().email
-export const publicUser = (u: User) => ({ id: u.id, email: u.email, name: u.name, role: u.role, publish: u.role !== 'view' && u.publish !== false, testi: u.role === 'seo' && !!u.testi, owner: isOwner(u), twoFactor: !!u.totp, lastLogin: u.lastLogin, apps: (u.apps ?? []).filter(a => a.sv === u.sv).map(({ id, name, to, at, last }) => ({ id, name, to, at, last })) })
+export const publicUser = (u: User) => ({ id: u.id, email: u.email, name: u.name, role: u.role, publish: u.role !== 'view' && u.publish !== false, testi: u.role === 'seo' && !!u.testi, owner: isOwner(u), twoFactor: !!u.totp, lastLogin: u.lastLogin, apps: (u.apps ?? []).filter(a => a.sv === u.sv).map(({ id, name, at, last }) => ({ id, name, at, last })), keys: (u.keys ?? []).map(({ id, name, at, last, rp }) => ({ id, name, at, last, rp })) })
 
 const jar = (maxAge: number) => ({ httpOnly: true, sameSite: 'strict' as const, secure: prod(), path: '/', maxAge })
 async function start(u: { id: string; sv: number }, iat = Date.now(), until = Infinity, sid = token(9)) {
@@ -121,7 +122,7 @@ async function owner(pw: string): Promise<User | null> {
   const e = env(), old = await byEmail(e.email), mark = mac(`${e.email}:${e.pw}`, 'env')
   // la seconda forma è quella delle prime versioni del kit: chi aggiorna non deve ritrovarsi valida la password iniziale
   if (old?.envMark === mark || old?.envMark === sha(`${e.email}:${e.pw}`) || !same(pw, e.pw)) return null
-  const set = { role: 'full' as const, owner: true, hash: await hashPassword(pw), envMark: mark, totp: undefined, recovery: undefined, lastStep: undefined, reset: undefined }
+  const set = { role: 'full' as const, owner: true, hash: await hashPassword(pw), envMark: mark, totp: undefined, recovery: undefined, lastStep: undefined, reset: undefined, keys: undefined }
   if (old) return getStore().updateUser(old.id, cur => ({ ...cur, ...set, sv: cur.sv + 1 }))
   const u: User = { id: `u${token(6)}`, email: e.email, name: e.email.split('@')[0], sv: 1, ...set }
   await getStore().addUser(u); return u
@@ -150,7 +151,7 @@ async function enter(u: User, use: (cur: User) => Partial<User> | null = () => (
 export async function second(ticket: string, code: string) {
   const [exp, id, sv] = (unsign(ticket, 'ticket') ?? '').split(':')
   const u = Number(exp) > Date.now() ? (await getStore().users()).find(x => x.id === id && String(x.sv) === sv) : null
-  if (!u?.totp) throw new AuthError('Il tempo è scaduto: accedi di nuovo.')
+  if (!u?.totp) throw new AuthError('Il tempo è scaduto: accedi di nuovo.', 410)
   const n = await throttle(u.email, u.id), step = checkTotp(open(u.totp), code, u.lastStep), plain = code.trim().toLowerCase(), rec = [mac(plain, 'recovery'), sha(plain)], spare = !step && !!u.recovery?.some(x => rec.includes(x))
   if (!step && !spare) { if (n === 1 || n === 8) await getStore().log({ who: u.email, what: 'Codice di verifica errato' }); throw new AuthError('Codice non corretto.') }
   await enter(u, cur => step ? (cur.lastStep ?? 0) < step ? { lastStep: step } : null : cur.recovery?.some(x => rec.includes(x)) ? { recovery: cur.recovery.filter(x => !rec.includes(x)) } : null)
@@ -161,6 +162,20 @@ export async function logout(who?: Who) {
   const close = <T extends { out?: [string, number][] }>(x: T): T => ({ ...x, out: [...(x.out ?? []).filter(o => o[1] > Date.now()).slice(-60), [who!.sid!, Date.now() + IDLE]] })
   if (who?.sid) await (who.guest ? getStore().updateLink(who.id, close) : getStore().updateUser(who.id, close))
   ;(await cookies()).set(COOKIE(), '', jar(0))
+}
+
+/* ---------- Passkey ---------- */
+const origine = (host: string) => `${local(host) ? 'http' : 'https'}://${host}`
+/** Una sfida vale una volta: chi copia una firma non la può ripetere. */
+const nuova = async (s: unknown) => await getStore().attempts(usata(String(s ?? '')), 10 * 6e4) === 1
+export async function passkeyStart(host: string) { if (setupProblem()) throw new AuthError(setupProblem()!, 503); return { sfida: sfida('login'), rp: dominio(host) } }
+/** Si entra senza scrivere nulla: chi sei lo dice la chiave. Il dispositivo ha già chiesto impronta, volto o PIN, quindi non serve il codice dal telefono. */
+export async function passkeyLogin(b: any, host: string) {
+  const s = getStore(), no = () => new AuthError('Passkey non riconosciuta. Entra con email e password.', 401)
+  if (await s.attempts(`pkl:${await ip()}`, 15 * 6e4) > 40) throw new AuthError('Troppi tentativi. Riprova tra 15 minuti.', 429)
+  const u = (await s.users()).find(x => x.keys?.some(k => k.id === b.id)), p = u?.keys?.find(k => k.id === b.id), n = p ? firma(b, p, host, origine(host)) : null
+  if (!u || !p || n === null || !(await nuova(b.sfida))) throw no()
+  await enter(u, cur => cur.keys?.some(k => k.id === p.id && k.n === p.n) ? { keys: cur.keys.map(k => k.id === p.id ? { ...k, n, last: Date.now() } : k) } : null)
 }
 
 /** Ingresso con un link temporaneo. Il codice arriva nel corpo della richiesta, mai nell'indirizzo: non resta nei log. */
@@ -178,9 +193,11 @@ export const publicLink = ({ hash: _h, sv: _s, out: _o, v: _v, byId: _b, ...l }:
 export const guestOrigin = (host: string) => { const h = process.env.CMS_GUEST_HOST || process.env.CMS_HOST || host; return `${prod() && !/^(localhost|127\.0\.0\.1|[\w.-]+\.localhost)(:\d+)?$/.test(h) ? 'https' : 'http'}://${h}${process.env.CMS_HOST ? '/' : '/studio'}` }
 
 /* ---------- Password dimenticata ---------- */
-const HALF = 30 * 6e4
+const HALF = 30 * 6e4, sito = () => getStore().draft().then(d => d.site.lang, () => 'it')
+/** Il dominio che l'hosting dichiara da sé, nelle sue variabili: non lo può cambiare chi fa la richiesta. */
+const suo = () => { const h = hosting() === 'vercel' ? process.env.VERCEL_PROJECT_PRODUCTION_URL : hosting() === 'netlify' ? (process.env.URL ?? '').replace(/^https?:\/\//, '') : ''; return h && /^[a-z\d.-]+$/i.test(h) ? h : '' }
 /** L'indirizzo dello studio da mettere nell'email. Mai quello scritto nella richiesta né quello del sito, che si possono cambiare: un link verso un altro dominio regalerebbe il codice. */
-const studioUrl = (host: string) => { const h = process.env.CMS_HOST, own = process.env.CMS_STUDIO_URL || ''; return h ? `${local(h) ? 'http' : 'https'}://${h}/` : /^https:\/\/[^\s?#]+$/.test(own) ? own : !prod() && local(host) ? `http://${host}/studio` : '' }
+const studioUrl = (host: string) => { const h = process.env.CMS_HOST, own = process.env.CMS_STUDIO_URL || ''; return h ? `${local(h) ? 'http' : 'https'}://${h}/` : /^https:\/\/[^\s?#]+$/.test(own) ? own : suo() ? `https://${suo()}/studio` : !prod() && local(host) ? `http://${host}/studio` : '' }
 /** Risponde sempre allo stesso modo e nello stesso tempo: da qui non si scopre chi ha un account. */
 export async function forgot(email: string, host: string) {
   if (setupProblem()) throw new AuthError(setupProblem()!, 503)
@@ -192,7 +209,7 @@ export async function forgot(email: string, host: string) {
     const u = many ? undefined : await byEmail(email); if (!u?.hash) return
     try {
       const code = token(32), done = await s.updateUser(u.id, cur => ({ ...cur, reset: { h: mac(code, 'reset'), exp: Date.now() + HALF } })); if (!done) return
-      await sendMail(u.email, 'Reimposta la password dello studio', [`Ciao ${u.name}, qualcuno ha chiesto di reimpostare la password del tuo account nello studio.`, 'Il link vale 30 minuti e una volta sola.', 'Se non sei stato tu, ignora questa email: la password resta quella di prima.'], { text: 'Scegli una nuova password', url: `${base}#nuova-password=${u.id}.${code}` })
+      await sendMail(u.email, 'Reimposta la password dello studio', [`Ciao ${u.name}, qualcuno ha chiesto di reimpostare la password del tuo account nello studio.`, 'Il link vale 30 minuti e una volta sola.', 'Se non sei stato tu, ignora questa email: la password resta quella di prima.'], { text: 'Scegli una nuova password', url: `${base}#nuova-password=${u.id}.${code}` }, await sito())
       await s.log({ who: u.email, what: 'Chiesto il recupero della password' })
     } catch (e: any) { console.error('[cms] email', e?.message ?? e); await s.log({ who: u.email, what: 'Email di recupero non inviata: controlla le variabili CMS_MAIL' }) }
   })
@@ -204,9 +221,9 @@ export async function resetPassword(link: string, next: string) {
   const i = link.indexOf('.'), id = link.slice(0, i), h = mac(link.slice(i + 1), 'reset'), u = i > 0 ? (await s.users()).find(x => x.id === id) : undefined, valid = (x?: User) => !!x?.reset && x.reset.exp > Date.now() && same(x.reset.h, h), old = () => new AuthError('Questo link è scaduto o è già stato usato. Chiedine uno nuovo.', 410)
   if (!valid(u)) throw old()
   const no = passwordProblem(next, u!.email); if (no) throw new AuthError(no, 422)
-  const hash = await hashPassword(next), done = await s.updateUser(id, cur => valid(cur) ? { ...cur, hash, sv: cur.sv + 1, out: [], reset: undefined } : null); if (!done) throw old()
-  await forgive(done.email, done.id); await s.log({ who: done.email, what: 'Password reimpostata via email' })
-  after(() => sendMail(done.email, 'La password dello studio è cambiata', [`Ciao ${done.name}, la password del tuo account è appena stata cambiata e tutte le sessioni aperte sono state chiuse.`, 'Se non sei stato tu, chiedi subito al titolare del sito di bloccare il tuo accesso.']).catch(e => console.error('[cms] email', e?.message ?? e)))
+  const hash = await hashPassword(next), done = await s.updateUser(id, cur => valid(cur) ? { ...cur, hash, sv: cur.sv + 1, out: [], reset: undefined, /* chi si riprende l'account non sa chi altro ci aveva messo una passkey */ keys: undefined } : null); if (!done) throw old()
+  await forgive(done.email, done.id); await s.log({ who: done.email, what: 'Password reimpostata via email' }); const lang = await sito()
+  after(() => sendMail(done.email, 'La password dello studio è cambiata', [`Ciao ${done.name}, la password del tuo account è appena stata cambiata e tutte le sessioni aperte sono state chiuse.`, 'Se non sei stato tu, chiedi subito al titolare del sito di bloccare il tuo accesso.'], undefined, lang).catch(e => console.error('[cms] email', e?.message ?? e)))
   return { email: done.email, twoFactor: !!done.totp }
 }
 
@@ -253,7 +270,20 @@ export async function account(u: User | undefined, action: string, b: any, host 
   }
   if (action === '2fa-off') { await confirm(u, String(b.current ?? '')); await revise(u, () => ({ totp: undefined, recovery: undefined, lastStep: undefined })); await s.log({ who: u.email, what: 'Verifica in due passaggi disattivata' }); return { ok: true } }
 
+  if (action === 'passkey-start') { await confirm(u, String(b.current ?? '')); if ((u.keys?.length ?? 0) >= 10) throw new AuthError('Hai già 10 passkey: togline una.', 422); return { sfida: sfida(`${u.id}:${u.sv}`), rp: dominio(host), user: Buffer.from(u.id).toString('base64url'), escludi: (u.keys ?? []).filter(k => k.rp === dominio(host)).map(k => k.id) } }
+  if (action === 'passkey-add') {
+    const p = registra(b, `${u.id}:${u.sv}`, host, origine(host)); if (!p || !(await nuova(b.sfida)) || (await s.users()).some(x => x.keys?.some(k => k.id === p.id))) throw new AuthError('Passkey non salvata. Riprova.', 422)
+    await revise(u, cur => ({ keys: [...(cur.keys ?? []).slice(0, 9), p] })); await s.log({ who: u.email, what: `Passkey aggiunta: ${p.name}` }); return { ok: true }
+  }
+  if (action === 'passkey-remove') { const p = u.keys?.find(k => k.id === b.id); await revise(u, cur => ({ keys: cur.keys?.filter(k => k.id !== b.id) })); if (p) await s.log({ who: u.email, what: `Passkey tolta: ${p.name}` }); return { ok: true } }
+
   if (u.role !== 'full') throw new AuthError('Le persone le gestisce un Admin.', 403)
+  if (action === 'mail-test') {
+    if (await s.attempts(`mt:${u.id}`, 36e5) > 8) throw new AuthError('Troppe richieste. Riprova tra un\'ora.', 429)
+    if (!studioUrl(host)) throw new AuthError('Manca CMS_STUDIO_URL: è l\'indirizzo dello studio da mettere nell\'email.', 409)
+    try { await sendMail(u.email, 'Prova di Patchwork', [`Ciao ${u.name}, se leggi questa email il recupero della password funziona.`], undefined, await sito()) } catch (e: any) { console.error('[cms] email', e?.message ?? e); throw new AuthError(/^(Il server|Il servizio|Nessun|Risposta|Indirizzo)/.test(e?.message) ? e.message : 'Non riesco a collegarmi al server di posta: controlla CMS_MAIL_HOST.', 502) }
+    return { ok: true }
+  }
   if (action === 'link-add') {
     const why = linksReady(); if (why) throw new AuthError(why === 'access' ? 'Lo studio è dietro Cloudflare Access: per i link serve CMS_GUEST_HOST (vedi CMS.md).' : 'Imposta CMS_SECRET, lunga almeno 32 caratteri.', 400)
     const hours = Number(b.hours), name = String(b.name ?? '').trim().slice(0, 80); if (!name) throw new AuthError('Scrivi per chi è il link.', 422)
@@ -287,7 +317,7 @@ export async function account(u: User | undefined, action: string, b: any, host 
   if (action === 'user-sessions') { await s.updateUser(t.id, cur => ({ ...cur, sv: cur.sv + 1, out: [] })); await s.log({ who: u.email, what: `Dispositivi disconnessi: ${t.email}` }); return { ok: true } }
   await confirm(u, String(b.current ?? ''))
   if (action === 'user-role') { const p = permessi(b); await s.updateUser(t.id, cur => ({ ...cur, ...p })); if (p.role !== 'full') await dropLinks(t.id); if (!p.publish) await dropPlans(t.id); await s.log({ who: u.email, what: `Permessi di ${t.email}: ${detto(p)}` }); return { ok: true } }
-  if (action === 'user-reset') { const temp = token(12), hash = await hashPassword(temp); await s.updateUser(t.id, cur => ({ ...cur, hash, sv: cur.sv + 1, totp: undefined, recovery: undefined, lastStep: undefined, out: [], reset: undefined })); await dropLinks(t.id); await s.log({ who: u.email, what: `Password reimpostata: ${t.email}` }); return { password: temp } }
+  if (action === 'user-reset') { const temp = token(12), hash = await hashPassword(temp); await s.updateUser(t.id, cur => ({ ...cur, hash, sv: cur.sv + 1, totp: undefined, recovery: undefined, lastStep: undefined, out: [], reset: undefined, keys: undefined })); await dropLinks(t.id); await s.log({ who: u.email, what: `Password reimpostata: ${t.email}` }); return { password: temp } }
   if (action === 'user-remove') { await s.deleteUser(t.id); await dropLinks(t.id); await dropPlans(t.id); await s.log({ who: u.email, what: `Utente rimosso: ${t.email}` }); return { ok: true } }
   throw new AuthError('Azione sconosciuta.', 404)
 }
