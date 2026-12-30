@@ -44,9 +44,9 @@ export function LeftPanel() {
   const { panel, doc } = useStudio()
   if (!panel || !doc) return null
   const W = { collections: Collections, languages: LanguagesPanel, access: Access, settings: Settings, stats: Stats, images: ImagesPanel }[panel as 'access']
-  if (W) return <Suspense fallback={<section className="left" aria-label={TITLES[panel]} />}><W /></Suspense>
+  if (W) return <Suspense key={panel} fallback={<section className="left" aria-label={TITLES[panel]} />}><W /></Suspense>
   const P = { assistant: Assistant, add: Add, pages: Pages, tree: Tree, components: Components, palette: Palette, type: Typography, grid: GridPanel, files: Files, contacts: Contacts, links: Links, seo: SeoPanel, check: CheckPanel, plugins: Plugins, history: History }[panel as 'add']
-  return <section className="left" aria-label={TITLES[panel]}><h2>{TITLES[panel]}</h2><div className="scroll"><Suspense><P /></Suspense></div></section>
+  return <section className="left" aria-label={TITLES[panel]}><h2>{TITLES[panel]}</h2><div className="scroll"><Suspense key={panel}><P /></Suspense></div></section>
 }
 
 function Add() {

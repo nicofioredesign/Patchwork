@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useSyncExternalStore, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { studio, useStudio } from './state.ts'
@@ -11,7 +11,9 @@ export const postoDestra = (el: HTMLElement | null) => { if (el !== posto) { pos
 export const usePosto = () => useSyncExternalStore(sub, () => posto)
 
 export function Destra({ id, titolo, sotto, chiudi, children }: { /** cambia scelta, riparte da capo */ id: string; titolo: ReactNode; sotto?: ReactNode; chiudi?: () => void; children: ReactNode }) {
-  const el = usePosto()
+  const el = usePosto(), { scelta, panel } = useStudio()
+  // la voce scelta non c'è più (annullata, tolta da un altro): la destra torna alla pagina invece di restare vuota
+  useEffect(() => () => { setTimeout(() => { if (scelta !== null && studio.s.scelta === scelta && studio.s.panel === panel && posto && !posto.childElementCount) studio.scegli(null) }) }, [scelta, panel])
   return el && createPortal(<><header className="sel-h"><strong>{titolo}</strong>{sotto && <small>{sotto}</small>}{chiudi && <button className="ic" aria-label="Chiudi il dettaglio" title="Chiudi" onClick={chiudi}><X size={14} /></button>}</header><div className="scroll" key={id}>{children}</div></>, el)
 }
 /** Una riga dell'elenco di sinistra. */
