@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { Activity, Copy, Eye, Link2, LogOut, PenLine, Plus, ShieldCheck, Trash2, UserRound, Users, type LucideIcon } from 'lucide-react'
+import { Activity, ChevronRight, Copy, Eye, KeyRound, Link2, LogOut, PenLine, Plus, ShieldCheck, Trash2, UserRound, Users, type LucideIcon } from 'lucide-react'
 import { renderSVG } from 'uqr'
 import type { GuestLink, Me } from './adapter.ts'
-import { Check } from './fields.tsx'
+import { Check, Row, Txt } from './fields.tsx'
 import { copy, until } from './common.ts'
 import { Destra } from './destra.tsx'
 import { studio, useStudio } from './state.ts'
@@ -13,34 +13,54 @@ export const ROLES = { full: ['Accesso completo', 'Design, contenuti, pubblicazi
 const when = (t: string | number) => new Date(t).toLocaleString('it-IT', { dateStyle: 'medium', timeStyle: 'short' })
 
 export function Access() {
-  const { role, scelta, sel } = useStudio(), tabs = TABS.filter(t => role === 'full' || !t[3]), tab = tabs.find(t => t[0] === scelta)?.[0] ?? tabs[0][0]
-  const P = { people: People, links: Links, me: Account, log: Log }[tab]
-  return <section className="settings coll" aria-label="Account e accessi"><nav><h2>Account e accessi</h2>{tabs.map(([t, l, I]) => <button key={t} aria-current={(t === tab && !sel) || undefined} onClick={() => studio.scegli(t)}><I size={15} /><span>{l}</span></button>)}</nav><Destra id={tab} titolo={tabs.find(t => t[0] === tab)![1]}>
-    {studio.api.demo && <div className="sec"><p className="help">Dati di esempio: nella demo puoi provare tutto, ma nessuno riceve davvero un accesso.</p></div>}<P /></Destra></section>
+  const { role, scelta, sel } = useStudio(), tabs = TABS.filter(t => role === 'full' || !t[3]), tab = tabs.find(t => t[0] === scelta)?.[0] ?? tabs[0][0], [chi, setChi] = useState<Chi>(null)
+  const P = { links: Links, me: Account, log: Log }[tab as 'links'], qui = tab === 'people' ? chi : null
+  return <section className="settings coll" aria-label="Account e accessi"><nav><h2>Account e accessi</h2>{tabs.map(([t, l, I]) => <button key={t} aria-current={(t === tab && !sel) || undefined} onClick={() => { setChi(null); studio.scegli(t) }}><I size={15} /><span>{l}</span></button>)}</nav><Destra id={tab} titolo={qui?.name ?? tabs.find(t => t[0] === tab)![1]} indietro={qui ? ['Persone', () => setChi(null)] : undefined}>
+    {studio.api.demo && <div className="sec"><p className="help">Dati di esempio: nella demo puoi provare tutto, ma nessuno riceve davvero un accesso.</p></div>}{tab === 'people' ? <People chi={chi} vai={setChi} /> : <P />}</Destra></section>
 }
 const Local = ({ what }: { what: string }) => <div className="sec form"><p>Stai lavorando in locale, senza password: {what}</p><p className="help">Per provarlo qui scrivi in <code>.env.local</code>:</p><pre>{'CMS_OWNER_EMAIL=tu@example.com\nCMS_PASSWORD=una password di almeno 12 caratteri'}</pre></div>
 const Face = ({ name }: { name: string }) => <i className="face" aria-hidden="true">{name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase()}</i>
 
 /* ---------- Persone ---------- */
-function People() {
-  const { me, access: ext } = useStudio(), access = ext || !!studio.api.demo, [list, setList] = useState<Me[] | null>(null), [add, setAdd] = useState(false), [n, setN] = useState({ email: '', name: '', role: 'content', current: '' }), [busy, go] = useBusy()
-  const [temp, setTemp] = useState<{ email: string; password: string } | null>(null), [act, setAct] = useState<{ id: string; what: 'user-reset' | 'user-remove' | 'user-role'; role?: string; pw: string } | null>(null)
-  const load = () => studio.api.users?.().then(setList, () => {})
+type Chi = { id: string; name: string } | null
+const NUOVA: Chi = { id: '+', name: 'Nuova persona' }
+type Atto = { what: 'user-reset' | 'user-remove' | 'user-role'; role?: string; pw: string }
+/** L'elenco degli account; cliccandone uno, la sua scheda. */
+function People({ chi, vai }: { chi: Chi; vai: (c: Chi) => void }) {
+  const { me, access: ext } = useStudio(), access = ext || !!studio.api.demo, [list, setList] = useState<Me[] | null>(null), [n, setN] = useState({ email: '', name: '', role: 'content', current: '' }), [busy, go] = useBusy(), [q, setQ] = useState('')
+  const [temp, setTemp] = useState<{ email: string; password: string } | null>(null), [act, setAct] = useState<Atto | null>(null), [log, setLog] = useState<{ at: string; who: string; what: string }[]>([])
+  const load = async () => { const l = await studio.api.users?.().catch(() => null); if (l) setList(l); return l ?? [] }
   useEffect(() => { if (me) load() }, [me])
+  useEffect(() => { setAct(null); if (chi && chi !== NUOVA) studio.api.log?.().then(setLog, () => {}) }, [chi?.id])
   if (!me) return <Local what="non ci sono ancora persone da gestire." />
-  const run = (id: string, what: string, extra = {}, pw = '') => go(async () => { const r = await studio.api.account!(what, { id, current: pw, ...extra }); if (r.password) setTemp({ email: list!.find(u => u.id === id)!.email, password: r.password }); setAct(null); await load() })
-  const ask = (a: NonNullable<typeof act>) => access ? run(a.id, a.what, { role: a.role }) : setAct(a)
+  if (chi === NUOVA) return <Form on={() => go(async () => { const email = n.email.trim().toLowerCase(), r = await studio.api.account!('user-add', n); if (r.password) setTemp({ email, password: r.password }); setN({ email: '', name: '', role: 'content', current: '' }); const u = (await load()).find(x => x.email === email); vai(u ?? null) })}>
+    <label><span className="lab">Nome</span><input autoFocus value={n.name} onChange={e => setN({ ...n, name: e.target.value })} /></label><label><span className="lab">Email</span><input type="email" required value={n.email} onChange={e => setN({ ...n, email: e.target.value })} /></label>
+    <div><span className="lab">Cosa può fare</span><Roles value={n.role} on={role => setN({ ...n, role })} from={['full', 'content', 'view']} /></div>
+    {access ? !studio.api.demo && <p className="help">Aggiungi la stessa email anche nella regola di Cloudflare Access: lì si decide chi arriva alla porta, qui cosa può fare.</p> : <Pw label="La tua password, per conferma" v={n.current} set={current => setN({ ...n, current })} />}<div className="btns"><button type="button" className="btn" onClick={() => vai(null)}>Annulla</button><button className="btn pri" disabled={busy}>Aggiungi</button></div><p className="help">Per qualcuno che entra una volta sola, o per poco, usa un link temporaneo.</p></Form>
+  const u = chi && list?.find(x => x.id === chi.id)
+  if (u) {
+    const io = u.id === me.id, fixed = u.owner || io, suoi = log.filter(e => e.who === u.email).slice(0, 6)
+    const run = (a: Atto) => go(async () => { const r = await studio.api.account!(a.what, { id: u.id, current: a.pw, ...(a.role ? { role: a.role } : {}) }); setAct(null); if (a.what === 'user-remove') { studio.toast(`${u.name} non può più entrare.`); vai(null) } else if (r.password) setTemp({ email: u.email, password: r.password }); else studio.toast('Permessi cambiati.'); await load() })
+    const conferma = (what: Atto['what'], testo: string, si: string) => act?.what === what && <form className="ask" onSubmit={e => { e.preventDefault(); run(act) }}><p>{testo}</p>{!access && <Pw label="La tua password, per conferma" v={act.pw} set={pw => setAct({ ...act, pw })} />}<div className="btns"><button type="button" className="btn" onClick={() => setAct(null)}>Annulla</button><button className="btn pri" disabled={busy}>{si}</button></div></form>
+    return <>
+      {temp?.email === u.email && <div className="sec form"><p className="ok">Password provvisoria</p><div className="made"><input readOnly aria-label="Password provvisoria" value={temp.password} onFocus={e => e.currentTarget.select()} /><button className="btn pri" onClick={() => copy(temp.password)}><Copy size={13} />Copia</button></div><p className="help">Mandagliela su un canale diverso dall&apos;email e chiedigli di cambiarla al primo accesso. Non la vedrai più.</p><div className="btns"><button className="btn" onClick={() => setTemp(null)}>Fatto</button></div></div>}
+      <div className="sec form"><div className="pers-h"><Face name={u.name} /><div><strong>{u.email}</strong><small>{u.lastLogin ? `Ultimo accesso ${when(u.lastLogin)}` : 'Non è ancora entrato'}</small></div></div>
+        {(!u.owner || io) && <Row label="Nome" stack><Txt label="Nome della persona" commit value={u.name} onChange={v => { const name = v.trim(); if (name && name !== u.name) go(async () => { await studio.api.account!('user-name', { id: u.id, name }); if (io) studio.set({ me: { ...me, name } }); vai({ id: u.id, name }); await load() }) }} /></Row>}</div>
+      <div className="sec form"><h3>Cosa può fare</h3>{fixed ? <p className="help">{u.owner ? 'È il titolare: ha sempre l\'accesso completo.' : `${ROLES[u.role][0]}. I tuoi permessi li cambia un'altra persona con accesso completo.`}</p> : <><Roles value={act?.what === 'user-role' ? act.role! : u.role} on={role => role === u.role ? setAct(null) : setAct({ what: 'user-role', role, pw: '' })} from={['full', 'content', 'view']} />{conferma('user-role', `${u.name} passa a "${ROLES[(act?.role ?? 'content') as 'full'][0]}"?`, 'Cambia')}</>}</div>
+      {io ? <div className="sec"><div className="btns"><button className="btn" onClick={() => { vai(null); studio.scegli('me') }}><ShieldCheck size={13} />Password e verifica in due passaggi</button></div></div>
+        : !access && <div className="sec form"><h3>Sicurezza<em className={`tag ${u.twoFactor ? '' : 'vuoto'}`}>{u.twoFactor ? '2 passaggi attivi' : 'senza 2 passaggi'}</em></h3>{fixed ? <p className="help">Password e dispositivi li gestisce il titolare.</p> : <>
+          <div className="btns"><button className="btn" disabled={busy} onClick={() => go(async () => { await studio.api.account!('user-sessions', { id: u.id }); studio.toast(`${u.name} è fuori da tutti i dispositivi. Può rientrare con la sua password.`) })}><LogOut size={13} />Disconnetti i dispositivi</button><button className="btn" onClick={() => setAct({ what: 'user-reset', pw: '' })}><KeyRound size={13} />Nuova password</button></div>
+          {conferma('user-reset', `Nuova password per ${u.name}? Verrà disconnesso, e la verifica in due passaggi riparte da capo.`, 'Crea password')}</>}</div>}
+      {suoi.length > 0 && <div className="sec"><h3>Ultime attività</h3><ul className="atti">{suoi.map((e, i) => <li key={i}>{e.what}<small>{when(e.at)}</small></li>)}</ul></div>}
+      {!fixed && <div className="sec form">{act?.what === 'user-remove' ? conferma('user-remove', `Togliere l'accesso a ${u.name}? Esce subito da tutti i dispositivi, e i suoi link temporanei si spengono.`, 'Togli l\'accesso') : <div className="btns"><button className="btn" onClick={() => setAct({ what: 'user-remove', pw: '' })}><Trash2 size={13} />Togli l&apos;accesso</button></div>}</div>}
+    </>
+  }
+  const w = q.trim().toLowerCase(), l = list?.filter(x => !w || `${x.name} ${x.email}`.toLowerCase().includes(w)) ?? []
   return <>
-    {temp && <div className="sec form"><p className="ok">Password provvisoria per {temp.email}</p><pre>{temp.password}</pre><p className="help">Mandagliela su un canale diverso dall'email e chiedigli di cambiarla al primo accesso. Non la vedrai più.</p><div className="btns"><button className="btn" onClick={() => copy(temp.password)}><Copy size={13} />Copia</button><button className="btn" onClick={() => setTemp(null)}>Fatto</button></div></div>}
-    <div className="people">{list?.map(u => { const fixed = u.owner || u.id === me.id; return <div key={u.id} className="person"><Face name={u.name} /><div className="grow2"><strong>{u.name}{u.id === me.id && <small> tu</small>}</strong><small>{u.email}</small><small>{u.lastLogin ? `Ultimo accesso ${when(u.lastLogin)}` : 'Non è ancora entrato'}{!access && (u.twoFactor ? ', 2 passaggi attivi' : ', senza 2 passaggi')}</small></div>
-      {fixed ? <span className="tag">{u.owner ? 'Titolare' : ROLES[u.role][0]}</span> : <select aria-label={`Permessi di ${u.name}`} value={u.role} onChange={e => ask({ id: u.id, what: 'user-role', role: e.target.value, pw: '' })}>{Object.entries(ROLES).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select>}
-      {!fixed && <div className="btns">{!access && <button className="mini" onClick={() => ask({ id: u.id, what: 'user-reset', pw: '' })}>Nuova password</button>}<button className="ic" title="Togli l'accesso" aria-label={`Togli l'accesso a ${u.name}`} onClick={() => setAct({ id: u.id, what: 'user-remove', pw: '' })}><Trash2 size={14} /></button></div>}
-      {act?.id === u.id && <form className="ask" onSubmit={e => { e.preventDefault(); run(u.id, act.what, { role: act.role }, act.pw) }}><p>{{ 'user-remove': `Togliere l'accesso a ${u.name}? Esce subito da tutti i dispositivi.`, 'user-reset': `Nuova password per ${u.name}? Verrà disconnesso.`, 'user-role': `${u.name} passa a "${ROLES[(act.role ?? 'content') as 'full'][0]}"?` }[act.what]}</p>{!access && <Pw label="La tua password, per conferma" v={act.pw} set={pw => setAct({ ...act, pw })} />}<div className="btns"><button type="button" className="btn" onClick={() => setAct(null)}>Annulla</button><button className="btn pri" disabled={busy}>Conferma</button></div></form>}</div> })}</div>
-    {!add ? <div className="sec"><div className="btns"><button className="btn pri" onClick={() => setAdd(true)}><Plus size={13} />Aggiungi persona</button></div><p className="help">Per qualcuno che entra una volta sola, o per poco, usa un link temporaneo.</p></div>
-      : <Form on={() => go(async () => { const r = await studio.api.account!('user-add', n); if (r.password) setTemp({ email: n.email, password: r.password }); setN({ email: '', name: '', role: 'content', current: '' }); setAdd(false); await load() })}><h3>Aggiungi persona</h3>
-        <label><span className="lab">Nome</span><input autoFocus value={n.name} onChange={e => setN({ ...n, name: e.target.value })} /></label><label><span className="lab">Email</span><input type="email" required value={n.email} onChange={e => setN({ ...n, email: e.target.value })} /></label>
-        <Roles value={n.role} on={role => setN({ ...n, role })} from={['full', 'content', 'view']} />
-        {access ? !studio.api.demo && <p className="help">Aggiungi la stessa email anche nella regola di Cloudflare Access: lì si decide chi arriva alla porta, qui cosa può fare.</p> : <Pw label="La tua password, per conferma" v={n.current} set={current => setN({ ...n, current })} />}<div className="btns"><button type="button" className="btn" onClick={() => setAdd(false)}>Annulla</button><button className="btn pri" disabled={busy}>Aggiungi</button></div></Form>}
+    <h3 className="pgs-h">{!list ? 'Leggo gli account…' : list.length === 1 ? '1 account' : `${list.length} account`}<button className="ic" title="Aggiungi persona" aria-label="Aggiungi persona" onClick={() => vai(NUOVA)}><Plus size={14} /></button></h3>
+    {list && list.length > 6 && <div className="sec"><input type="search" placeholder="Nome o email" aria-label="Cerca una persona" value={q} onChange={e => setQ(e.target.value)} /></div>}
+    <div className="pers">{l.map(x => <button key={x.id} onClick={() => vai(x)}><Face name={x.name} /><span><strong>{x.name}{x.id === me.id && <small> tu</small>}</strong><small>{x.email}</small><small>{x.lastLogin ? `Ultimo accesso ${when(x.lastLogin)}` : 'Non è ancora entrato'}</small></span><em className="tag">{x.owner ? 'Titolare' : ROLES[x.role][0]}</em><ChevronRight size={14} /></button>)}</div>
+    {list && !l.length && <div className="sec"><p className="help">Nessuno con questo nome.</p></div>}
   </>
 }
 const Roles = ({ value, on, from }: { value: string; on: (r: string) => void; from: (keyof typeof ROLES)[] }) => <div className="roles" role="radiogroup" aria-label="Cosa può fare">{from.map(r => { const I = r === 'view' ? Eye : r === 'content' ? PenLine : ShieldCheck; return <button type="button" key={r} role="radio" aria-checked={value === r} onClick={() => on(r)}><I size={16} /><span><strong>{ROLES[r][0]}</strong><small>{ROLES[r][1]}</small></span></button> })}</div>

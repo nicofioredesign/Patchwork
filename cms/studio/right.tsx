@@ -20,13 +20,12 @@ import { MotionTab } from './motion.tsx'
 import { PartPick } from './parts.tsx'
 import { panelOf, Tabs } from './keys.tsx'
 import { postoDestra } from './destra.tsx'
-import { IN_DUE, studio, useStudio } from './state.ts'
+import { LARGHI, studio, useStudio } from './state.ts'
 import { fonti, scelta } from './vicine.ts'
 
 const Qui = lazy(() => import('./qui.tsx').then(m => ({ default: m.QuiVoci })))
 const Collezione = lazy(() => import('./qui.tsx').then(m => ({ default: m.Collezione })))
 const PaginaQui = lazy(() => import('./pagina.tsx').then(m => ({ default: m.PaginaQui })))
-const FileInspector = lazy(() => import('./files.tsx').then(m => ({ default: m.FileInspector })))
 const NOMI = { content: 'Contenuto', style: 'Stile', motion: 'Interazioni' }
 const Schede = ({ list, tab }: { list: (keyof typeof NOMI)[]; tab: keyof typeof NOMI }) => <Tabs id="prop" label="Proprietà" value={tab} onChange={tab => studio.set({ tab })} list={list.map(t => [t, NOMI[t]] as const)} />
 export function Inspector() {
@@ -34,8 +33,9 @@ export function Inspector() {
   // in Contenuto si va dritti al campo della parte scelta
   useEffect(() => { if (s.tab === 'content') document.querySelector('.right [data-cur]')?.scrollIntoView({ block: 'nearest' }) }, [s.sel, s.inner, s.path, s.tab])
   // la voce scelta a sinistra ha qui il suo dettaglio: lo riempie il pannello stesso
-  if (studio.aDestra && s.panel !== 'collections') return <aside key="det" className="right det" aria-label="Dettaglio" data-largo={(s.panel && IN_DUE.includes(s.panel)) || undefined} ref={postoDestra} />
-  if (s.panel === 'files' && s.files?.some(id => s.doc!.assets.some(a => a.id === id))) return <Suspense fallback={<aside className="right" />}><FileInspector /></Suspense>
+  if (studio.aDestra && s.panel !== 'collections') return <aside key="det" className="right det" aria-label="Dettaglio" data-largo={(s.panel && LARGHI.includes(s.panel)) || undefined} ref={postoDestra} />
+  // la tabella delle immagini prende tutto lo spazio, finché non ne apri una
+  if (s.panel === 'images') return null
   if (s.role === 'view') return <aside className="right"><div className="empty"><p>Stai guardando la bozza.</p><p>Con questo accesso non puoi cambiare nulla.</p></div></aside>
   // la pagina mostra dei progetti: senza niente di scelto si vede l'elenco, con un loro testo o una loro foto scelta quel progetto
   const pagina = studio.page, ref = studio.itemRef(), presa = scelta(s.doc!, s.schema, s.sel, s.path, ref), l = pagina && !s.locale && s.mode === 'edit' ? fonti(s.doc!, s.schema, pagina, s.ordine, ref) : [], libera = !hit || (!s.path && !!studio.block(hit.node.type)?.intero)

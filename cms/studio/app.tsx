@@ -18,7 +18,7 @@ import { pageOptions } from '../core/pages.ts'
 import { LeftPanel, TITLES } from './left.tsx'
 import { Inspector } from './right.tsx'
 import { DEVICES, vaiSu } from './common.ts'
-import { peerColor, studio, useStudio, type S, type Panel } from './state.ts'
+import { ACCANTO, peerColor, studio, useStudio, type S, type Panel } from './state.ts'
 
 const HeatBar = lazy(() => import('./stats.tsx').then(m => ({ default: m.HeatBar })))
 const Publish = lazy(() => import('./publish.tsx').then(m => ({ default: m.Publish })))
@@ -56,7 +56,7 @@ export function App() {
   const fonts = fontsCss(s.doc)
   const doppi = doppioni(s.doc.type).length
   const play = s.mode === 'play' || !!s.compare || !!s.heat, rail = RAIL.filter(r => s.role === 'view' ? r?.[0] === 'pages' : (!s.lock || (r && SAFE.includes(r[0]))) && (!r || shown(s.doc!, r[0]) || (r[0] === 'collections' && allowed(s.doc!, 'collections') && elenchi(s.doc!, s.schema).length > 0)) && !(r?.[0] === 'stats' && (s.guest || !studio.api.stats))).filter((r, i, l) => r || (i > 0 && l[i - 1] && l.slice(i).some(Boolean)))
-  return <div className="app" data-play={play || undefined} data-cmp={s.compare || s.heat ? '' : undefined} data-bar={s.canvas.bar}>
+  return <div className="app" data-play={play || undefined} data-cmp={s.compare || s.heat ? '' : undefined} data-bar={s.canvas.bar} data-accanto={(!play && s.panel && ACCANTO.includes(s.panel)) || undefined}>
     <style>{fonts}</style>{(s.doc.fonts ?? []).filter(f => !f.faces?.length).map(f => <link key={f.id} rel="stylesheet" href={fontLink(f)} />)}
     <Top />
     {!play && <nav className="rail" aria-label="Pannelli">{rail.map((r, i) => { if (!r) return <hr key={i} />; const [p, I] = r; return <button key={p} aria-pressed={s.panel === p} aria-label={TITLES[p]} data-tip={p === 'type' && doppi ? `${TITLES[p]}: ${doppi} da unificare` : TITLES[p]} data-n={p === 'type' && doppi ? doppi : undefined} onClick={() => studio.set({ panel: s.panel === p ? null : p })}><I size={18} strokeWidth={1.6} /></button> })}{!s.lock && s.role === 'full' && MODULES.some(m => !shown(s.doc!, m.id)) && <button aria-label="Aggiungi strumenti" data-tip="Aggiungi strumenti" onClick={() => openSettings('modules')}><Blocks size={18} strokeWidth={1.6} /></button>}<span className="push" /><button aria-label={studio.light ? 'Passa al tema scuro' : 'Passa al tema chiaro'} data-tip={studio.light ? 'Tema scuro' : 'Tema chiaro'} onClick={() => studio.setTheme(studio.light ? 'dark' : 'light')}>{studio.light ? <Moon size={18} strokeWidth={1.6} /> : <Sun size={18} strokeWidth={1.6} />}</button>{BOTTOM.filter(([p]) => s.role !== 'view' && !(p === 'access' && s.guest)).map(([p, I]) => <button key={p} aria-pressed={s.panel === p} aria-label={TITLES[p]} data-tip={TITLES[p]} onClick={() => studio.set({ panel: s.panel === p ? null : p })}><I size={18} strokeWidth={1.6} /></button>)}{s.guest && !studio.api.asGuest && studio.api.logout && <button aria-label="Esci dal link temporaneo" data-tip="Esci dal link temporaneo" onClick={async () => { await studio.flush(); await studio.api.logout!(); location.reload() }}><LogOut size={18} strokeWidth={1.6} /></button>}</nav>}
@@ -117,7 +117,7 @@ function Canvas() {
   const inner = <iframe ref={el => { studio.frame = el }} title="Pagina" src={studio.api.previewUrl} style={{ width: w, height: h || tall / z, transform: `scale(${z})`, filter: v.vision === 'blur' ? 'blur(3px)' : matrix(v.vision) ? 'url(#cms-vision)' : undefined }} />
   const bar = (size: number) => ({ width: w, height: size, transform: `scale(${z})` }), site = s.doc!.site.url.replace(/^https?:\/\/|\/$/g, ''), phone = dev?.kind === 'mobile' && dev.bottom > 40
   const trail = []; for (let n = hit; n; n = n.parent ? find(s.doc!, n.parent.id) : null) trail.unshift(n.node)
-  return <main className="canvas"><div className="stage" ref={box} data-d={full ? 'base' : dev ? 'vero' : v.width ? 'libero' : s.device} data-free={v.scale !== null || undefined}><VisionFilter v={v.vision} />
+  return <main className="canvas" onClick={() => { if (s.panel && ACCANTO.includes(s.panel) && s.mode === 'edit') studio.set({ panel: null }) }} title={s.panel && ACCANTO.includes(s.panel) && s.mode === 'edit' ? 'Clicca per tornare alla pagina' : undefined}><div className="stage" ref={box} data-d={full ? 'base' : dev ? 'vero' : v.width ? 'libero' : s.device} data-free={v.scale !== null || undefined}><VisionFilter v={v.vision} />
     {/* la struttura resta la stessa con o senza cornice: spostare l'iframe lo ricaricherebbe */}
     <div className={dev ? 'dev-f' : undefined} style={dev ? { ['--r' as string]: `${dev.kind === 'desktop' ? 14 : dev.kind === 'tablet' ? 22 : 40}px`, ['--b' as string]: `${dev.rim}px` } : { width: w * z, height: h ? h * z : tall }}><div className={dev ? 'dev-s' : undefined} style={dev ? { width: w * z, height: dev.h * z } : undefined}>
       <div className="dev-t" style={{ height: (dev?.top ?? 0) * z }} aria-hidden="true">{!!dev?.top && <div style={bar(dev.top)}>{!phone && <span>{site}</span>}</div>}</div>

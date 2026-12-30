@@ -29,7 +29,11 @@ export type Panel = 'add' | 'pages' | 'tree' | 'components' | 'palette' | 'type'
 /** Pannelli che a sinistra hanno solo le voci: aprendoli, a destra c'è già la prima. */
 export const IN_DUE: Panel[] = ['collections', 'settings', 'access', 'languages']
 /** Questi hanno sempre qualcosa da mostrare a destra, anche prima di scegliere. */
-export const SEMPRE: Panel[] = ['settings', 'access', 'languages', 'seo', 'images']
+export const SEMPRE: Panel[] = ['settings', 'access', 'languages', 'seo', 'files']
+/** Il dettaglio sta accanto alle voci, e la pagina dietro si sfoca: qui non si lavora su quella. */
+export const ACCANTO: Panel[] = ['settings', 'access', 'stats']
+/** Colonna di destra più larga. */
+export const LARGHI: Panel[] = [...IN_DUE, 'files']
 export type { Device }
 export type Theme = 'auto' | 'light' | 'dark'
 const dark = matchMedia('(prefers-color-scheme: dark)')
@@ -100,7 +104,7 @@ export class Studio {
   get = () => this.s
   set(p: Partial<S>) {
     // i pannelli in due colonne aprono anche la destra, che sugli schermi stretti si richiude uscendo
-    if (p.panel !== undefined && p.panel !== this.s.panel) { const due = p.panel && IN_DUE.includes(p.panel); p = { scelta: null, ...(due ? { sel: null, inspector: true } : { ...(p.panel && SEMPRE.includes(p.panel) ? { sel: null } : {}), ...(innerWidth < 1100 && this.aDestra ? { inspector: false } : {}) }), ...p } }
+    if (p.panel !== undefined && p.panel !== this.s.panel) { const due = p.panel && IN_DUE.includes(p.panel); p = { scelta: null, ...(due ? { sel: null, inspector: true } : { ...(p.panel && (SEMPRE.includes(p.panel) || p.panel === 'images') ? { sel: null, ...(innerWidth < 1100 ? {} : { inspector: true }) } : {}), ...(innerWidth < 1100 && this.aDestra ? { inspector: false } : {}) }), ...p } }
     // un clic nella pagina porta a destra l'elemento cliccato
     if (p.sel && !('scelta' in p)) p = { ...p, scelta: null }
     if ('sel' in p && !('inner' in p)) p = { ...p, inner: null, path: null, computed: null }

@@ -200,6 +200,7 @@ Serve `withCms()` in `next.config.ts` (lo aggiunge l'installer). Usa solo rewrit
 - **Server tuo**: il limite dei tentativi legge l'ultimo indirizzo di `X-Forwarded-For`, quello scritto dal tuo proxy. Se il proxy usa un'altra intestazione, indicala in `CMS_IP_HEADER`.
 - I file si controllano dal contenuto, non dal nome. Gli SVG con codice vengono rifiutati, e gli altri serviti in modo che non possano eseguire nulla.
 - Tabelle Supabase senza policy: dal browser non si legge niente, passa tutto dal server.
+- In Account e accessi, **Persone** elenca gli account: clicca il nome per cambiare nome e permessi, disconnettere i suoi dispositivi, dargli una nuova password, vedere cosa ha fatto o togliergli l'accesso.
 - In Account e accessi, Attività trovi il registro di accessi, link, pubblicazioni e persone.
 - Il blocco Codice inserisce HTML vero nel sito: lo può usare solo chi ha accesso completo. Incolla solo codice di cui ti fidi.
 
@@ -338,17 +339,18 @@ Non serve configurare nulla: lo studio chiede al server cosa è cambiato, senza 
 
 Cartelle e sottocartelle, senza limiti di livelli. Spostare un file non cambia il suo indirizzo, quindi nessuna pagina si rompe.
 
+- **A sinistra le cartelle, a destra i file.** Clicca una cartella e a destra vedi solo i suoi file, sottocartelle comprese. Clicca un file per i dettagli; la freccia in alto torna all'elenco.
 - **Trascina** i file sulle cartelle, una cartella dentro un'altra, o i file dal computer direttamente su una cartella.
-- **Più file insieme**: spunta quelli che vuoi, o ⇧ clic per un intervallo. A destra li sposti o li togli; quelli usati nelle pagine restano.
-- **Cerca** in tutta la libreria, filtra per tipo o per **Non usati**, passa da griglia a elenco.
-- **A destra** i dettagli del file scelto: punto focale, nome, cartella, testo alternativo (vedi sotto).
+- **Più file insieme**: spunta quelli che vuoi, o ⇧ clic per un intervallo. Sopra l'elenco compaiono Sposta in e Togli; quelli usati nelle pagine restano.
+- **Cerca** nella cartella aperta, o in tutta la libreria da Tutti i file, filtra per tipo o per **Non usati**, passa da griglia a elenco.
+- **Nei dettagli**: punto focale, nome, cartella, testo alternativo (vedi sotto).
 - L'importazione di un sito porta qui le foto di `public/`, con le stesse cartelle.
 - Via MCP: `move_files` (crea da solo le cartelle che mancano), `move_folder`, `delete` con `folder`.
 
 **Che foto ci vuole.** Scegliendo un'immagine nella pagina, nella scheda Contenuto trovi formato e pixel consigliati per quel posto, misurati dalla pagina sul dispositivo aperto, e come sta la foto che c'è: perfetta, sfocata, tagliata e di quanto. È un consiglio: si carica qualsiasi file.
 
 ## Testi alternativi delle immagini
-**Immagini**, sotto File, mostra tutte le foto del sito con il loro testo alternativo, le misure, il peso e le pagine in cui compaiono.
+**Immagini**, sotto File, è una tabella larga accanto alla barra: una riga per foto, con testo alternativo, misure, peso e dove compare. In alto le schede (senza testo, da rileggere, non usate…), la ricerca e + per caricare. Clicca una riga e i dettagli si aprono a destra; con le caselle lavori su più foto insieme.
 
 - Il testo si scrive **una volta sola**, sul file, e vale ovunque compaia la foto, anche nelle parti disegnate dal codice importato. Dentro un elemento puoi scriverne uno solo per quel posto.
 - La stessa foto in più misure (`foto-512.webp`, `foto@2x.png`) conta come una. Le anteprime sfocate (`foto-blur.webp`) restano fuori.

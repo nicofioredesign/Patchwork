@@ -224,7 +224,7 @@ export async function account(u: User | undefined, action: string, b: any, host 
   const s = getStore()
   if (!u) throw new AuthError('In locale, senza password, non ci sono utenti da gestire.', 400)
   if (accessOn() && !/^(user|link)-/.test(action)) throw new AuthError('Password e verifica in due passaggi si gestiscono in Cloudflare Access.', 400)
-  if (accessOn() && action === 'user-reset') throw new AuthError('Con Cloudflare Access non ci sono password da reimpostare.', 400)
+  if (accessOn() && ['user-reset', 'user-sessions'].includes(action)) throw new AuthError('Password e dispositivi si gestiscono in Cloudflare Access.', 400)
   if (action === 'password') {
     await confirm(u, String(b.current ?? ''))
     const no = passwordProblem(String(b.next ?? ''), u.email); if (no) throw new AuthError(no, 422)
@@ -270,7 +270,15 @@ export async function account(u: User | undefined, action: string, b: any, host 
     await s.log({ who: u.email, what: `Utente aggiunto: ${email}` }); return temp ? { password: temp } : { ok: true }
   }
   const t = users.find(x => x.id === b.id)
+  // il nome non dà permessi: basta la sessione. Il proprio lo cambia chiunque abbia l'accesso completo, quello del titolare solo lui
+  if (action === 'user-name') {
+    const name = String(b.name ?? '').replace(/\p{Cc}/gu, ' ').trim().slice(0, 80); if (!name) throw new AuthError('Scrivi un nome.', 422)
+    if (!t || (isOwner(t) && t.id !== u.id)) throw new AuthError('Questo utente non si può modificare da qui.', 422)
+    await s.updateUser(t.id, cur => ({ ...cur, name })); await s.log({ who: u.email, what: `Nome di ${t.email}: ${name}` }); return { ok: true }
+  }
   if (!t || isOwner(t) || t.id === u.id) throw new AuthError('Questo utente non si può modificare da qui.', 422)
+  // chiudere i dispositivi di un altro toglie e non dà niente: per un telefono perso conta la fretta
+  if (action === 'user-sessions') { await s.updateUser(t.id, cur => ({ ...cur, sv: cur.sv + 1, out: [] })); await s.log({ who: u.email, what: `Dispositivi disconnessi: ${t.email}` }); return { ok: true } }
   await confirm(u, String(b.current ?? ''))
   if (action === 'user-role') { const role = asRole(b.role); await s.updateUser(t.id, cur => ({ ...cur, role })); if (role !== 'full') await dropLinks(t.id); if (role === 'view') await dropPlans(t.id); await s.log({ who: u.email, what: `Permessi di ${t.email}: ${{ full: 'accesso completo', content: 'solo contenuti', view: 'sola visione' }[role]}` }); return { ok: true } }
   if (action === 'user-reset') { const temp = token(12), hash = await hashPassword(temp); await s.updateUser(t.id, cur => ({ ...cur, hash, sv: cur.sv + 1, totp: undefined, recovery: undefined, lastStep: undefined, out: [], reset: undefined })); await dropLinks(t.id); await s.log({ who: u.email, what: `Password reimpostata: ${t.email}` }); return { password: temp } }

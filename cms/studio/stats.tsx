@@ -5,6 +5,7 @@ import { attention, counting, DEV, forms, goalCount, keyName, outName, pageName,
 import { Bars, Calendar, Card, Cols, dayName, Flow, Funnel, Grid, n0, n1, None, pc, Reach, Scale, Spark, Split, time, Trend } from './charts.tsx'
 import { find, roots, uid, walk } from '../core/ops.ts'
 import { Check, Row, Sel, Txt } from './fields.tsx'
+import { example } from './esempio.ts'
 import { openSettings } from './common.ts'
 import { studio, useStudio } from './state.ts'
 
@@ -24,21 +25,21 @@ type View = (typeof VIEWS)[number][0]; let last: View = 'all'
 const TINT = { m: 1, d: 2, t: 3 } as const, DEVS = ['m', 'd', 't'] as const
 
 export function Stats() {
-  const { role, span, lock, doc } = useStudio(), [at, setView] = useState<View>(last), view = lock && at === 'setup' ? 'all' : at, { r, err, again } = useReport(), full = role === 'full', go = (v: View) => { last = v; setView(v); if (v === 'client' && span.dev) put({ dev: '' }) }, s = doc!.site.stats
+  const { role, span, lock, doc, schema } = useStudio(), [at, setView] = useState<View>(last), view = lock && at === 'setup' ? 'all' : at, { r, err, again } = useReport(), full = role === 'full', go = (v: View) => { last = v; setView(v); if (v === 'client' && span.dev) put({ dev: '' }) }, s = doc!.site.stats
   const put = (p: Partial<typeof span>) => studio.set({ span: { ...span, ...p } })
   const days = <Sel label="Periodo" value={String(span.days)} onChange={v => put({ days: +v })} options={DAYS.map(([v, label]) => ({ value: String(v), label }))} />
   const body = err ? <div className="empty"><p>{err}</p><button className="btn" onClick={again}>Riprova</button></div> : !r ? <div className="empty"><p role="status">Leggo i numeri…</p></div>
     : r.sql ? <div className="empty"><p>Su Supabase mancano le tabelle delle statistiche.</p><p className="help">Apri SQL Editor nel progetto e rilancia il file <code>cms/supabase.sql</code>. Quello che c'è già non si tocca.</p><button className="btn" onClick={again}>Ho fatto, riprova</button></div> : null
   const demo = studio.api.demo && <p className="stat-x">Dati di esempio</p>
   if (!full || r?.brief) return <section className="settings stat" data-one aria-label="Dashboard"><div className="scroll"><div className="coll-h"><h3 className="big">Dashboard</h3><div className="stat-f">{days}</div></div>{demo}{body ?? <ForClient b={r!.brief!} />}</div></section>
-  // mai decise: prima si spiega e si chiede, poi si conta
-  if (s?.base === undefined && !s?.detail) return <section className="settings stat" data-one aria-label="Dashboard"><div className="scroll"><div className="coll-h"><h3 className="big">Dashboard</h3></div><Start /></div></section>
+  // mai decise: non si conta niente finché una persona non sceglie. Intanto, come nei periodi vuoti, si vede com'è fatta con numeri di esempio
+  const never = s?.base === undefined && !s?.detail, shows = ['all', 'pages', 'clicks', 'forms'].includes(view), finto = shows && (never || (!body && !sum(r!.now!.rows, 'view')))
   const P = { all: Overview, pages: Pages, clicks: Clicks, forms: Forms, goals: Goals, map: Maps, client: AsClient }[view as 'all']
   return <section className="settings coll stat" aria-label="Dashboard"><nav><h2>Dashboard</h2>{VIEWS.filter(v => !lock || v[0] !== 'setup').map(([v, l, I]) => <button key={v} aria-current={v === view || undefined} onClick={() => go(v)}><I size={15} /><span>{l}</span></button>)}</nav>
     <div className="scroll"><div className="coll-h"><h3 className="big">{VIEWS.find(v => v[0] === view)![1]}</h3>
       {view !== 'setup' && <div className="stat-f">{days}{view !== 'client' && <Sel label="Dispositivo" value={span.dev} onChange={dev => put({ dev: dev as Dev | '' })} options={[{ value: '', label: 'Tutti i dispositivi' }, ...Object.entries(DEV).map(([value, label]) => ({ value, label }))]} />}{view !== 'client' && <button className="btn" aria-pressed={span.vs} title="Confronta con il periodo prima, lungo uguale" onClick={() => put({ vs: !span.vs })}>Confronto</button>}<button className="ic" aria-label="Aggiorna i numeri" title="Aggiorna" onClick={again}><RefreshCw size={14} /></button></div>}</div>
       {demo}
-      {view === 'setup' ? <Setup /> : body ?? (!sum(r!.now!.rows, 'view') && !['goals', 'map', 'client'].includes(view) ? <Nothing setup={() => go('setup')} /> : <P r={r!} go={go} />)}</div></section>
+      {view === 'setup' ? never ? <Start /> : <Setup /> : finto ? <><Example never={never} setup={() => go('setup')} /><P r={example(doc!, schema, span)} go={go} /></> : body ?? <P r={r!} go={go} />}</div></section>
 }
 const setStats = (p: Partial<SiteStats>) => { const next: Record<string, unknown> = { ...studio.s.doc!.site.stats, ...p }; for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k]; studio.run([{ op: 'site.update', site: { stats: next as SiteStats } }]) }
 const BASE = [['on', 'Sempre attive', 'Somme senza riconoscere nessuno. Niente cookie, niente salvataggi, nessun codice personale.'], ['consent', 'Solo dopo il consenso', 'Le stesse somme, ma solo per chi accetta nel banner.'], ['off', 'Spente', 'Non si raccoglie nulla. I numeri già contati restano.']] as const
@@ -50,9 +51,10 @@ function Start() {
     <div className="cd"><h3>Prima di accendere</h3><p>Descrivile nell'informativa del sito, anche se non usano cookie, e falla controllare a chi segue la privacy.</p></div>
     {lock ? <p className="help">Il design è bloccato: sbloccalo per scegliere.</p> : <div className="cd"><h3>Come vuoi iniziare?</h3><div className="roles">{BASE.map(([k, l, h]) => <button key={k} onClick={() => { last = k === 'off' ? 'setup' : 'all'; setStats({ base: k }) }}><span><strong>{k === 'off' ? 'Non ora' : l}</strong><small>{k === 'off' ? 'Non si raccoglie nulla. Puoi accenderle quando vuoi da Raccolta.' : h}</small></span></button>)}</div><p className="help">Partono quando pubblichi.</p></div>}</div>
 }
-function Nothing({ setup }: { setup: () => void }) {
-  const { doc } = useStudio(), off = !counting(doc!.site.stats)
-  return <div className="empty"><p>{off ? 'Le statistiche sono spente.' : 'Ancora nessuna visita in questo periodo.'}</p><p className="help">{off ? 'Accendile per iniziare a contare. Il passato non si può recuperare.' : 'Si contano da quando hai pubblicato con le statistiche accese. Le visite fatte da questo browser non contano, salvo che tu lo cambi in Raccolta.'}</p>{!studio.s.lock && <button className="btn" onClick={setup}>Cosa si raccoglie</button>}</div>
+/** Sopra i numeri segnaposto: che non sono veri, perché, e cosa fare per averli. */
+function Example({ never, setup }: { never: boolean; setup: () => void }) {
+  const { doc, lock } = useStudio(), off = !counting(doc!.site.stats)
+  return <div className="finto" role="note"><div><strong>Numeri di esempio</strong><p>{never ? 'Il sito non sta contando niente. Così vedrai la Dashboard quando accendi le statistiche.' : off ? 'Le statistiche sono spente. Accendile per vedere i numeri veri.' : 'Ancora nessuna visita in questo periodo. I numeri veri prendono il posto di questi alla prima visita, contata da quando hai pubblicato.'}</p></div>{!lock && <button className="btn" onClick={setup}>{never || off ? 'Accendi le statistiche' : 'Cosa si raccoglie'}</button>}</div>
 }
 
 /* ---------- Pezzi ---------- */

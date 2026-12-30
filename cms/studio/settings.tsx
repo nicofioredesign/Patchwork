@@ -1,5 +1,4 @@
-import { useState } from 'react'
-import { ChartNoAxesColumn, Archive, Blocks, SunMoon, Bot, Copy, Globe, Image as ImageIcon, Keyboard, Waypoints, type LucideIcon } from 'lucide-react'
+import { ChartNoAxesColumn, Archive, Blocks, Bot, Copy, Globe, Image as ImageIcon, Keyboard, Waypoints, type LucideIcon } from 'lucide-react'
 import { MEDIA_DEFAULT, type CmsDoc } from '../core/types.ts'
 import { Check, FilePick, Row, Switch, Txt } from './fields.tsx'
 import { MODULES, shown } from '../core/modules.ts'
@@ -9,15 +8,11 @@ import { Backup } from './backup.tsx'
 import { Destra } from './destra.tsx'
 import { studio, useStudio } from './state.ts'
 
-const TABS: [Tab, string, LucideIcon, boolean][] = [['site', 'Sito', Globe, true], ['modules', 'Moduli', Blocks, true], ['track', 'Google e Pixel', ChartNoAxesColumn, true], ['media', 'Immagini e video', ImageIcon, true], ['domain', 'Hosting e dominio', Waypoints, true], ['backup', 'Backup', Archive, true], ['ai', 'AI e MCP', Bot, true], ['look', 'Aspetto', SunMoon, false], ['keys', 'Scorciatoie', Keyboard, false]]
+const TABS: [Tab, string, LucideIcon, boolean][] = [['site', 'Sito', Globe, true], ['modules', 'Moduli', Blocks, true], ['track', 'Google e Pixel', ChartNoAxesColumn, true], ['media', 'Immagini e video', ImageIcon, true], ['domain', 'Hosting e dominio', Waypoints, true], ['backup', 'Backup', Archive, true], ['ai', 'AI e MCP', Bot, true], ['keys', 'Scorciatoie', Keyboard, false]]
 
-function Look() {
-  const { theme } = useStudio()
-  return <div className="sec"><div className="chips" role="group" aria-label="Tema dello studio">{([['dark', 'Scuro'], ['light', 'Chiaro'], ['auto', 'Come il sistema']] as const).map(([t, l]) => <button key={t} aria-pressed={theme === t} onClick={() => studio.setTheme(t)}>{l}</button>)}</div><p className="help">Cambia solo lo studio, in questo browser. Il sito resta com'è.</p></div>
-}
 export function Settings() {
   const { lock, scelta, sel } = useStudio(), tabs = TABS.filter(t => !lock || !t[3]), cur = tabs.find(t => t[0] === scelta)?.[0] ?? tabs[0][0]
-  const P = { track: TrackSettings, look: Look, site: Site, modules: Modules, media: Media, domain: Hosting, backup: Backup, ai: Ai, keys: Keys }[cur]
+  const P = { track: TrackSettings, site: Site, modules: Modules, media: Media, domain: Hosting, backup: Backup, ai: Ai, keys: Keys }[cur]
   return <section className="settings coll" aria-label="Impostazioni"><nav><h2>Impostazioni</h2>{tabs.map(([t, l, I]) => <button key={t} aria-current={(t === cur && !sel) || undefined} onClick={() => studio.scegli(t)}><I size={15} /><span>{l}</span></button>)}</nav><Destra id={cur} titolo={tabs.find(t => t[0] === cur)![1]}><P /></Destra></section>
 }
 

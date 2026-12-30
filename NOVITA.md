@@ -13,6 +13,11 @@ La versione installata in un sito è in `cms/versione.json`. Per aggiornarlo: `/
 - **Versioni**: prima di ripristinare vedi che cosa cambia, che cosa ritorna e che cosa sparisce.
 - Dopo aver scelto una nuova password, l'accesso ha già la tua email: scrivi solo la password. Vale anche se nel browser era aperto un link temporaneo.
 - Chi entra con un link temporaneo può uscire dal pulsante in fondo alla barra a sinistra.
+- **Dashboard larga, non a tutto schermo**, con la pagina sfocata dietro. Finché non arrivano visite mostra numeri di esempio, segnati come tali: non si salvano e i clienti non li vedono.
+- **Impostazioni e Accessi in due colonne affiancate**, con la pagina sfocata dietro. Un clic sulla pagina chiude il pannello. La voce Aspetto non c'è più: chiaro e scuro si cambiano dalla barra a sinistra.
+- **Ogni account ha la sua scheda.** Nome, permessi, dispositivi, password, ultime attività e rimozione in un posto solo. Nuovo: si cambia il nome e si disconnettono i dispositivi di una persona.
+- **File: cartelle a sinistra, contenuto a destra.** Cliccando una cartella vedi solo i suoi file, sottocartelle comprese.
+- **Immagini in una tabella larga.** Foto, testo alternativo, misure, peso e dove compare, una riga ciascuna. I dettagli si aprono a destra solo quando clicchi una foto.
 - **Niente più contorni blu al clic.** Pulsanti, campi, menu e miniature non si cerchiano di blu. Il contorno resta solo per chi si muove con il tasto Tab.
 - **Il triangolo dice cosa manca.** Passaci sopra in Pagine, o apri la pagina: a destra c'è scritto cosa sistemare.
 - **Dashboard in cima.** È la prima icona a sinistra, sopra Aggiungi, ed è sempre visibile. Prima si chiamava Statistiche e compariva solo a raccolta accesa. Finché non scegli, il sito continua a non contare niente.
