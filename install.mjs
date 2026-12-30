@@ -3,12 +3,14 @@
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { homedir } from 'node:os'
+import { createInterface } from 'node:readline/promises'
 import { cp, mkdir, readdir, readFile, rm, writeFile, access } from 'node:fs/promises'
 import { dirname, join, resolve, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { detect, sayStack } from './cms/scripts/stack.mjs'
-import { linguaSito, nomi } from './cms/scripts/lingua.mjs'
+import { lingueSito, nomi } from './cms/scripts/lingua.mjs'
 import { langName } from './cms/core/i18n.ts'
+import { linguaStudio } from './cms/core/lingua.ts'
 
 const [major, minor] = process.versions.node.split('.').map(Number)
 if (major < 22 || (major === 22 && minor < 18)) { console.error(`Serve Node 22.18 o più recente, qui c'è ${process.versions.node}. Vale anche per i comandi cms:… e per l'MCP.`); process.exit(1) }
@@ -24,6 +26,19 @@ const stack = detect(to); console.log(`Stack del sito\n${sayStack(stack)}\n`)
 if (!stack.ok) { console.error(stack.stop.join('\n')); process.exit(1) }
 const base = (await has(join(to, 'src/app'))) ? 'src' : '', app = join(base, 'app')
 if (!(await has(join(to, app)))) { console.error('Non trovo la cartella app/: serve Next.js con App Router.'); process.exit(1) }
+
+// la lingua del sito la dicono i suoi testi, e diventa anche quella di Patchwork. Se ne ha più di una la sceglie una persona, prima di toccare qualunque file
+const nuovo = !(await has(join(to, 'content/site.json'))), { letta, lingue } = lingueSito(to), nl = c => langName(c, 'it').toLowerCase(), detta = process.argv.flatMap((a, i, l) => a === '--lingua' ? [l[i + 1] ?? ''] : a.startsWith('--lingua=') ? [a.slice(9)] : [])[0]?.toLowerCase()
+if (detta !== undefined && !/^[a-z]{2}(-[a-z]{2})?$/.test(detta)) { console.error('Dopo --lingua va il codice della lingua, es. --lingua it'); process.exit(1) }
+let scelta = detta ?? ''
+if (!scelta && nuovo && lingue.length > 1) {
+  const e = lingue.map(nl), chi = `Il sito è in ${e.slice(0, -1).join(', ')} e ${e.at(-1)}.`
+  if (process.stdin.isTTY && process.stdout.isTTY) {
+    const r = createInterface({ input: process.stdin, output: process.stdout }), t = (await r.question(`${chi} Qual è la lingua principale? Anche lo studio sarà in quella.\n${lingue.map((l, i) => `  ${i + 1}. ${nl(l)}${i ? '' : ' (Invio)'}`).join('\n')}\n> `)).trim().toLowerCase(); r.close()
+    scelta = !t ? lingue[0] : lingue[+t - 1] ?? lingue.find(l => l === t || nl(l) === t) ?? ''
+    if (!scelta) { console.error('Non è tra le lingue del sito: rilancia e scegline una. Non ho toccato niente.'); process.exit(1) }
+  } else { console.log(`${chi} Qual è la lingua principale? Anche lo studio sarà in quella.\nNon ho ancora toccato niente. Rilancia lo stesso comando aggiungendo:\n${lingue.map((l, i) => `  --lingua ${l}${i ? '' : '   (la più probabile)'}`).join('\n')}`); process.exit(2) }
+}
 
 // i progetti nuovi usano Cache Components: lì la cache si dichiara in un altro modo
 let cached = false
@@ -58,10 +73,10 @@ await put(join(app, home ? '[...slug]' : '[[...slug]]', 'page.tsx'), home ? (awa
 await put(join(base, 'cms.config.ts'), `import { defineCms } from './cms/runtime/define.ts'\nimport { allPlugins } from './cms/plugins/index.ts'\nimport { blocks } from './blocks/index.ts'\n\nexport const cms = defineCms({ blocks, plugins: allPlugins })\n`)
 await put(join(base, 'blocks/index.ts'), `import { defineBlock } from '../cms/runtime/define.ts'\n\n/** Le sezioni di questo sito modificabili dallo studio. Vedi CMS.md. */\nexport const blocks: ReturnType<typeof defineBlock>[] = []\n`)
 const name = JSON.parse(await readFile(join(to, 'package.json'), 'utf8')).name ?? 'Il mio sito'
-// la lingua del sito la dicono i suoi testi, e diventa anche quella di Patchwork
-const letta = linguaSito(to), linguaDi = letta || 'it'
-// le versioni prima scrivevano sempre "it": se il sito è in un'altra lingua e nessuno l'ha tradotto, si corregge. Quella scelta a mano, diversa da "it", resta
-if (letta && letta !== 'it' && before && /^0\.\d\./.test(before.version)) for (const f of ['content/site.json', 'content/draft.json']) if (await has(join(to, f))) { const t = await readFile(join(to, f), 'utf8'), d = JSON.parse(t); if (d.site?.lang === 'it' && !d.site.locales?.length) { d.site.lang = letta; nomi(d); await writeFile(join(to, f), JSON.stringify(d, null, 2) + (t.endsWith('\n') ? '\n' : '')); done.push(`${f} (lingua del sito: ${langName(letta).toLowerCase()})`) } }
+const linguaDi = scelta || letta || 'it'
+// le versioni prima scrivevano sempre "it": se il sito è in un'altra lingua sola e nessuno l'ha tradotto, si corregge. Quella scelta a mano, diversa da "it", resta
+const corretta = detta || (letta !== 'it' && !lingue.includes('it') && before && /^0\.\d\./.test(before.version) ? letta : '')
+if (corretta && !nuovo) for (const f of ['content/site.json', 'content/draft.json']) if (await has(join(to, f))) { const t = await readFile(join(to, f), 'utf8'), d = JSON.parse(t); if (d.site && d.site.lang !== corretta && (detta || d.site.lang === 'it') && !d.site.locales?.length) { d.site.lang = corretta; nomi(d); await writeFile(join(to, f), JSON.stringify(d, null, 2) + (t.endsWith('\n') ? '\n' : '')); done.push(`${f} (lingua del sito: ${nl(corretta)})`) } }
 // niente scala tipografica: valgono gli stili del sito. In Tipografia, "Usa gli stili del sito" li porta nello studio
 await put('content/site.json', JSON.stringify({ version: 1, rev: 1, site: { name, url: 'https://example.com', lang: linguaDi, titleTemplate: `%s — ${name}`, description: '', modules: {} }, tokens: [], components: [], pages: [{ id: 'home', title: 'Home', slug: '/', seo: {}, root: { id: 'root-home', type: 'stack', name: 'Pagina', props: { tag: 'main', anchor: '' }, children: [] } }], type: [], classes: [], assets: [], plugins: { gsap: { on: true, options: {} } }, redirects: [] }, null, 2))
 await writeFile(join(to, 'CMS.md'), await copy('CMS.md')); done.push('CMS.md')
@@ -128,6 +143,7 @@ if (wrangler) { const c = await (await import('./cms/scripts/cloudflare.mjs')).s
 // quale versione c'è e com'erano i file: serve al prossimo aggiornamento. Lo stack cambia col sito, non è del motore
 await writeFile(sheet, JSON.stringify({ version: VERSION, files: Object.fromEntries(await Promise.all((await all(engine)).filter(f => !/^(versione|stack)\.json$/.test(f)).sort().map(async f => [f.split(sep).join('/'), await sign(join(engine, f))]))) }, null, 1) + '\n')
 if (before) console.log(`${before.version === VERSION ? `Patchwork ${VERSION}, reinstallato` : `Patchwork aggiornato: ${before.version} → ${VERSION}`}${touched.length ? `\nAvevi cambiato a mano ${touched.length === 1 ? 'un file' : `${touched.length} file`} del motore. La tua copia è in backup/motore-${before.version}: ${touched.join(', ')}` : ''}`)
+if (detta && !nuovo) for (const f of ['content/draft.json', 'content/site.json']) if (await has(join(to, f))) { const s = JSON.parse(await readFile(join(to, f), 'utf8')).site; if (s?.lang !== detta) { todo.push(`La lingua principale resta ${nl(s.lang)}: il sito ha già delle traduzioni. Si cambia dallo studio, in Impostazioni, Sito`); break } }
 console.log(`Installato in ${relative(process.cwd(), to) || '.'}:\n  ${done.join('\n  ')}`)
 if (skipped.length) console.log(`Già presenti, non toccati:\n  ${skipped.join('\n  ')}`)
 // un sito nuovo per il CMS: le sue sezioni, le pagine e i contatti entrano subito nello studio
@@ -136,6 +152,8 @@ const got = fresh ? run('import.mjs') : null, seen = run('sections.mjs')
 if (got?.status === 0 && got.stdout) console.log(`\nHo portato nello studio le sezioni del sito:${got.stdout}`)
 else if (got) { console.log(/next\/dist|Cannot find/.test(got.stderr) ? '\nPer importare le sezioni servono le dipendenze: installale, poi lancia cms:importa' : `\nNon sono riuscito a importare le sezioni: ${got.stderr.trim().split('\n')[0]}`) }
 else if (seen.status === 1 && seen.stdout) console.log(`\nLe sezioni che ho trovato nel sito:${seen.stdout.replace(/\n\n\d+ da sistemare[^]*/, '')}`)
+const sua = linguaStudio(undefined, linguaDi)
+if (nuovo) console.log(`\nLingua del sito: ${nl(linguaDi)}. ${sua === linguaDi.split('-')[0] ? 'Anche lo studio è in' : 'Patchwork non ce l\'ha ancora: lo studio è in'} ${nl(sua)}. Ognuno può cambiarla per sé in Account e accessi.`)
 console.log(`\nOra:\n  1. ${stack.pm} install${got?.status === 0 ? '' : `\n     poi ${stack.pm} run cms:importa, che porta nello studio pagine, colori, immagini e contatti`}\n  2. ${stack.pm} run dev e apri /studio\n  3. in Claude Code: /patchwork, per completare ciò che resta\n  Per vedere a che punto è: ${stack.pm} run cms:sezioni`)
 if (stack.notes.length) console.log(`\nDa sapere:\n  ${stack.notes.join('\n  ')}`)
 if (stack.clone) console.log('\nIl sito nasce da una clonazione: prima di metterlo online sostituisci testi, foto e marchi che non sono tuoi.')

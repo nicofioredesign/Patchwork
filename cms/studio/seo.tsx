@@ -4,6 +4,7 @@ import type { Bots, CmsPage, Entity, PageSchema } from '../core/types.ts'
 import { auditPage, seoTitle } from '../core/audit.ts'
 import { fillText, itemUrl } from '../core/collections.ts'
 import { langName, publicLangs } from '../core/i18n.ts'
+import { minuscolo } from '../core/lingua.ts'
 import { answers, BOTS, jsonLd, llmsTxt, robotsTxt, siteChecks, sitemapEntries, type Check as C } from '../core/visibility.ts'
 import { uid } from '../core/ops.ts'
 import { pageOptions } from '../core/pages.ts'
@@ -28,7 +29,7 @@ export function SeoPanel() {
     <h3 className="pgs-h">Pagine</h3><div className="rows">{pageOptions(doc).map(({ page, depth }) => riga(page, depth))}{doc.pages.filter(p => p.kind === 'collection' || p.utility === 'search').map(p => riga(p, 0))}</div>
     <h3 className="pgs-h">Tutto il sito</h3><div className="rows"><Riga id="ai" icona={<Bot size={14} />} nome="Per le AI" sotto="Chi siete, chi può leggere, llms.txt" /><Riga id="files" icona={<MapIcon size={14} />} nome="Sitemap e robots" sotto="Cosa trovano i motori di ricerca" /></div>
     {!sito ? <Destra id={`${tab}${p?.id}`} titolo={p?.title ?? 'SEO'} sotto={p && !p.kind ? p.slug : undefined} chiudi={innerWidth < 1100 ? () => studio.scegli(null) : undefined}><Tabs id="seo" label="SEO della pagina" value={tab} onChange={go} list={[['page', 'Google'], ['answers', 'Risposte']] as const} />
-      {locale && tab === 'page' && <div className="sec"><p className="help">Qui scrivi in {langName(doc.site.lang).toLowerCase()}. Titoli e descrizioni in {langName(locale).toLowerCase()} stanno nel pannello Lingue.</p></div>}{tab === 'page' ? <Page /> : <Answers go={go} />}</Destra>
+      {locale && tab === 'page' && <div className="sec"><p className="help">Qui scrivi in {minuscolo(langName(doc.site.lang))}. Titoli e descrizioni in {minuscolo(langName(locale))} stanno nel pannello Lingue.</p></div>}{tab === 'page' ? <Page /> : <Answers go={go} />}</Destra>
       : <Destra id={scelta!} titolo={scelta === 'ai' ? 'Per le AI' : 'Sitemap e robots'} sotto="Tutto il sito" chiudi={() => studio.scegli(null)}>{scelta === 'ai' ? <Ai lock={lock} go={go} /> : <Files lock={lock} />}</Destra>}
   </>
 }

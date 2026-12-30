@@ -1,3 +1,4 @@
+import { minuscolo } from '../core/lingua.ts'
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Activity, Bot, ChevronRight, Copy, Eye, KeyRound, Link2, LogOut, Palette, PenLine, Plus, Search, ShieldCheck, Trash2, UserRound, Users, type LucideIcon } from 'lucide-react'
 import { renderSVG } from 'uqr'
@@ -27,7 +28,7 @@ export function Access() {
   return <section className="settings coll" aria-label="Account e accessi"><nav><h2>Account e accessi</h2>{tabs.map(([t, l, I]) => <button key={t} aria-current={(t === tab && !sel) || undefined} onClick={() => { setChi(null); studio.scegli(t) }}><I size={15} /><span>{l}</span></button>)}</nav><Destra id={tab} titolo={qui?.name ?? tabs.find(t => t[0] === tab)![1]} indietro={qui ? ['Persone', () => setChi(null)] : undefined}>
     {studio.api.demo && <div className="sec"><p className="help">Dati di esempio: nella demo puoi provare tutto, ma nessuno riceve davvero un accesso.</p></div>}{tab === 'people' ? <People chi={chi} vai={setChi} /> : <P />}</Destra></section>
 }
-const Local = ({ what }: { what: string }) => <div className="sec form"><p>Stai lavorando in locale, senza password: {what}</p><p className="help">Per provarlo qui scrivi in <code>.env.local</code>:</p><pre>{'CMS_OWNER_EMAIL=tu@example.com\nCMS_PASSWORD=una password di almeno 12 caratteri'}</pre></div>
+const Local = ({ what }: { what: string }) => <div className="sec form"><p>Stai lavorando in locale, senza password: {what}</p><p className="help">Per provarlo qui scrivi in <code>.env.local</code>:</p><pre>{'CMS_OWNER_EMAIL=nome@example.com\nCMS_PASSWORD=************'}</pre></div>
 const Face = ({ name }: { name: string }) => <i className="face" aria-hidden="true">{name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase()}</i>
 
 /* ---------- Persone ---------- */
@@ -111,10 +112,10 @@ function Mio() {
   const qr = useMemo(() => fa ? `data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(fa.uri, { border: 2 }))}` : '', [fa])
   if (!me) return <div className="sec"><p className="help">In locale, senza password, non c'è un account. Per attivarlo imposta <code>CMS_OWNER_EMAIL</code> e <code>CMS_PASSWORD</code> nel file .env.local.</p></div>
   if (studio.api.demo) return <div className="sec"><p>Nel sito vero qui trovi la tua password, la verifica in due passaggi con il telefono e il pulsante per uscire da tutti i dispositivi.</p><p className="help">Con Cloudflare Access si entra con Google o con un codice via email, e queste impostazioni stanno in Cloudflare.</p></div>
-  if (access) return <div className="sec form"><div className="who"><UserRound size={18} /><div><strong>{me.name}</strong><small>{me.email}, {ROLES[me.role][0].toLowerCase()}</small></div></div><p className="help">Sei entrato con Cloudflare Access. Metodi di accesso, verifica in due passaggi e durata della sessione si regolano lì.</p><a className="btn" href="/cdn-cgi/access/logout"><LogOut size={13} />Esci</a></div>
+  if (access) return <div className="sec form"><div className="who"><UserRound size={18} /><div><strong>{me.name}</strong><small>{me.email}, {minuscolo(ROLES[me.role][0])}</small></div></div><p className="help">Sei entrato con Cloudflare Access. Metodi di accesso, verifica in due passaggi e durata della sessione si regolano lì.</p><a className="btn" href="/cdn-cgi/access/logout"><LogOut size={13} />Esci</a></div>
   const acc = studio.api.account!
   return <>
-    <div className="sec form"><div className="who"><UserRound size={18} /><div><strong>{me.name}</strong><small>{me.email}, {ROLES[me.role][0].toLowerCase()}</small></div></div>
+    <div className="sec form"><div className="who"><UserRound size={18} /><div><strong>{me.name}</strong><small>{me.email}, {minuscolo(ROLES[me.role][0])}</small></div></div>
       <div className="btns"><button className="btn" onClick={() => go(async () => { await studio.flush(); await studio.api.logout!(); location.reload() })}><LogOut size={13} />Esci</button><button className="btn" disabled={busy} onClick={() => go(async () => { await acc('sessions'); studio.toast('Le altre sessioni sono chiuse.') })}>Esci dagli altri dispositivi</button></div></div>
     <Passkey />
     <div className="sec form"><h3>Verifica in due passaggi<em className={`tag ${me.twoFactor ? '' : 'vuoto'}`}>{me.twoFactor ? 'attiva' : 'non attiva'}</em></h3>

@@ -1,7 +1,7 @@
 import { ChartNoAxesColumn, Archive, Blocks, Bot, Copy, Globe, Image as ImageIcon, Keyboard, Layers, Waypoints, type LucideIcon } from 'lucide-react'
 import { useMemo } from 'react'
 import { langName, rows } from '../core/i18n.ts'
-import { linguaDi } from '../core/lingua.ts'
+import { linguaDi, lingueDi, minuscolo } from '../core/lingua.ts'
 import { MEDIA_DEFAULT, type CmsDoc } from '../core/types.ts'
 import { Check, FilePick, Row, Switch, Txt } from './fields.tsx'
 import { MODULES, shown } from '../core/modules.ts'
@@ -13,7 +13,7 @@ import { Tecnologie } from './tecnologie.tsx'
 import { Destra } from './destra.tsx'
 import { studio, useStudio } from './state.ts'
 
-const TABS: [Tab, string, LucideIcon, boolean][] = [['site', 'Sito', Globe, true], ['modules', 'Moduli', Blocks, true], ['track', 'Google e Pixel', ChartNoAxesColumn, true], ['media', 'Immagini e video', ImageIcon, true], ['domain', 'Hosting e dominio', Waypoints, true], ['tech', 'Tecnologie', Layers, true], ['backup', 'Backup', Archive, true], ['ai', 'AI e MCP', Bot, true], ['keys', 'Scorciatoie', Keyboard, false]]
+const TABS: [Tab, string, LucideIcon, boolean][] = [['site', 'Sito', Globe, true], ['modules', 'Strumenti', Blocks, true], ['track', 'Google e Pixel', ChartNoAxesColumn, true], ['media', 'Immagini e video', ImageIcon, true], ['domain', 'Hosting e dominio', Waypoints, true], ['tech', 'Tecnologie', Layers, true], ['backup', 'Backup', Archive, true], ['ai', 'AI e MCP', Bot, true], ['keys', 'Scorciatoie', Keyboard, false]]
 
 export function Settings() {
   const s = useStudio(), { scelta, sel } = s, tabs = TABS.filter(t => !t[3] || (s.role === 'seo' ? t[0] === 'site' : !s.lock && (s.role === 'full' || (s.role === 'design' && ['site', 'media', 'tech'].includes(t[0]))))), cur = tabs.find(t => t[0] === scelta)?.[0] ?? tabs[0][0]
@@ -22,11 +22,11 @@ export function Settings() {
 }
 
 function Site() {
-  const { doc, schema, storage, role } = useStudio(), seo = role === 'seo', site = doc!.site, letta = useMemo(() => linguaDi(rows(doc!, schema, '-').flatMap(g => g.units.map(u => u.text))), [doc, schema]), put = (s: Partial<CmsDoc['site']>, k: string) => studio.run([{ op: 'site.update', site: s }], 'site' + k)
+  const { doc, schema, storage, role } = useStudio(), seo = role === 'seo', site = doc!.site, letta = useMemo(() => { const l = rows(doc!, schema, '-').flatMap(g => g.units.map(u => u.text)); /* in un sito bilingue la principale l'ha scelta una persona */ return lingueDi(l).includes(site.lang.toLowerCase().split('-')[0]) ? '' : linguaDi(l) }, [doc, schema]), put = (s: Partial<CmsDoc['site']>, k: string) => studio.run([{ op: 'site.update', site: s }], 'site' + k)
   return <div className="sec form">
     {!seo && <><Row label="Nome" stack><Txt label="Nome del sito" value={site.name} onChange={name => put({ name }, 'n')} /></Row>
     {role === 'full' && <Row label="Dominio pubblico" stack help="Serve per sitemap, canonical e condivisione."><Txt label="Dominio" commit value={site.url} onChange={url => put({ url: /^https?:\/\//.test(url) ? url : 'https://' + url }, 'u')} /></Row>}
-    <Row label="Lingua" stack help="Codice a due lettere, es. it. È anche la lingua di Patchwork. Ognuno può cambiarla per sé in Account e accessi."><Txt label="Lingua" commit value={site.lang} onChange={lang => put({ lang }, 'l')} />{letta && letta !== site.lang.toLowerCase().split('-')[0] && !site.locales?.some(l => l.code === letta) && <div className="btns"><small className="help">I testi sembrano in {langName(letta).toLowerCase()}.</small><button className="btn" onClick={() => put({ lang: letta }, 'l')}>Usa {letta}</button></div>}</Row></>}
+    <Row label="Lingua" stack help="Codice a due lettere, es. it. È anche la lingua di Patchwork. Ognuno può cambiarla per sé in Account e accessi."><Txt label="Lingua" commit value={site.lang} onChange={lang => put({ lang }, 'l')} />{letta && letta !== site.lang.toLowerCase().split('-')[0] && !site.locales?.some(l => l.code === letta) && <div className="btns"><small className="help">I testi sembrano in {minuscolo(langName(letta))}.</small><button className="btn" onClick={() => put({ lang: letta }, 'l')}>Usa {letta}</button></div>}</Row></>}
     <Row label="Modello dei titoli" stack help="%s diventa il nome della pagina."><Txt label="Modello dei titoli" value={site.titleTemplate} onChange={titleTemplate => put({ titleTemplate }, 't')} /></Row>
     <Row label="Descrizione di riserva" stack><Txt label="Descrizione di riserva" area value={site.description} onChange={description => put({ description }, 'd')} /></Row>
     {!seo && <Row label="Favicon" stack help="SVG, oppure PNG quadrato da almeno 180 px."><FilePick intera kind="image" value={site.favicon ?? ''} onPick={favicon => put({ favicon }, 'f')} /></Row>}
@@ -66,7 +66,7 @@ function Hosting() {
           : hosting === 'locale' ? <p className="help">Online l'archivio si sceglie da solo in base all'hosting. Per Cloudflare lancia <code>npm run cms:cloudflare</code>.</p>
           : <p className="ok">Puoi modificare il sito direttamente online.</p>}</>}</div>
     <div className="sec form"><h3>Sottodominio</h3>{host ? <p className="ok">Lo studio risponde solo su {host}. Sul dominio pubblico non esiste.</p> : <><p className="help">Adesso lo studio è su /studio. Con un sottodominio dedicato sparisce dal sito pubblico, e il cookie di accesso resta separato dal resto.</p>
-      <ol className="steps"><li>Scrivi <code>CMS_HOST={want}</code> nel file <code>.env.production</code>.</li><li>Aggiungi <code>{want}</code> allo stesso progetto del sito. {dom}</li><li>Ripubblica e apri <code>https://{want}</code>.</li></ol><button className="btn" onClick={() => copy(`CMS_HOST=${want}`)}><Copy size={13} />Copia la variabile</button></>}</div>
+      <ol className="steps"><li>Scrivi <code>CMS_HOST={want}</code> nel file <code>.env.production</code>.</li><li>Nel progetto del sito aggiungi il dominio <code>{want}</code>. {dom}</li><li>Ripubblica e apri <code>https://{want}</code>.</li></ol><button className="btn" onClick={() => copy(`CMS_HOST=${want}`)}><Copy size={13} />Copia la variabile</button></>}</div>
     {!studio.api.demo && <div className="sec form"><h3>Come si entra</h3><p>{access ? 'Con Cloudflare Access: Google, codice via email o quello che hai scelto lì.' : 'Con email e password.'}</p>{!access && hosting === 'cloudflare' && <p className="help">Sul piano gratuito di Cloudflare conviene Access: il controllo della password supera il limite di calcolo per richiesta. I passaggi sono in CMS.md.</p>}</div>}
   </>
 }

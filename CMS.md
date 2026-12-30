@@ -91,7 +91,7 @@ Prima di `--attiva` salva il lavoro in git, poi confronta le pagine.
 
 Nel Navigator ogni sezione scritta a codice mostra le sue parti: titoli, testi, foto e voci.
 
-Aggiungi, Navigator e Componenti compaiono solo se servono: quando almeno una pagina è fatta di blocchi, o hai creato un componente. Se ogni pagina è scritta a codice restano nascosti, e l'import lo dice. Se apri o crei una pagina di blocchi, tornano. Menu e dati comuni sono in Pagine, sotto In tutte le pagine. Per decidere tu: Impostazioni, Moduli.
+Aggiungi, Navigator e Componenti compaiono solo se servono: quando almeno una pagina è fatta di blocchi, o hai creato un componente. Se ogni pagina è scritta a codice restano nascosti, e l'import lo dice. Se apri o crei una pagina di blocchi, tornano. Menu e dati comuni sono in Pagine, sotto In tutte le pagine. Per decidere tu: Impostazioni, Strumenti.
 
 ## Rendere modificabile una sezione
 
@@ -334,7 +334,9 @@ Se il sito aveva già `app/sitemap.ts` o `app/robots.ts`, l'installer non li toc
 
 ## La lingua di Patchwork
 
-Menu e messaggi seguono la lingua principale del sito (Impostazioni, Sito). L'installazione la ricava dai testi, non da `<html lang>`, che spesso è rimasto quello del modello. Ci sono italiano e inglese; con un sito in un'altra lingua lo studio è in inglese. Ognuno può scegliere la sua in Account e accessi, Il mio accesso: vale per quel browser e non cambia il sito.
+Menu e messaggi seguono la lingua principale del sito (Impostazioni, Sito). L'installazione la ricava dai testi, non da `<html lang>`, che spesso è rimasto quello del modello. Ci sono italiano, inglese, francese, spagnolo e tedesco; con un sito in un'altra lingua lo studio è in inglese. Ognuno può scegliere la sua in Account e accessi, Il mio accesso: vale per quel browser e non cambia il sito.
+
+**Siti in più lingue.** L'installazione le riconosce dai file delle lingue (`messages/it.json`, `locales/en/`), dall'elenco `locales` nella configurazione o dai testi scritti in due lingue. Allora chiede qual è la principale, prima di toccare qualunque file. Fuori da un terminale non può chiedere: si ferma e dice quali sono, e la risposta si dà con `--lingua it`. La stessa opzione vale anche quando la lingua riconosciuta non è quella giusta.
 
 Per aggiungerne una: un file in `cms/lingue`, con le stesse chiavi di `en.json`, una riga in `LINGUE` (`cms/core/lingua.ts`) e `npm run studio:build` nel kit.
 
@@ -415,9 +417,9 @@ Telefono, email, WhatsApp, indirizzo e social si scrivono una volta sola in Cont
 - Telefono, email e social finiscono da soli nei dati per Google e per le AI, se non li hai già scritti in Visibilità.
 - Via MCP: `set_contact` e `delete_contact`. In un link si usa `contact:id`.
 
-## Moduli
+## Strumenti dello studio
 
-Impostazioni, Moduli: scegli quali strumenti vedere (assistente, collezioni, componenti, interazioni, lingue, gestione link, plugin, statistiche, pubblicazioni programmate). Con "Si adatta", attivo nei siti nuovi, ognuno compare quando il sito inizia a usarlo. Spegnere un modulo non toglie nulla dal sito, e i pannelli di collezioni e lingue si scaricano solo se li apri.
+Impostazioni, Strumenti: scegli quali strumenti vedere (assistente, collezioni, componenti, interazioni, lingue, gestione link, plugin, statistiche, pubblicazioni programmate). Con "Si adatta", attivo nei siti nuovi, ognuno compare quando il sito inizia a usarlo. Spegnerne uno non toglie nulla dal sito, e i pannelli di collezioni e lingue si scaricano solo se li apri.
 
 ## Aggiungere voci con lo stesso layout
 

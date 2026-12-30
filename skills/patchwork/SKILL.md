@@ -27,6 +27,8 @@ Installa le dipendenze, fai la build e salva uno screenshot intero di ogni pagin
 ## 3. Installa e importa
 `node ~/patchwork/install.mjs . --senza-sezioni`, poi le dipendenze, poi `npm run cms:importa -- --json`. Se l'installazione stampa "Da fare a mano", fallo prima di importare.
 
+**Se il sito è in più lingue** l'installazione si ferma prima di toccare qualunque file e dice quali ha trovato. Non scegliere tu: chiedimi qual è la principale, elencandole e dicendo che anche lo studio sarà in quella. Poi rilancia lo stesso comando con `--lingua` e il codice che ho scelto.
+
 L'importatore sceglie da solo come portare il sito, e lo scrive nel resoconto:
 - **a sezioni**: ogni sezione è un blocco suo, che si sposta e si duplica;
 - **intero**: la pagina resta com'è e i suoi pezzi sono in Pagine, a destra, sotto Parti della pagina. Aggiungi, Navigator e Componenti restano nascosti perché non servono: dimmelo in una riga. Succede quando i componenti sono uno dentro l'altro, i contenuti stanno in file di dati o c'è un indirizzo variabile (`[slug]`, che diventa una collezione). È il caso normale dei siti con molte animazioni: non spezzarli a mano.
@@ -56,7 +58,7 @@ Se è entrato **a sezioni**, per ognuna di quelle rimaste segui `.claude/command
 - Testi in file di lingua (next-intl e simili): porta la lingua principale nei `defaults`. Le altre si rifanno poi nello studio con `/cms-traduci`.
 - Dati da un altro CMS o da un database: lascia la sezione com'è e dimmelo.
 - Dai alle etichette dei campi un nome che capirebbe il cliente: "Titolo", "Foto di sfondo", non "text2".
-- **Lingua**: l'installazione legge i testi e imposta `site.lang` in `content/site.json`, che decide anche la lingua dello studio (italiano o inglese). Controlla che sia giusta e correggila lì se non lo è. Le etichette dei campi scrivile in quella lingua.
+- **Lingua**: l'installazione legge i testi e imposta `site.lang` in `content/site.json`, che decide anche la lingua dello studio (italiano, inglese, francese, spagnolo o tedesco; per le altre inglese). Controlla che sia giusta e correggila lì se non lo è. Le etichette dei campi scrivile in quella lingua.
 
 ## 5. Palette e testi
 L'importatore ha già dato un nome ai colori e agli stili di testo. Qui si sistemano:

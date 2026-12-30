@@ -2,6 +2,12 @@
 
 La versione installata in un sito è in `cms/versione.json`. Per aggiornarlo: `/patchwork aggiorna` in Claude Code.
 
+## 0.11.0
+
+- **Patchwork anche in francese, spagnolo e tedesco**, oltre a italiano e inglese: menu, messaggi, email e nomi dati ai colori. Segue la lingua del sito e ognuno può cambiarla per sé.
+- **Se il sito è in più lingue, chiede.** L'installazione riconosce i siti bilingui e domanda qual è la lingua principale prima di toccare qualunque file. Con `/patchwork` te lo chiede Claude. Chi installa con uno script passa `--lingua it`.
+- In Impostazioni, Moduli ora si chiama **Strumenti**: la stessa parola indicava anche i moduli da compilare. Il pulsante che apre una voce dice Apri.
+
 ## 0.10.0
 
 - **Patchwork parla la lingua del sito.** All'installazione legge i testi del sito: se sono in inglese lo studio è in inglese, se sono in italiano in italiano, negli altri casi in inglese. Ognuno può cambiarla per sé in Account e accessi, Il mio accesso, o nella pagina di accesso.

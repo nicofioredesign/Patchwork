@@ -1,3 +1,4 @@
+import { minuscolo } from '../core/lingua.ts'
 import { useEffect, useMemo, useState } from 'react'
 import { ChartNoAxesColumn, ClipboardList, Eye, FileText, Flame, MousePointerClick, RefreshCw, SlidersHorizontal, Target, Trash2, X } from 'lucide-react'
 import type { Goal, SiteStats } from '../core/types.ts'
@@ -222,7 +223,7 @@ export function HeatBar() {
     <Sel label="Pagina" value={h.page} onChange={p => studio.openHeat(p)} options={[...(list.some(x => x.key === h.page) ? [] : [{ value: h.page, label: pageName(h.online, h.page) }]), ...list.map(x => ({ value: x.key, label: pageName(h.online, x.key) }))]} />
     <Sel label="Dispositivo" value={dev} onChange={d => studio.set({ span: { ...s.span, dev: d as Dev }, device: ({ d: 'base', t: 'tablet', m: 'mobile' } as const)[d as Dev] })} options={Object.entries(DEV).map(([value, label]) => ({ value, label }))} />
     <Sel label="Periodo" value={String(s.span.days)} onChange={v => studio.set({ span: { ...s.span, days: +v } })} options={DAYS.map(([v, label]) => ({ value: String(v), label }))} />
-    <span className="cmp-t">{err || (!r ? 'Leggo i numeri…' : !seen ? `Nessuna visita da ${DEV[dev].toLowerCase()} in questo periodo.` : `Su ${views(seen)}${show !== 'sec' && dots?.pts.length ? `. I punti sono di chi ha accettato: ${views(dots.views)}` : ''}${studio.api.demo ? '. Dati di esempio' : ''}`)}</span>
+    <span className="cmp-t">{err || (!r ? 'Leggo i numeri…' : !seen ? `Nessuna visita da ${minuscolo(DEV[dev])} in questo periodo.` : `Su ${views(seen)}${show !== 'sec' && dots?.pts.length ? `. I punti sono di chi ha accettato: ${views(dots.views)}` : ''}${studio.api.demo ? '. Dati di esempio' : ''}`)}</span>
     <span className="push" /><button className="btn" onClick={() => studio.closeHeat()}><X size={13} />Chiudi</button>
   </footer>
 }

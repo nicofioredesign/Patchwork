@@ -1,5 +1,6 @@
 import { tr, linguaStudio, type Dizionario } from '../core/lingua.ts'
 import { hosting } from './hosting.ts'
+import testi from './mail.json' with { type: 'json' }
 import { casella, spedisci } from './smtp.ts'
 
 /** Invio email, usato solo per il recupero della password: da una casella qualunque, con la chiave di Resend, Brevo o SendGrid, con Cloudflare Email o con un servizio tuo (CMS_MAIL_URL). */
@@ -24,7 +25,7 @@ export const mailReady = async () => !!(await mailer())
 const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 /** Testo semplice con, al massimo, un pulsante. Niente immagini né tracciamento. */
 export async function sendMail(to: string, subject: string, lines: string[], link?: { text: string; url: string }, sito = 'it') {
-  const d: Dizionario | undefined = linguaStudio(undefined, sito) === 'en' ? (await import('../lingue/en.json')).default : undefined, t = (s: string) => tr(s, d)
+  const d = (testi as Record<string, Dizionario>)[linguaStudio(undefined, sito)], t = (s: string) => tr(s, d)
   subject = t(subject); lines = lines.map(t); if (link) link = { ...link, text: t(link.text) }
   const text = [...lines, ...(link ? [`${link.text}:\n${link.url}`] : [])].join('\n\n')
   const html = `<div style="font:16px/1.5 system-ui,sans-serif;color:#1a1a1a;max-width:480px;margin:0 auto;padding:24px">${lines.map(l => `<p>${esc(l)}</p>`).join('')}${link ? `<p style="margin:28px 0"><a href="${esc(link.url)}" style="background:#1a1a1a;color:#fff;text-decoration:none;padding:12px 20px;border-radius:8px;display:inline-block">${esc(link.text)}</a></p><p style="font-size:13px;color:#666">${t('Se il pulsante non funziona copia questo indirizzo:')}<br>${esc(link.url)}</p>` : ''}</div>`

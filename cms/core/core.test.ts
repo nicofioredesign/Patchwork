@@ -755,15 +755,20 @@ test('segnaposto: anche quando ne resta uno solo, o è il nome del campo', () =>
 })
 
 test('lingua: dizionario, testi composti, lingua del sito e di chi usa lo studio', async () => {
-  const { tr, linguaDi, linguaStudio } = await import('./lingua.ts'), { readFileSync } = await import('node:fs'), { nomeInglese } = await import('../scripts/lingua.mjs' as string)
-  const D = JSON.parse(readFileSync(new URL('../lingue/en.json', import.meta.url), 'utf8')) as Record<string, string>, seg = (s: string) => [...s.matchAll(/\{\d\}/g)].map(m => m[0]).sort().join()
-  assert.deepEqual(Object.entries(D).filter(([k, v]) => !v || seg(k) !== seg(v)).map(([k]) => k), [], 'stessi segnaposto')
+  const { tr, linguaDi, lingueDi, linguaStudio, LINGUE } = await import('./lingua.ts'), { readFileSync } = await import('node:fs'), { nomeIn } = await import('../scripts/lingua.mjs' as string)
+  const leggi = (l: string) => JSON.parse(readFileSync(new URL(`../lingue/${l}.json`, import.meta.url), 'utf8')) as Record<string, string>, chiavi = Object.keys(leggi('en')).sort(), seg = (s: string) => [...s.matchAll(/\{\d\}/g)].map(m => m[0]).sort().join()
+  for (const l of Object.keys(LINGUE).filter(l => l !== 'it')) { const D = leggi(l); assert.deepEqual(Object.keys(D).sort(), chiavi, `${l}: stesse chiavi`); assert.deepEqual(Object.entries(D).filter(([k, v]) => !v || seg(k) !== seg(v)).map(([k]) => k), [], `${l}: stessi segnaposto`) }
+  const mail = JSON.parse(readFileSync(new URL('../server/mail.json', import.meta.url), 'utf8')), frasi = readFileSync(new URL('../server/auth.ts', import.meta.url), 'utf8').split('\n').filter(r => /await sendMail\(|=> sendMail\(/.test(r)).flatMap(r => [...r.slice(r.indexOf('sendMail('), r.search(/\)\.catch|, await sito\(\)\)/)).matchAll(/'([A-Z][^']+ [^']+)'|`([A-Z][^`]+ [^`]+)`/g)].map(m => (m[1] ?? m[2]).replace(/\$\{[^}]+\}/g, '{0}')))
+  assert.ok(frasi.length >= 9); for (const l of ['en', 'fr', 'es', 'de']) for (const f of frasi) assert.ok(mail[l][f], `email in ${l}: ${f}`)
   const d = { Testo: 'Text', 'Collegato {0}': 'Connected {0}' }
   assert.equal(tr('Testo 2', d), 'Text 2'); assert.equal(tr('Collegato ChatGPT', d), 'Connected ChatGPT'); assert.equal(tr('Mai visto', d), 'Mai visto'); assert.equal(tr('Testo'), 'Testo')
   assert.equal(linguaDi(['We design brands and products for people who care', 'All of our work is on this site, with more to come from the studio']), 'en')
   assert.equal(linguaDi(['Progettiamo il sito con cura per ogni cliente', 'Una selezione dei lavori più recenti, che sono nella pagina']), 'it'); assert.equal(linguaDi(['Huy Phan', '2024']), '')
-  assert.equal(linguaStudio(undefined, 'it-IT'), 'it'); assert.equal(linguaStudio('it', 'en'), 'it'); assert.equal(linguaStudio('xx', 'de'), 'en')
-  assert.equal(nomeInglese('Grigio scuro 2'), 'Dark grey 2'); assert.equal(nomeInglese('H1 alternativo'), 'H1 alternate'); assert.equal(nomeInglese('Hm bg'), 'Hm bg'); assert.equal(nomeInglese('Colore 4'), 'Color 4')
+  assert.equal(linguaStudio(undefined, 'it-IT'), 'it'); assert.equal(linguaStudio('it', 'en'), 'it'); assert.equal(linguaStudio('xx', 'de-AT'), 'de'); assert.equal(linguaStudio(undefined, 'pt'), 'en')
+  const it = ['Progettiamo il sito con cura', 'Una selezione dei lavori che sono nella pagina', 'Scrivi per una consulenza con lo studio', 'Lavoriamo con il cliente ogni giorno'], en = ['We design brands with care for you', 'All of our work is on this site', 'Write to us for a chat with the studio', 'More about the people and the place']
+  assert.deepEqual(lingueDi([...it, 'Dal 2010, il primo della città', ...en]), ['it', 'en']); assert.deepEqual(lingueDi([...it, 'We design brands with care for you']), ['it'], 'una frase sola non fa una lingua')
+  assert.equal(nomeIn('Grigio scuro 2'), 'Dark grey 2'); assert.equal(nomeIn('H1 alternativo'), 'H1 alternate'); assert.equal(nomeIn('Hm bg'), 'Hm bg'); assert.equal(nomeIn('Colore 4'), 'Color 4'); assert.equal(nomeIn('Spazio 0,125 rem'), 'Space 0.125 rem')
+  assert.equal(nomeIn('Grigio scuro 2', 'fr'), 'Gris foncé 2'); assert.equal(nomeIn('Verde chiaro', 'de'), 'Hellgrün'); assert.equal(nomeIn('Raggio 0,5 rem', 'es'), 'Radio 0,5 rem'); assert.equal(nomeIn('Nero', 'it'), 'Nero')
 })
 
 test('palette: i colori quasi uguali si vedono, si uniscono, seguono e si separano', async () => {

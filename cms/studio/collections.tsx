@@ -1,3 +1,4 @@
+import { minuscolo } from '../core/lingua.ts'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, ArrowUp, ChevronLeft, ChevronRight, ClipboardList, Copy, Database, Eye, FileText, Heading2, Heading3, Image as ImageIcon, Link2, List as ListIcon, ListOrdered, Plus, Quote, Trash2, Upload, type LucideIcon } from 'lucide-react'
 import type { CField, CItem, Collection, Field } from '../core/types.ts'
@@ -28,7 +29,7 @@ export function Collections() {
 }
 export function NewCollection() {
   const [n, setN] = useState<{ name: string; singular: string; slug: string; fields: CField[] } | null>(null)
-  if (!n) return <><h3 className="big">Nuova collezione</h3><div className="sec"><p className="help">Una collezione è un elenco di voci con gli stessi campi. Ogni voce ha la sua pagina, disegnata una volta sola.</p><div className="roles">{PRESETS.map(p => <button key={p.slug} onClick={() => setN(structuredClone(p))}><Database size={16} /><span><strong>{p.name}</strong><small>{p.hint}: {p.fields.map(f => f.label.toLowerCase()).join(', ')}</small></span></button>)}</div></div></>
+  if (!n) return <><h3 className="big">Nuova collezione</h3><div className="sec"><p className="help">Una collezione è un elenco di voci con gli stessi campi. Ogni voce ha la sua pagina, disegnata una volta sola.</p><div className="roles">{PRESETS.map(p => <button key={p.slug} onClick={() => setN(structuredClone(p))}><Database size={16} /><span><strong>{p.name}</strong><small>{p.hint}: {p.fields.map(f => minuscolo(f.label)).join(', ')}</small></span></button>)}</div></div></>
   return <><h3 className="big">Nuova collezione</h3><form className="sec form" onSubmit={e => { e.preventDefault(); createCollection(n.name.trim(), n.singular.trim() || n.name.trim(), n.slug, n.fields) }}>
     <label><span className="lab">Nome</span><input autoFocus required maxLength={80} value={n.name} onChange={e => setN({ ...n, name: e.target.value })} /></label><label><span className="lab">Una voce si chiama</span><input required maxLength={80} value={n.singular} onChange={e => setN({ ...n, singular: e.target.value })} /></label>
     <label><span className="lab">Indirizzo</span><input required value={n.slug} onChange={e => setN({ ...n, slug: e.target.value })} /></label><p className="url">{studio.s.doc!.site.url.replace(/^https?:\/\/|\/$/g, '')}{cleanSlug(n.slug)}/<b>nome-della-voce</b></p>

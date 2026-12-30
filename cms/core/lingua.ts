@@ -3,7 +3,7 @@
  *  avvolge da sola i testi che ci trova (vedi scripts/testi.mjs), qui si leggono. Senza dizionario resta l'italiano. */
 export type Dizionario = Record<string, string>
 /** le lingue che ci sono: per aggiungerne una basta un file in cms/lingue e una riga qui */
-export const LINGUE: Record<string, string> = { it: 'Italiano', en: 'English' }
+export const LINGUE: Record<string, string> = { it: 'Italiano', en: 'English', fr: 'Français', es: 'Español', de: 'Deutsch' }
 export const BISCOTTO = 'cms-lingua'
 
 /** nella pagina del canvas il dizionario è quello dello studio che la contiene */
@@ -48,10 +48,21 @@ const PAROLE: Record<string, string> = {
   pt: 'os as uma com para por não mais como nosso nossa seu sua está são em dos das também você',
   nl: 'de het een en van met voor zijn wij ons onze niet ook op naar bij wordt deze uw',
 }
+const INSIEMI = Object.entries(PAROLE).map(([l, p]) => [l, new Set(p.split(' '))] as const)
+const votiDi = (t: string) => { const w = t.toLowerCase().match(/\p{L}+/gu) ?? []; return INSIEMI.map(([l, s]) => [l, w.filter(x => s.has(x)).length] as const).sort((a, b) => b[1] - a[1]) }
 /** La lingua di questi testi, o '' se non è chiara. */
 export function linguaDi(testi: string[]) {
-  const w = testi.join(' ').toLowerCase().match(/\p{L}+/gu) ?? [], voti = Object.entries(PAROLE).map(([l, p]) => { const s = new Set(p.split(' ')); return [l, w.filter(x => s.has(x)).length] as const }).sort((a, b) => b[1] - a[1])
+  const voti = votiDi(testi.join(' '))
   return voti[0][1] >= 5 && voti[0][1] >= voti[1][1] * 1.5 ? voti[0][0] : ''
 }
+/** Le lingue di questi testi, dalla più usata. Conta le frasi, una per una: due parole in comune non fanno una seconda lingua. */
+export function lingueDi(testi: string[]) {
+  const n: Record<string, number> = {}
+  for (const t of new Set(testi)) { const v = votiDi(t); if (v[0][1] >= 2 && v[0][1] >= v[1][1] * 2) n[v[0][0]] = (n[v[0][0]] ?? 0) + 1 }
+  const l = Object.entries(n).sort((a, b) => b[1] - a[1]), tot = l.reduce((s, x) => s + x[1], 0)
+  return l.filter(([, x], i) => !i || (x >= 4 && x >= tot * .2)).map(([x]) => x)
+}
+/** In tedesco i nomi tengono la maiuscola anche a metà frase. */
+export const minuscolo = (s: string) => lingua() === 'de' ? s : s.toLowerCase()
 /** La lingua di Patchwork: quella scelta da chi lo usa, poi quella del sito. Se non c'è ancora, inglese. */
 export const linguaStudio = (scelta: string | undefined, sito: string | undefined) => { const b = (sito || 'it').toLowerCase().split('-')[0]; return scelta && LINGUE[scelta] ? scelta : LINGUE[b] ? b : 'en' }

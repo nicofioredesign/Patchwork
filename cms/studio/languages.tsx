@@ -1,5 +1,6 @@
 import { useDeferredValue, useMemo, useState } from 'react'
 import { BookText, Bot, Check as Tick, Eye, Globe, Plus, Square, Trash2, Undo2 } from 'lucide-react'
+import { minuscolo } from '../core/lingua.ts'
 import { langName, progress, rows, wrong, type Row as R } from '../core/i18n.ts'
 import { Check, Pct, Switch, Txt } from './fields.tsx'
 import { copy } from './common.ts'
@@ -33,7 +34,7 @@ function Lang({ code, back }: { code: string; back: () => void }) {
   const hit = (u: R) => (view === 'all' || (view === 'old' ? u.state === 'old' : u.state !== 'ok')) && (!q || `${u.text} ${u.t}`.toLowerCase().includes(q.toLowerCase())), shown = all.map(g => ({ ...g, units: g.units.filter(hit) })).filter(g => g.units.length), need = { all: p.total, todo: left, old: p.old }
   const ready = !!studio.api.translate && !!ai
   return <>
-    <div className="coll-h"><div className="btns"><button className="btn" aria-pressed={locale === code} onClick={() => studio.set({ locale: locale === code ? '' : code })}><Eye size={13} />{locale === code ? `Torna a ${langName(now!.site.lang).toLowerCase()}` : 'Vedi nella pagina'}</button>{!lock && <button className="ic" title="Elimina" aria-label={`Elimina ${name}`} onClick={() => setAsk(true)}><Trash2 size={14} /></button>}</div></div>
+    <div className="coll-h"><div className="btns"><button className="btn" aria-pressed={locale === code} onClick={() => studio.set({ locale: locale === code ? '' : code })}><Eye size={13} />{locale === code ? `Torna a ${minuscolo(langName(now!.site.lang))}` : 'Vedi nella pagina'}</button>{!lock && <button className="ic" title="Elimina" aria-label={`Elimina ${name}`} onClick={() => setAsk(true)}><Trash2 size={14} /></button>}</div></div>
     {ask && <div className="sec"><div className="ask"><p>Eliminare {name.toLowerCase()} e le sue {p.ok + p.old} traduzioni? Puoi sempre annullare.</p><div className="btns"><button className="btn" onClick={() => setAsk(false)}>Annulla</button><button className="btn pri" onClick={() => { if (studio.run([{ op: 'locale.delete', code }])) back() }}>Elimina</button></div></div></div>}
     <div className="sec coll-e"><Pct v={busy ? tr!.done / tr!.total : p.total ? p.ok / p.total : 1} label={busy ? `${tr!.done} di ${tr!.total}: ${tr!.now}` : left ? `${p.ok} testi tradotti su ${p.total}${p.old ? `, ${p.old} da rivedere` : ''}` : 'Tutto tradotto'} />
       {ready ? <><div className="btns">{busy ? <button className="btn" onClick={() => studio.stopTranslate()}><Square size={11} />Ferma</button> : <button className="btn pri" disabled={!left || !!tr} onClick={() => studio.translate(code, undefined, review)}><Bot size={14} />{left ? p.ok ? left === 1 ? 'Traduci 1 testo' : `Traduci ${left} testi` : 'Traduci tutto il sito' : 'Niente da tradurre'}</button>}</div>

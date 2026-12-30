@@ -92,7 +92,7 @@ export function Links() {
   const order = { rotto: 0, vuoto: 1, interno: 2, ancora: 3, esterno: 4, contatto: 5 }, rows = [...by].map(([href, uses]) => ({ href, uses, st: linkState(doc!, href) })).sort((a, b) => order[a.st] - order[b.st]), r = scelta?.startsWith('l:') ? rows.find(x => 'l:' + x.href === scelta) : undefined
   return <>
     <div className="sec"><p className="help">{links.length} link in tutto il sito, raccolti per destinazione.</p></div>
-    <div className="rows">{rows.map(x => <Riga key={x.href} id={'l:' + x.href} icona={<Link2 size={14} />} nome={nomeLink(doc!, x.href)} sotto={punti(x.uses.length)} fine={<em className={`tag ${x.st}`}>{x.st}</em>} />)}</div>
+    <div className="rows">{rows.map(x => <Riga key={x.href} id={'l:' + x.href} icona={<Link2 size={14} />} nome={nomeLink(doc!, x.href)} sotto={punti(x.uses.length)} fine={<em className={`tag ${x.st}`}>{STATO[x.st]}</em>} />)}</div>
     {r && <Destra id={r.href} titolo={nomeLink(doc!, r.href)} sotto={STATO[r.st]} chiudi={chiudi}>
       {r.st === 'vuoto' && r.uses.length > 1 ? <div className="sec"><p className="help">Ognuno ha bisogno della sua destinazione: aprili uno per uno.</p></div> : r.href.startsWith('contact:') ? <div className="sec"><p className="help">Segue i Contatti: cambialo lì e cambia ovunque.</p><button className="btn" onClick={() => studio.set({ panel: 'contacts', scelta: r.href.slice(8), inspector: true })}>Apri il contatto</button></div> : null}
       {!(r.st === 'vuoto' && r.uses.length > 1) && <Destinazione da={r.href} n={r.uses.length} fatto={a => studio.scegli('l:' + a)} />}

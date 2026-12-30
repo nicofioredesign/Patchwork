@@ -1,4 +1,4 @@
-import { trSchema } from '../core/lingua.ts'
+import { minuscolo, trSchema } from '../core/lingua.ts'
 import { scelta } from './vicine.ts'
 import { shown } from '../core/modules.ts'
 import type { Barrier } from '../runtime/access.ts'
@@ -309,7 +309,7 @@ export class Studio {
         const n = Object.keys(r.entries).length; if (n && !this.putTr(code, r.entries, key, r.from)) break; ok += n
         this.set({ tr: t = { ...t, done: t.done + b.keys.length, failed: [...t.failed, ...r.rejected] } })
       }
-      this.toast(stop.signal.aborted ? `Fermata. ${ok} testi in ${langName(code).toLowerCase()} sono già salvati.` : t.failed.length ? `${ok} testi tradotti, ${t.failed.length} da completare a mano.` : `${ok} testi tradotti in ${langName(code).toLowerCase()}.`, t.failed.length > 0 && !stop.signal.aborted)
+      this.toast(stop.signal.aborted ? `Fermata. ${ok} testi in ${minuscolo(langName(code))} sono già salvati.` : t.failed.length ? `${ok} testi tradotti, ${t.failed.length} da completare a mano.` : `${ok} testi tradotti in ${minuscolo(langName(code))}.`, t.failed.length > 0 && !stop.signal.aborted)
     } catch (e: any) { this.toast(stop.signal.aborted ? `Fermata. ${ok} testi già salvati.` : `${e.message}${ok ? ` ${ok} testi sono già salvati.` : ''}`, !stop.signal.aborted) }
     this.stopper = null; this.set({ tr: null })
   }
