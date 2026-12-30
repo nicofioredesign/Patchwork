@@ -2,6 +2,11 @@
 
 La versione installata in un sito è in `cms/versione.json`. Per aggiornarlo: `/patchwork aggiorna` in Claude Code.
 
+## 0.5.1
+
+- **Aggiungi, Navigator e Componenti compaiono solo se servono.** Lo capisce dall'import: se ogni pagina è scritta a codice restano nascosti. Tornano da soli quando apri una pagina di blocchi o crei un componente, e li accendi o spegni tu da Impostazioni, Moduli.
+- **Menu e dati comuni in Pagine**, sotto "In tutte le pagine". I pezzi di una pagina a codice sono a destra, in "Parti della pagina".
+
 ## 0.5.0
 
 - **A sinistra scegli, a destra lavori.** Vale per ogni pannello: la barra a sinistra resta ferma con il suo elenco, la colonna di destra mostra ciò che hai scelto e tutto quello che ci puoi fare. Se clicchi un elemento nella pagina, la destra segue quello.

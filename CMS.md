@@ -67,7 +67,7 @@ npm run cms:importa -- --attiva   # le pagine passano al CMS; gli originali vann
 ```
 
 - **Due modi, scelti da solo**: *a sezioni*, quando ogni sezione si può staccare; *intero*, quando la pagina è fatta di componenti dentro altri componenti, ha contenuti nei file di dati o un indirizzo variabile. Per deciderlo tu alla prima importazione: `npm run cms:importa -- --intero` oppure `-- --a-sezioni`.
-- **Pagina intera**: markup, CSS e animazioni non cambiano. Nel Navigator trovi i pezzi nell'ordine della pagina, con testi, foto e voci; con un clic la pagina ci arriva. I pezzi si modificano ma non si spostano né si tolgono: l'ordine è nel codice.
+- **Pagina intera**: markup, CSS e animazioni non cambiano. In Pagine, scelta la pagina, a destra apri Parti della pagina: trovi i pezzi nell'ordine giusto, con testi, foto e voci; con un clic la pagina ci arriva. I pezzi si modificano ma non si spostano né si tolgono: l'ordine è nel codice.
 - **In tutte le pagine**: menu, piè di pagina e altre parti del layout, più i dati usati in più punti ("Dati del sito").
 - **Pagine con indirizzo variabile** (`/project/[slug]`): diventano una collezione e una pagina modello, con gli stessi indirizzi.
 - **Cosa diventa modificabile**: titoli, testi (grassetti compresi), link, immagini, anche quelle importate con `import foto from`, ed elenchi scritti nel codice o in un file di dati. In un elenco le icone diventano una scelta tra quelle usate e le parole (`tags`) un campo separato da virgole. Valgono anche schede, nastri con le voci ripetute, elenchi dentro altri elenchi, sfondi e video.
@@ -90,6 +90,8 @@ Prima di `--attiva` salva il lavoro in git, poi confronta le pagine.
 - Segnala anche i blocchi che contengono più sezioni, perché nello studio sarebbero un pezzo unico.
 
 Nel Navigator ogni sezione scritta a codice mostra le sue parti: titoli, testi, foto e voci.
+
+Aggiungi, Navigator e Componenti compaiono solo se servono: quando almeno una pagina è fatta di blocchi, o hai creato un componente. Se ogni pagina è scritta a codice restano nascosti, e l'import lo dice. Se apri o crei una pagina di blocchi, tornano. Menu e dati comuni sono in Pagine, sotto In tutte le pagine. Per decidere tu: Impostazioni, Moduli.
 
 ## Rendere modificabile una sezione
 

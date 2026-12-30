@@ -77,7 +77,7 @@ Da qui in poi le pagine le mostra il CMS e l'aspetto resta lo stesso. I file ori
 | Dal sito | Nello studio |
 |---|---|
 | Pagine, anche con indirizzo variabile come `/project/[slug]` | Pagine e Collezioni |
-| Sezioni, testi, link, immagini | Navigator e canvas |
+| Sezioni, testi, link, immagini | Clic nella pagina, colonna di destra |
 | Menu, piè di pagina, parti nel layout | "In tutte le pagine" |
 | Colori, misure, griglia | Palette e Griglia |
 | Stili di titoli e paragrafi | Tipografia |
@@ -89,7 +89,7 @@ Ciò che nasce solo dal codice, come una scena 3D o un disegno su canvas, contin
 ## Usare lo studio
 
 1. **Clicca** un testo nella pagina e scrivi: font, misura e colore sono nella colonna di destra. Scegli alcune parole per metterle in grassetto o farne un link. Clicca una foto per cambiarla.
-2. **Navigator** mostra i pezzi della pagina: cliccane uno per arrivarci, trascinalo per spostarlo.
+2. **Navigator** compare nei siti fatti di blocchi e mostra i pezzi della pagina: cliccane uno per arrivarci, trascinalo per spostarlo.
 3. In alto scegli la **larghezza**: computer, tablet, telefono.
 4. Tutto si salva da solo **in bozza**. Con Cmd+Z annulli.
 5. **Pubblica** manda online tutto, solo ciò che scegli, oppure a un orario preciso. In **Versioni** torni a una pubblicazione precedente.

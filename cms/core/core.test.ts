@@ -21,7 +21,14 @@ import { apply, changes, compose, expand, notes } from './publish.ts'
 import { below, beside, columnsOf, columnStyles, gridOf, moveTo, repeatable, sideways } from './arrange.ts'
 import { parseList, pasteList } from './paste.ts'
 import { differences } from './diff.ts'
-import { shown } from './modules.ts'
+import { aBlocchi, shown } from './modules.ts'
+test('moduli: Aggiungi, Navigator e Componenti solo se la pagina è fatta di blocchi', () => {
+  const n = (type: string, children?: any[]) => ({ id: type + Math.random(), type, props: {}, children }), d: any = { site: { modules: {} }, components: [{ id: 'c1', name: 'Menu', root: n('guscio') }, { id: 'c2', name: 'Dati', root: n('dati-del-sito') }], pages: [{ id: 'p', title: 'Home', slug: '/', root: n('container', [n('home-page')]) }], collections: [], plugins: {} }, vede = () => ['add', 'tree', 'components'].filter(x => shown(d, x)).join()
+  assert.equal(vede(), ''); d.pages.push({ id: 'u', slug: '/404', utility: 'notfound', root: n('container', [n('section', [n('heading')])]) }); assert.equal(vede(), '')
+  d.components.push({ id: 'c3', name: 'Scheda', root: n('section') }); assert.equal(vede(), 'components')
+  d.pages.push({ id: 'q', slug: '/nuova', root: n('container', []) }); assert.equal(vede(), 'add,tree,components'); assert.ok(aBlocchi(d.pages[2].root))
+  d.site.modules = { add: false, tree: true }; assert.equal(vede(), 'tree,components'); delete d.site.modules; assert.equal(vede(), 'add,tree,components')
+})
 import { advise, ratioName } from './fitting.ts'
 import { folderAt, folderList, loose } from './folders.ts'
 import { contactHref, contactText, readContact, strayContacts, entityOf } from './contacts.ts'

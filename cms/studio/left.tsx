@@ -130,7 +130,7 @@ function Pages() {
     <h3 className="pgs-h">Pagine statiche{!lock && <button className="ic" title="Nuova pagina" aria-label="Nuova pagina" onClick={() => nuova()}><Plus size={14} /></button>}</h3>
     <div className="pgs" {...keys} {...dnd.box} aria-label="Pagine statiche">{tree.map(n => line(n, 0, []))}</div>{dnd.ghost}
     {!lock && <div className="sec"><p className="help">Trascina una pagina sopra un'altra per farne una sottopagina, o tra due per riordinarle. Il vecchio indirizzo porta da solo al nuovo.</p></div>}
-    <CollectionPages /><UtilityPages />
+    <CollectionPages /><Comuni /><UtilityPages />
     {(!lock || via > 0) && <><h3 className="pgs-h">Vecchi indirizzi</h3><div className="rows pgs-r"><Riga id="vecchi" icona={<Signpost size={14} />} nome="Reindirizzamenti" sotto={via ? `${via} ${via === 1 ? 'indirizzo porta' : 'indirizzi portano'} a una pagina` : 'Nessuno, per ora'} /></div></>}
     {scelta?.startsWith('nuova/') && !lock && <Destra id={scelta} titolo={scelta === 'nuova/' ? 'Nuova pagina' : 'Nuova sottopagina'} chiudi={() => studio.scegli(null)}><NewPage parent={scelta.slice(6)} origin={origin} /></Destra>}
     {scelta === 'vecchi' && <Destra id="vecchi" titolo="Vecchi indirizzi" chiudi={() => studio.scegli(null)}><Redirects origin={origin} /></Destra>}
@@ -145,6 +145,11 @@ function CollectionPages() {
       <button className="grow" title={t ? 'Apri la pagina modello' : 'Manca la pagina modello'} onClick={() => { if (t) return vai(t.id); if (lock) return studio.openItem(c.id); const p = templatePage(doc, c); if (studio.run([{ op: 'page.create', page: p }])) studio.open({ kind: 'page', id: p.id }) }}><LayoutTemplate size={14} /><span>{c.name}<small>{t ? `${c.slug}/…, ${live} ${live === 1 ? 'pagina online' : 'pagine online'}` : 'Senza pagina modello: clic per crearla'}</small></span></button>
       <button className="ic" title={`Aggiungi ${c.singular.toLowerCase()}`} aria-label={`Aggiungi una voce a ${c.name}`} onClick={() => askItem(c)}><Plus size={14} /></button><button className="ic" title="Voci e campi" aria-label={`Apri ${c.name}`} onClick={() => studio.openItem(c.id)}><Database size={13} /></button></div> })}
       {!list.length && <p className="help pgs-n">Articoli, progetti, prodotti: disegni una pagina sola e ogni voce la riempie.</p>}</div></>
+}
+/** Menu, contatti e dati comuni: li trova l'import, si vedono in ogni pagina e si cambiano una volta sola. */
+function Comuni() {
+  const { doc, sel } = useStudio(), l = doc!.components.filter(c => fisso(c.root) && partsOf(c.root).length)
+  return !l.length ? null : <><h3 className="pgs-h">In tutte le pagine</h3><div className="pgs">{l.map(c => <div className="pg" key={c.id} data-on={sel === c.root.id || undefined}><i className="tw" /><button className="grow" onClick={() => studio.set({ sel: c.root.id, inner: null, path: null, tab: 'content', scelta: null, inspector: true })}><PanelTop size={14} /><span>{c.name}</span></button></div>)}</div></>
 }
 function UtilityPages() {
   const { doc: d, view, lock } = useStudio(), doc = d!, all = Object.entries(UTILITY) as [keyof typeof UTILITY, (typeof UTILITY)['notfound']][], icon = { notfound: FileX, search: Search, closed: Construction }
@@ -232,7 +237,8 @@ function partsOf(n: CmsNode): Part[] {
   return [...mine, ...out]
 }
 const linkName = (h: string | undefined, l: string) => { const c = h && contactOf(studio.s.doc!, h); return c ? c.label || contactText(c) : l }
-function Tree() {
+/** Il Navigator. Con piatta, solo i pezzi di una pagina scritta a codice: stanno a destra, sotto le impostazioni della pagina. */
+export function Tree({ piatta }: { piatta?: boolean }) {
   const keys = useTree(), s = useStudio(), root = studio.root(), [shut, setShut] = useState<Set<string>>(new Set()), [wide, setWide] = useState<Set<string>>(new Set())
   useEffect(() => { document.querySelector('.tree [aria-selected=true]')?.scrollIntoView({ block: 'nearest' }) }, [s.sel])
   const at = new Map<string, { n: CmsNode; up: CmsNode | null; i: number; d: number }>(), index = (n: CmsNode, up: CmsNode | null, i: number, d: number) => { at.set(n.id, { n, up, i, d }); n.children?.forEach((k, j) => index(k, n, j, d + 1)) }; if (root) index(root, null, 0, 0)
@@ -280,6 +286,7 @@ function Tree() {
       {n.motion?.length ? <Zap size={11} aria-label="Ha interazioni" /> : null}{n.hidden?.[s.device] ? <small>nascosto</small> : null}{free && parent && <Grip />}
     </div>{!shut.has(n.id) && kids.map(k => render(k, d + 1, n))}{!shut.has(n.id) && rows(n, d, parts, free)}</div>
   }
+  if (piatta) { const n = root.children![0]; return <div className="tree" {...keys} aria-label="Parti della pagina">{rows(n, -1, partsOf(n), false)}</div> }
   return <><div className="tree" {...keys} {...dnd.box} aria-label="Navigator">{render(root, 0, null)}{fissi.length > 0 && <><h3 className="tree-h">In tutte le pagine</h3>{fissi.map(n => render(n, 0, null))}</>}</div>{dnd.ghost}</>
 }
 

@@ -41,7 +41,8 @@ export function Inspector() {
   const pagina = studio.page, ref = studio.itemRef(), presa = scelta(s.doc!, s.schema, s.sel, s.path, ref), l = pagina && !s.locale && s.mode === 'edit' ? fonti(s.doc!, s.schema, pagina, s.ordine, ref) : [], libera = !hit || (!s.path && !!studio.block(hit.node.type)?.intero)
   // con Collezioni aperto a destra c'è quella scelta, finché non clicchi qualcosa nella pagina
   if (s.panel === 'collections' && libera) return <Suspense fallback={<aside className="right" />}><Collezione /></Suspense>
-  const nudo = libera ? hit?.node : undefined, elenco = l.length > 0 && libera, suLato = (v: 'content' | 'page', sel = s.sel) => setLato({ view: s.view, sel, v }), /* la pagina di una collezione apre le sue voci, le altre indirizzo e SEO; un clic nella pagina porta al contenuto */ suPagina = (lato && lato.view === s.view && lato.sel === s.sel ? lato.v : hit || pagina?.kind === 'collection' ? 'content' : 'page') === 'page'
+  // il menu e i dati comuni non sono della pagina: scelti da Pagine, a destra ci sono solo i loro campi
+  const comune = !!hit && !s.path && studio.block(hit.node.type)?.area === 'shell', nudo = libera && !comune ? hit?.node : undefined, elenco = l.length > 0 && libera && !comune, suLato = (v: 'content' | 'page', sel = s.sel) => setLato({ view: s.view, sel, v }), /* la pagina di una collezione apre le sue voci, le altre indirizzo e SEO; un clic nella pagina porta al contenuto */ suPagina = (lato && lato.view === s.view && lato.sel === s.sel ? lato.v : hit || pagina?.kind === 'collection' ? 'content' : 'page') === 'page'
   let tutta: CmsNode | undefined = nudo; if (!tutta && pagina) walk(pagina.root, n => { if (!tutta && studio.block(n.type)?.intero) tutta = n })
   const campi = tutta && studio.block(tutta.type)?.fields, resto = campi && Object.keys(s.lock ? content(campi) : campi).some(k => k !== 'cmsSlug') ? <Content node={tutta!} canComponent={false} /> : undefined
   // la pagina ha un posto suo, accanto al suo contenuto
@@ -63,7 +64,7 @@ export function Inspector() {
       <button className="ic" title="Elimina (Canc)" aria-label="Elimina" disabled={!parent} onClick={() => studio.remove()}><Trash2 size={14} /></button>
     </header>
     <PartPick node={node} />
-    {!(nude && testa) && <Tabs id="prop" label="Proprietà" value={tab} onChange={tab => studio.set({ tab })} list={([['content', 'Contenuto'], ['style', 'Stile'], ['motion', `Interazioni${count ? ` ${count}` : ''}`]] as const).filter(([t]) => t === 'content' || (!nude && (t !== 'motion' || (allowed(s.doc!, 'motion') && def?.area !== 'shell'))))} />}
+    {!nude && <Tabs id="prop" label="Proprietà" value={tab} onChange={tab => studio.set({ tab })} list={([['content', 'Contenuto'], ['style', 'Stile'], ['motion', `Interazioni${count ? ` ${count}` : ''}`]] as const).filter(([t]) => t === 'content' || (!nude && (t !== 'motion' || (allowed(s.doc!, 'motion') && def?.area !== 'shell'))))} />}
     <div className="scroll" key={node.id} {...panelOf('prop', tab)}>{nude && <p className="help" style={{ padding: '10px 14px 0' }}>Per cambiare lo stile, clicca un testo nella pagina.</p>}
       {tab === 'content' && <><Arrange key={'a' + node.id} node={node} />{comp ? <InstanceFields node={node} /> : <Content node={node} canComponent={!!parent && allowed(s.doc!, 'components')} />}<ElementSettings node={node} /></>}
       {(tab === 'style' || (tab === 'motion' && !allowed(s.doc!, 'motion'))) && <><Columns node={node} /><StyleTab node={node} /></>}

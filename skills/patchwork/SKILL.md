@@ -29,7 +29,7 @@ Installa le dipendenze, fai la build e salva uno screenshot intero di ogni pagin
 
 L'importatore sceglie da solo come portare il sito, e lo scrive nel resoconto:
 - **a sezioni**: ogni sezione è un blocco suo, che si sposta e si duplica;
-- **intero**: la pagina resta com'è e i suoi pezzi sono nel Navigator. Succede quando i componenti sono uno dentro l'altro, i contenuti stanno in file di dati o c'è un indirizzo variabile (`[slug]`, che diventa una collezione). È il caso normale dei siti con molte animazioni: non spezzarli a mano.
+- **intero**: la pagina resta com'è e i suoi pezzi sono in Pagine, a destra, sotto Parti della pagina. Aggiungi, Navigator e Componenti restano nascosti perché non servono: dimmelo in una riga. Succede quando i componenti sono uno dentro l'altro, i contenuti stanno in file di dati o c'è un indirizzo variabile (`[slug]`, che diventa una collezione). È il caso normale dei siti con molte animazioni: non spezzarli a mano.
 
 Prima di andare avanti controlla che ci sia tutto. Confronta le pagine in `app/` con quelle dello studio, le immagini di `public/` con quelle in File, telefono, email e social con i Contatti, le variabili e la griglia del CSS con Palette, Misure e Griglia. Se manca qualcosa che nel codice c'è, è un difetto del kit: dimmi quale file e quale riga.
 
@@ -84,7 +84,7 @@ In **Immagini** ci sono tutte le foto con il loro testo. Dopo l'importazione dim
 1. `npm run cms:sezioni` deve rispondere che tutte le sezioni sono nel CMS.
 2. Typecheck, lint e build come li fa il sito.
 3. Chiedimi il sì per `npm run cms:importa -- --attiva`. Poi rifai gli screenshot del passo 2 e confrontali: differenze visibili vanno corrette, non spiegate.
-4. Apri `/studio`. Ogni pagina deve vedersi per intero, non solo il menu, a 1280 e a 390 px. Poi prova: cambia un titolo cliccandolo (anche uno animato), clicca un pezzo nel Navigator e guarda che la pagina ci arrivi, cambia una foto, un contatto e un colore della palette. Poi annulla tutto.
+4. Apri `/studio`. Ogni pagina deve vedersi per intero, non solo il menu, a 1280 e a 390 px. Poi prova: cambia un titolo cliccandolo (anche uno animato), clicca un pezzo nel Navigator (o in Parti della pagina, se il Navigator è nascosto) e guarda che la pagina ci arrivi, cambia una foto, un contatto e un colore della palette. Poi annulla tutto.
 
 ## 9. Dimmi com'è andata
 Breve, in quest'ordine: pagine e sezioni gestibili; cosa resta nel codice e perché; colori e stili di testo trovati; link senza destinazione; cosa devo decidere io. Se il sito nasce da una clonazione, ricordami testi, foto, loghi e marchi non miei da sostituire prima di metterlo online.

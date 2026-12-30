@@ -6,7 +6,7 @@ import { BREAKPOINTS } from '../core/types.ts'
 import { find } from '../core/ops.ts'
 import { openSettings, until } from './common.ts'
 import { fontLink, fontsCss } from '../core/fonts.ts'
-import { MODULES, allowed, shown } from '../core/modules.ts'
+import { aBlocchi, MODULES, allowed, shown } from '../core/modules.ts'
 import { Boundary } from '../runtime/boundary.tsx'
 import { CompareBar } from './compare.tsx'
 import { CanvasSettings, VisionFilter } from './canvas-settings.tsx'
@@ -55,7 +55,7 @@ export function App() {
   // i font del sito servono anche qui, per le anteprime nei pannelli
   const fonts = fontsCss(s.doc)
   const doppi = doppioni(s.doc.type).length
-  const play = s.mode === 'play' || !!s.compare || !!s.heat, rail = RAIL.filter(r => s.role === 'view' ? r?.[0] === 'pages' : (!s.lock || (r && SAFE.includes(r[0]))) && (!r || shown(s.doc!, r[0]) || (r[0] === 'collections' && allowed(s.doc!, 'collections') && elenchi(s.doc!, s.schema).length > 0)) && !(r?.[0] === 'stats' && (s.guest || !studio.api.stats))).filter((r, i, l) => r || (i > 0 && l[i - 1] && l.slice(i).some(Boolean)))
+  const play = s.mode === 'play' || !!s.compare || !!s.heat, rail = RAIL.filter(r => s.role === 'view' ? r?.[0] === 'pages' : (!s.lock || (r && SAFE.includes(r[0]))) && (!r || shown(s.doc!, r[0]) || ((r[0] === 'add' || r[0] === 'tree') && allowed(s.doc!, r[0]) && !!studio.root() && (s.view.kind === 'component' || aBlocchi(studio.root()!))) || (r[0] === 'collections' && allowed(s.doc!, 'collections') && elenchi(s.doc!, s.schema).length > 0)) && !(r?.[0] === 'stats' && (s.guest || !studio.api.stats))).filter((r, i, l) => r || (i > 0 && l[i - 1] && l.slice(i).some(Boolean)))
   return <div className="app" data-play={play || undefined} data-cmp={s.compare || s.heat ? '' : undefined} data-bar={s.canvas.bar} data-accanto={(!play && s.panel && ACCANTO.includes(s.panel)) || undefined}>
     <style>{fonts}</style>{(s.doc.fonts ?? []).filter(f => !f.faces?.length).map(f => <link key={f.id} rel="stylesheet" href={fontLink(f)} />)}
     <Top />

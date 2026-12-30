@@ -16,6 +16,7 @@ import { applyOps, collectLinks, linkState, walk } from '../core/ops.ts'
 import { problem } from '../core/check.ts'
 import { PRIMITIVES } from '../core/blocks.ts'
 import { folderAt } from '../core/folders.ts'
+import { MODULES, shown } from '../core/modules.ts'
 
 const DIR = join(src, 'blocks/importati'), ORIGIN = join(DIR, 'origine.json'), PAGES = join(DIR, 'pagine.json'), STYLE = join(DIR, 'stile.json'), SITE = join(cwd, 'content/site.json'), quiet = process.argv.includes('--json')
 const read = f => { try { return JSON.parse(readFileSync(f, 'utf8')) } catch { return null } }
@@ -568,8 +569,10 @@ writeFileSync(SITE, JSON.stringify(doc, null, 2) + '\n')
 const strict = new Set(), css = d => { for (const e of readdirSync(d, { withFileTypes: true })) { const f = join(d, e.name); if (e.isDirectory()) { if (!/^(node_modules|\.next|cms|public|\..*)$/.test(e.name)) css(f) } else if (/\.(css|scss)$/.test(e.name)) for (const m of readFileSync(f, 'utf8').replace(/\/\*[^]*?\*\//g, '').matchAll(/[^{};]*(?:(?:main|body)[\w.#-]*\s*>\s*(?:section|header|footer|div|\*|:)|section\s*[+~]\s*section|section:(?:first|last|nth)[\w-]*)[^{};]*(?=\{)/g)) strict.add(`${m[0].trim().replace(/\s+/g, ' ')}  ${rel(f)}`) } }; css(src)
 if (strict.size) report.push({ avvisi: [...strict].slice(0, 5).map(x => `CSS da ricontrollare, la regola vale sui figli diretti: ${x}`) })
 
+// quello che questo sito non usa non occupa posto nello studio
+const spenti = MODULES.filter(m => ['add', 'tree', 'components'].includes(m.id) && !shown(doc, m.id)).map(m => m.name)
 const made = report.reduce((n, r) => n + (r.fatte?.length ?? 0), 0)
-if (quiet) console.log(JSON.stringify({ pagine: report, contatti: doc.contacts ?? [], palette: [...(look?.add ?? []), ...(sheet?.add ?? [])], griglia: site.site.grid ?? null, file: shelved, collezioni: (doc.collections ?? []).map(c => ({ nome: c.name, voci: c.items.length, indirizzo: c.slug })), modo: tutto ? 'intero' : 'a sezioni', testi: testi?.types.map(t => ({ id: t.id, nome: t.name, classi: t.css, aspetto: t.da, dove: t.dove })) ?? [], avvisi: [...(look?.warn ?? []), ...(inteso?.avvisi ?? [])], coloriNelCodice: Object.fromEntries([...(look?.rest ?? [])].map(([f, s]) => [rel(f), [...s]])), link: collectLinks(doc).map(l => ({ testo: l.label, verso: l.href, stato: linkState(doc, l.href) })) }, null, 1))
+if (quiet) console.log(JSON.stringify({ pagine: report, contatti: doc.contacts ?? [], palette: [...(look?.add ?? []), ...(sheet?.add ?? [])], griglia: site.site.grid ?? null, file: shelved, collezioni: (doc.collections ?? []).map(c => ({ nome: c.name, voci: c.items.length, indirizzo: c.slug })), modo: tutto ? 'intero' : 'a sezioni', nascosti: spenti, testi: testi?.types.map(t => ({ id: t.id, nome: t.name, classi: t.css, aspetto: t.da, dove: t.dove })) ?? [], avvisi: [...(look?.warn ?? []), ...(inteso?.avvisi ?? [])], coloriNelCodice: Object.fromEntries([...(look?.rest ?? [])].map(([f, s]) => [rel(f), [...s]])), link: collectLinks(doc).map(l => ({ testo: l.label, verso: l.href, stato: linkState(doc, l.href) })) }, null, 1))
 else {
   for (const r of report) { if (!r.pagina) { r.avvisi.forEach(a => console.log(`  ! ${a}`)); continue } console.log(`\n${r.pagina}  (${r.file})`); for (const x of r.fatte) console.log(`  ✓ ${x.nome.padEnd(24)} ${x.campi === 1 ? '1 campo ' : `${x.campi} campi`}${x.resta.length ? `; resta nel codice: ${x.resta.join(', ')}` : ''}`); for (const x of r.fatte) if (x.pezzi?.length) console.log(`      ${x.pezzi.slice(0, 14).join(', ')}${x.pezzi.length > 14 ? '…' : ''}`); if (r.collezione) console.log(`  ✓ Collezione ${r.collezione}`); for (const x of r.saltate) console.log(`  ○ ${x.nome.padEnd(24)} da completare: ${x.perche}  ${x.dove}`); for (const a of r.avvisi) console.log(`  ! ${a}`) }
   const both = report.flatMap(r => r.insieme ?? []); if (both.length) console.log(`\nUguali in più pagine, ora si cambiano una volta sola: ${both.join(', ')}`)
@@ -590,6 +593,7 @@ else {
   if (Object.keys(ways).length) { const say = { interno: ['interno', 'interni'], ancora: 'verso un punto della pagina', esterno: ['esterno', 'esterni'], contatto: ['contatto', 'contatti'], vuoto: 'senza destinazione', rotto: 'verso pagine che non trovo' }; console.log(`Link: ${Object.keys(say).filter(k => ways[k]).map(k => n1(ways[k].length, ...(Array.isArray(say[k]) ? say[k] : [say[k], say[k]]))).join(', ')}`); for (const l of ways.rotto ?? []) console.log(`  ! ${l.label}: ${l.href}`) }
   if (shelved) console.log(`\nFile: ${shelved} da public/${doc.folders?.length ? `, in ${doc.folders.length} ${doc.folders.length === 1 ? 'cartella' : 'cartelle'}` : ''}`)
   if (doc.contacts?.length) console.log(`\nContatti: ${doc.contacts.map(c => c.value).join(', ')}`)
+  if (made && spenti.length) console.log(`\nNascosti nello studio perché il sito è scritto a codice: ${spenti.join(', ')}. Si riaccendono da Impostazioni, Moduli.`)
   console.log(made ? `\n${made} sezioni nello studio. Le tue pagine sono ancora online come prima.\nQuando ti convincono: npm run cms:importa -- --attiva` : '\nNessuna sezione nuova.')
 }
 
