@@ -31,7 +31,7 @@ export type Panel = 'add' | 'pages' | 'tree' | 'components' | 'palette' | 'type'
 /** Pannelli che a sinistra hanno solo le voci: aprendoli, a destra c'è già la prima. */
 /** Pannelli che stanno insieme sotto una sola icona, con le schede in alto. La chiave è quello che si apre per primo. */
 export const UNITI: Partial<Record<Panel, { nome: string; schede: [Panel, string][] }>> = {
-  palette: { nome: 'Stile', schede: [['palette', 'Palette'], ['type', 'Tipografia'], ['grid', 'Griglia']] },
+  palette: { nome: 'Design', schede: [['palette', 'Palette'], ['type', 'Tipografia'], ['grid', 'Griglia']] },
   contacts: { nome: 'Contatti e link', schede: [['contacts', 'Contatti'], ['links', 'Link']] },
 }
 export const unione = (p: Panel | null) => Object.values(UNITI).find(u => u.schede.some(([x]) => x === p))
@@ -55,7 +55,7 @@ export interface S {
   /** testo preciso: id dell'elemento dentro un componente e campo dentro una sezione a codice */
   inner: string | null; path: string | null; computed: Record<string, string | number> | null; pickFont: number
   panel: Panel | null; inspector: boolean; /** la voce scelta nell'elenco di sinistra: a destra c'è il suo dettaglio */ scelta: string | null; tab: 'content' | 'style' | 'motion'; /** interazione in prova adesso nella pagina */ playing?: { id: string; n: number }; /** misure dei posti per le foto nell'elemento scelto */ slots?: Record<string, Slot>; /** file scelti nel pannello File: a destra se ne vedono i dettagli */ files?: string[]; /** colonne e margini letti dalla pagina, con la guida accesa */ grid?: { cols: number; gap: number; left: number; width: number; found: boolean }; /** colonne degli elenchi nella sezione scelta */ lists?: Record<string, number>
-  device: Device; state: StateKey | null; mode: 'edit' | 'play'
+  device: Device; state: StateKey | null; mode: 'edit' | 'play'; /** ingrandimento della pagina, sopra la misura che entra nello schermo: 1 = intera */ lente: number
   role: Role; lock: boolean; theme: Theme
   save: 'saved' | 'saving' | 'error'; login: boolean; fatal: string
   toast: { text: string; bad?: boolean; n: number } | null; /** testi alternativi in scrittura */ alt: { done: number; total: number } | null
@@ -77,9 +77,11 @@ export { deviceAt }
 type Drag = { node: () => CmsNode; label: string }
 
 export class Studio {
-  s: S = { ordine: {}, visti: {}, chat: NO_CHAT, doc: null, schema: { /* gli elementi base ci sono sempre; quelli del sito arrivano con la pagina */ blocks: PRIMITIVES, plugins: [] }, rev: 0, publishedRev: 0, view: { kind: 'page', id: '' }, sel: null, inner: null, path: null, computed: null, pickFont: 0, panel: 'add', scelta: null, inspector: true, tab: 'style', device: 'base', state: null, mode: 'edit', role: 'full', lock: false, theme: savedTheme(), save: 'saved', login: false, fatal: '', toast: null, alt: null, undo: [], redo: [], peers: [], item: {}, coll: null, dentro: null, canvas: loadView(), domIssues: null, barriers: null, checking: false, jobs: [], me: null, host: null, hosting: '', stack: null, storage: '', access: false, canPublish: true, ai: '', mine: true, span: { days: 30, dev: '', vs: true }, heat: null, banner: false, compare: null, plansAt: 0, locale: '', tr: null, guest: null, linksWhy: null }
+  s: S = { ordine: {}, visti: {}, chat: NO_CHAT, doc: null, schema: { /* gli elementi base ci sono sempre; quelli del sito arrivano con la pagina */ blocks: PRIMITIVES, plugins: [] }, rev: 0, publishedRev: 0, view: { kind: 'page', id: '' }, sel: null, inner: null, path: null, computed: null, pickFont: 0, panel: 'add', scelta: null, inspector: true, tab: 'style', device: 'base', state: null, mode: 'edit', lente: 1, role: 'full', lock: false, theme: savedTheme(), save: 'saved', login: false, fatal: '', toast: null, alt: null, undo: [], redo: [], peers: [], item: {}, coll: null, dentro: null, canvas: loadView(), domIssues: null, barriers: null, checking: false, jobs: [], me: null, host: null, hosting: '', stack: null, storage: '', access: false, canPublish: true, ai: '', mine: true, span: { days: 30, dev: '', vs: true }, heat: null, banner: false, compare: null, plansAt: 0, locale: '', tr: null, guest: null, linksWhy: null }
   frame: HTMLIFrameElement | null = null
   zoom = 1
+  /** quanto resta da spostare a sinistra, in alto, a destra, in basso, e il punto da tenere fermo mentre si ingrandisce */
+  spazio = [0, 0, 0, 0]; punto: { x: number; y: number } | null = null
   drag: Drag | null = null
   clip: CmsNode | null = null
   styleClip: Styles | null = null
@@ -111,6 +113,8 @@ export class Studio {
   subscribe = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f) } }
   get = () => this.s
   set(p: Partial<S>) {
+    // cambiando modalità o misura si riparte dalla pagina intera
+    if (this.s.lente !== 1 && p.lente === undefined && ((p.mode && p.mode !== this.s.mode) || (p.device && p.device !== this.s.device) || p.compare || p.heat || (p.canvas && (p.canvas.scale !== this.s.canvas.scale || p.canvas.width !== this.s.canvas.width || p.canvas.frame !== this.s.canvas.frame)))) p = { ...p, lente: 1 }
     // i pannelli in due colonne aprono anche la destra, che sugli schermi stretti si richiude uscendo
     if (p.panel !== undefined && p.panel !== this.s.panel) { const due = p.panel && IN_DUE.includes(p.panel); p = { scelta: null, ...(due ? { sel: null, inspector: true } : { ...(p.panel && (SEMPRE.includes(p.panel) || p.panel === 'images') ? { sel: null, ...(innerWidth < 1100 ? {} : { inspector: true }) } : {}), ...(innerWidth < 1100 && this.aDestra ? { inspector: false } : {}) }), ...p } }
     // un clic nella pagina porta a destra l'elemento cliccato
@@ -322,6 +326,9 @@ export class Studio {
     } catch (e: any) { this.toast(e.message, true) }
     this.altStop = null; this.altCoda = []; this.set({ alt: null })
   }
+  /** Ingrandisce la pagina senza cambiarne l'impaginazione. Il punto indicato, in pixel della pagina, resta sotto al mouse. */
+  ingrandisci(lente: number, punto: { x: number; y: number } | null = null) { this.punto = punto; const l = Math.min(6, Math.max(1, lente)); this.set({ lente: l < 1.02 ? 1 : l }) }
+  passo(su: boolean) { const P = [1, 1.25, 1.5, 2, 3, 4, 6], l = this.s.lente; this.ingrandisci((su ? P.find(x => x > l + .01) : P.findLast(x => x < l - .01)) ?? l) }
   setCanvas(p: Partial<View>) { const canvas = { ...this.s.canvas, ...p }; try { localStorage.setItem('cms-canvas', JSON.stringify(canvas)) } catch { /* vale solo per ora */ } this.set({ canvas }) }
 
   /** Aspetta che tutto ciò che hai fatto sia arrivato al server. */
@@ -443,6 +450,7 @@ export class Studio {
     const k = e.key.toLowerCase(), c = this.s.compare
     if (this.s.heat) { if (k !== 'escape') return false; this.closeHeat(); return true }
     if (c) { if (k === 'escape') this.set({ compare: null }); else if (k === ' ') { if (c.online.pages.some(p => p.id === this.s.view.id)) this.flip(c.show === 'online' ? 'draft' : 'online') } else if (k === 'arrowleft' || k === 'arrowright') { const n = this.diffs().length; if (n) this.seeDiff((c.at + (k === 'arrowright' ? 1 : n - 1)) % n) } else return false; return true }
+    if (e.mod && this.s.mode === 'play' && '=+-_0'.includes(k)) { k === '0' ? this.ingrandisci(1) : this.passo(k === '=' || k === '+'); return true }
     const v = this.s.canvas, flip = { e: 'edges', m: 'empty', x: 'xray', d: 'spacing' }[k] as 'edges' | undefined
     if (e.mod && e.shift && flip) { this.setCanvas({ [flip]: !v[flip] }); return true }
     const next = <T,>(l: readonly T[], x: T) => l[(l.indexOf(x) + 1) % l.length]
@@ -466,11 +474,13 @@ export class Studio {
   private onMessage = async (e: MessageEvent) => {
     if (!this.frame || e.source !== this.frame.contentWindow || (!this.api.demo && e.origin !== location.origin) || !e.data?.cms) return
     const m = e.data
-    if (m.t === 'ready') { this.set({ schema: m.schema }); this.push(); this.post({ t: 'zoom', z: this.zoom }) }
+    if (m.t === 'ready') { this.set({ schema: m.schema }); this.push(); this.post({ t: 'zoom', z: this.zoom, spazio: this.spazio }) }
     if (m.t === 'key') return void this.key(m)
     if (this.s.heat) return
     if (this.s.compare) { if (m.t === 'select') { const i = this.diffs().findIndex(d => d.id === m.id); if (i >= 0) this.set({ compare: { ...this.s.compare, at: i } }) } return }
     if (m.t === 'select') { const { doc: d, schema, sel, path } = this.s, r = this.itemRef(), di = (id: string | null, p?: string | null) => !!d && !!scelta(d, schema, id, p, r); this.set({ sel: m.id, inner: m.inner ?? null, path: m.path ?? null, /* il primo clic su un progetto apre i suoi campi; chi sta già cambiando lo stile ci resta */ ...(di(m.id, m.path) && !di(sel, path) ? { tab: 'content' as const } : di(sel, path) && !di(m.id, m.path) && this.s.tab === 'content' ? { tab: 'style' as const } : {}) }) }
+    if (m.t === 'pizzica') this.ingrandisci(this.s.lente * Math.exp(-m.d / 120), { x: m.x, y: m.y })
+    if (m.t === 'sposta') document.querySelector('.stage')?.scrollBy({ left: m.x, top: m.y, behavior: 'instant' })
     if (m.t === 'grid') this.set({ grid: m.grid })
     if (m.t === 'lists' && JSON.stringify([m.lists, m.slots]) !== JSON.stringify([this.s.lists, this.s.slots])) this.set({ lists: m.lists, slots: m.slots })
     if (m.t === 'playing') this.set({ playing: { id: m.id, n: Date.now() } })

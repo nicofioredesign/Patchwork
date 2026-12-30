@@ -59,7 +59,7 @@ export function changes(online: CmsDoc, draft: CmsDoc): Change[] {
   for (const id of new Set([...cb.keys(), ...ca.keys()])) { const a = ca.get(id), b = cb.get(id), both = new Set((a?.items ?? []).map(i => i.id).filter(i => b?.items.some(x => x.id === i))); if (!a || !b || J([shape(a, both), ta(`c:${id}`)]) !== J([shape(b, both), tb(`c:${id}`)])) out.push({ id: `c:${id}`, group: 'comuni', name: (b ?? a)!.name, what: !a ? 'nuova' : !b ? 'eliminata' : 'modificata', kind: 'Collezione: campi, indirizzo e ordine' }) }
   const one = (id: string, name: string, kind: string, a: unknown, b: unknown) => { if (J(a) !== J(b)) out.push({ id, group: 'comuni', name, what: 'modificata', kind }) }
   one('contacts', 'Contatti', 'Telefono, email, indirizzo e social', online.contacts ?? [], draft.contacts ?? [])
-  one('style', 'Stile globale', 'Palette, tipografia, font, stili condivisi', look(online), look(draft))
+  one('style', 'Design', 'Palette, tipografia, font, stili condivisi', look(online), look(draft))
   one('site', 'Impostazioni del sito', 'Nome, dominio, robot, chi siete', [bare(online.site), ta('site')], [bare(draft.site), tb('site')])
   one('langs', 'Lingue', 'Quali lingue sono online', [online.site.locales ?? []].map(l => l.filter(x => x.on)), [draft.site.locales ?? []].map(l => l.filter(x => x.on)))
   one('focus', 'Immagini', 'Testi alternativi e punto focale', [focuses(online, draft), ta('focus')], [focuses(draft, online), tb('focus')])

@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { applyOps, collectLinks, countInstances, find, linkState, resolveHref } from './ops.ts'
 import { pageCss } from './css.ts'
-import { boundProps, canFill, itemValue, listItems, mancano, matchItem, nomeDaFile, PRESETS, suggeriti, eSegnaposto, FOTO_VUOTA, inElenco, segnaposto } from './collections.ts'
+import { cambiaPezzo, pezzoDi, boundProps, canFill, itemValue, listItems, mancano, matchItem, nomeDaFile, PRESETS, suggeriti, eSegnaposto, FOTO_VUOTA, inElenco, segnaposto } from './collections.ts'
 import { conFoto as mettiFoto, copertina, elenchi, separa, titolo } from './elenchi.ts'
 import { fondi } from './forma.ts'
 import { jsonLd, ldText, llmsTxt, robotsTxt, sitemapEntries, sitemapUrls, stamp } from './visibility.ts'
@@ -722,4 +722,15 @@ test('contrasto: valori della norma, veli trasparenti e colore più vicino che s
   assert.equal(needed(16, 700), 4.5); assert.equal(needed(24, 400), 3); assert.equal(needed(19, 700), 3)
   for (const [fg, bg] of [[g, b], [[80, 80, 80, 1], n], [[200, 30, 30, 1], [90, 90, 90, 1]], [b, b]] as [RGBA, RGBA][]) assert.ok(contrast(readable(fg, bg, 4.5), bg) >= 4.5, hex(fg) + hex(bg))
   assert.equal(hex(readable(g, b, 4.5)), '#767676')
+})
+
+test('elenco su più righe: si cambia una voce sola', () => {
+  const v = 'Role 1, Role 2, rgb(1, 2, 3), Role 1', su = (visto: string, t: string, n = 0) => cambiaPezzo(v, pezzoDi(v, visto, n)!, t)
+  assert.equal(su('ROLE 2', 'Art direction'), 'Role 1, Art direction, rgb(1, 2, 3), Role 1'); assert.equal(su('Role 1', 'Web', 1), 'Role 1, Role 2, rgb(1, 2, 3), Web')
+  assert.equal(su('Role 2', ''), 'Role 1, rgb(1, 2, 3), Role 1'); assert.equal(su('Role 2', 'A, B\nC'), 'Role 1, A, B, C, rgb(1, 2, 3), Role 1'); assert.equal(su('rgb(1, 2, 3)', 'red'), 'Role 1, Role 2, red, Role 1')
+  assert.equal(pezzoDi('Role 1', 'Role 1'), null); assert.equal(pezzoDi(v, v), null); assert.equal(pezzoDi('Ciao, mondo', 'Ciao,'), null)
+})
+test('segnaposto: anche quando ne resta uno solo, o è il nome del campo', () => {
+  const f = (o: object) => ({ key: 'x', label: 'Role', type: 'text', ...o }) as any
+  assert.ok(eSegnaposto(f({ list: 'words' }), 'Role 2')); assert.ok(!eSegnaposto(f({ list: 'words' }), 'Role 2, Design')); assert.ok(eSegnaposto(f({}), 'Role')); assert.ok(!eSegnaposto(f({}), 'Role one'))
 })

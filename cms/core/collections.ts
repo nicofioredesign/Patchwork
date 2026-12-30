@@ -1,4 +1,4 @@
-import type { CField, CItem, CmsDoc, CmsNode, CmsPage, Collection, Field, ListSource } from './types.ts'
+import type { CField, CItem, CmsDoc, CmsNode, CmsPage, Collection, Field, ListSource, Schema } from './types.ts'
 
 /** Tipi di campo di una collezione. body = testo lungo con titoli, elenchi, citazioni e immagini. */
 export const FIELD_TYPES: Record<CField['type'], string> = { text: 'Testo breve', rich: 'Testo formattato', body: 'Testo lungo', image: 'Immagine', video: 'Video', link: 'Link', date: 'Data', number: 'Numero', color: 'Colore', boolean: 'Sì o no', gallery: 'Galleria di foto' }
@@ -74,10 +74,10 @@ export function boundProps(doc: CmsDoc, node: CmsNode, ref: ItemRef | undefined,
   return out
 }
 /** Da dove arriva un testo mostrato nella pagina, per poterlo modificare con un clic. */
-export function sourceOf(doc: CmsDoc, node: CmsNode, path: string, ref?: ItemRef, drafts = true): (ItemRef & { key: string; type: CField['type'] }) | null {
-  const [prop, i, sub] = path.split('.'), type = (c: Collection, key: string) => fieldsOf(c).find(f => f.key === key)?.type ?? 'text'
+export function sourceOf(doc: CmsDoc, node: CmsNode, path: string, ref: ItemRef | undefined, schema: Schema): (ItemRef & { key: string; type: CField['type'] }) | null {
+  const /* il codice importato riceve l'elenco completo, anche la voce aperta: saltarla sposterebbe tutto di un posto */ tutte = !!schema.blocks.find(b => b.type === node.type)?.intero, [prop, i, sub] = path.split('.'), type = (c: Collection, key: string) => fieldsOf(c).find(f => f.key === key)?.type ?? 'text'
   const s = node.lists?.[prop]
-  if (s && sub) { const c = collectionOf(doc, s.collection), item = c && listItems(c, s, ref?.collection === c ? ref.item.id : undefined, drafts)[Number(i)], key = s.map[sub]; return c && item && key ? { collection: c, item, key, type: type(c, key) } : null }
+  if (s && sub) { const c = collectionOf(doc, s.collection), item = c && listItems(c, s, ref?.collection === c && !tutte ? ref.item.id : undefined, true)[Number(i)], key = s.map[sub]; return c && item && key ? { collection: c, item, key, type: type(c, key) } : null }
   const key = node.bind?.[prop]; return ref && key ? { ...ref, key, type: type(ref.collection, key) } : null
 }
 /** "{$name}, un articolo di {autore}" */
@@ -100,6 +100,17 @@ export function mancano(fields: { key: string; label: string }[], v: Record<stri
 }
 /** Le virgole dentro rgb(1, 2, 3) non dividono. */
 export const pezzi = (s: any): string[] => typeof s === 'string' ? s.split(/,(?![^()]*\))/).map(x => x.trim()).filter(Boolean) : []
+/** Dove sta, in un elenco scritto con le virgole, la voce che la pagina mostra su una riga sua. n = quale, se ce ne sono di uguali. null = non è una voce sola. */
+export function pezzoDi(v: string, visto: string, n = 0): [number, number] | null {
+  const l: [number, number][] = [], nudo = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase(); let da = 0
+  for (const x of v.split(/(,(?![^()]*\)))/)) { const t = x.trim(); if (t && t !== ',') l.push([da + x.indexOf(t), da + x.indexOf(t) + t.length]); da += x.length }
+  if (l.length < 2) return null
+  const hit = l.filter(([a, b]) => nudo(v.slice(a, b)) === nudo(visto)); return hit[Math.min(n, hit.length - 1)] ?? null
+}
+/** Riscrive una voce sola: con una virgola diventano due, vuota sparisce. Le altre non si toccano. */
+export function cambiaPezzo(v: string, [a, b]: [number, number], testo: string): string {
+  const t = pezzi(testo.replace(/\n/g, ', ')).join(', '); return t ? v.slice(0, a) + t + v.slice(b) : [...pezzi(v.slice(0, a)), ...pezzi(v.slice(b))].join(', ')
+}
 /** Ciò che le altre voci hanno già scritto in un campo, dal più usato: si sceglie invece di riscriverlo. */
 export function suggeriti(values: any[], words = false): string[] {
   const n = new Map<string, number>(); for (const v of values) for (const x of words ? pezzi(v) : typeof v === 'string' ? [v.trim()] : []) if (x && x.length <= 60 && !x.includes('\n')) n.set(x, (n.get(x) ?? 0) + 1)
@@ -121,7 +132,7 @@ export function segnaposto(f: CField, altre: Record<string, any>[] = []): any {
   if (f.type === 'body' || f.type === 'rich') return FRASE
   return f.type === 'text' ? usati.some(v => String(v).length > 60) ? FRASE : f.label : undefined
 }
-export const eSegnaposto = (f: CField, v: any): boolean => f.type === 'image' ? v?.src === FOTO_VUOTA : f.type === 'gallery' ? !!v?.some?.((p: any) => p?.src === FOTO_VUOTA) : typeof v === 'string' && !!v && (v === FRASE || (f.list === 'words' && v === segnaposto(f)))
+export const eSegnaposto = (f: CField, v: any): boolean => f.type === 'image' ? v?.src === FOTO_VUOTA : f.type === 'gallery' ? !!v?.some?.((p: any) => p?.src === FOTO_VUOTA) : typeof v === 'string' && !!v && (v === FRASE || (f.list === 'words' ? pezzi(v).every(x => x.startsWith(`${f.label} `) && /^\d+$/.test(x.slice(f.label.length + 1))) : f.type === 'text' && v === f.label))
 /** I campi che si vedono anche fuori, negli elenchi: ruoli o categoria, altrimenti il primo testo breve. */
 export function inElenco(c: Collection, visti: string[] = []): CField[] {
   const t = c.fields.filter(f => f.type === 'text' && f.list !== 'colors' && !c.items.some(i => String(i.values[f.key] ?? '').length > 80)), base = t.find(f => f.list === 'words') ?? t[0]

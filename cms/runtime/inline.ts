@@ -65,12 +65,15 @@ export function startInline({ el, value, at, rich, design, light, doc, style, mo
   const pos = document.caretPositionFromPoint?.(at.clientX, at.clientY)
   const start = pos && c.contains(pos.offsetNode) ? offset(pos.offsetNode, pos.offset) : length(runs)
   setSel([start, start])
+  // il riquadro sta sopra la pagina, non sul testo: dove il sito inverte i colori resterebbe di un altro colore
+  const giro = document.createElement('div'); giro.className = 'cms-w'; giro.setAttribute('aria-hidden', 'true'); document.body.append(giro)
+  let raf = 0; const segui = () => { raf = requestAnimationFrame(segui); const r = c.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(c); const q = g.getBoundingClientRect(), /* largo quanto le parole, non quanto la colonna */ x = q.width ? q : r, t = `left:${x.left}px;top:${r.top}px;width:${x.width}px;height:${r.height}px`; if (giro.dataset.p !== t) { giro.dataset.p = t; giro.style.cssText = t } }; segui()
 
   // mentre si trascina per scegliere le parole la barra aspetta: comparirebbe sotto al mouse
   let ended = false, preso = false
   const giu = () => { preso = true }, su = () => { if (preso) { preso = false; bar.sync() } }
   c.addEventListener('mousedown', giu); addEventListener('mouseup', su)
-  const end = (v: string | null) => { if (ended) return; ended = true; bar.remove(); document.removeEventListener('selectionchange', onSel); document.removeEventListener('mousedown', outside, true); removeEventListener('blur', away); removeEventListener('mouseup', su); removeEventListener('cms-commit', commit); removeEventListener('cms-state', refresh); (CSS as any).highlights?.delete('cms-sel'); c.remove(); el.style.display = prev; done(v) }
+  const end = (v: string | null) => { if (ended) return; ended = true; cancelAnimationFrame(raf); giro.remove(); bar.remove(); document.removeEventListener('selectionchange', onSel); document.removeEventListener('mousedown', outside, true); removeEventListener('blur', away); removeEventListener('mouseup', su); removeEventListener('cms-commit', commit); removeEventListener('cms-state', refresh); (CSS as any).highlights?.delete('cms-sel'); c.remove(); el.style.display = prev; done(v) }
   const commit = () => { runs = readRuns(c); if (runs.at(-1)?.t.endsWith('\n')) runs = tidy([...runs.slice(0, -1), { ...runs.at(-1)!, t: runs.at(-1)!.t.replace(/\n+$/, '') }]); end(rich ? serializeRich(runs) : runs.map(r => r.t).join('')) }
   const bar = toolbar(doc, design, light, { rich, get: () => ({ m: marksIn(runs, ...span()), on: saved[1] > saved[0] }), look, posto: () => { const s = getSelection(); return saved[1] > saved[0] && s?.rangeCount && c.contains(s.anchorNode) ? s.getRangeAt(0).getBoundingClientRect() : c.getBoundingClientRect() }, tenendo: () => preso, destra, apriStile, style, moreFonts, apply, toggle, focus: () => { c.focus(); setSel(saved) }, hold: () => { const H = (globalThis as any).Highlight, g = document.createRange(); g.setStart(...point(saved[0])); g.setEnd(...point(saved[1])); if (H && saved[1] > saved[0]) (CSS as any).highlights.set('cms-sel', new H(g)) } })
   const refresh = () => bar.sync()

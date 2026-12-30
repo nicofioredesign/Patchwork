@@ -1,7 +1,7 @@
 import { doppioni } from '../core/typography.ts'
 import { elenchi } from '../core/elenchi.ts'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ChevronDown, Bot, LayoutDashboard, Contact, Blocks, SquareSplitHorizontal, Languages as LanguagesIcon, Database, Moon, Sun, UsersRound, ArrowLeft, Lock, LockOpen, Component as ComponentIcon, FileText, Images, FolderOpen, History as HistoryIcon, ListTree, Palette as PaletteIcon, Play, Plus, Puzzle, Redo2, Search, Settings, PanelRightClose, PanelRightOpen, Square, ShieldCheck, Undo2, type LucideIcon , LogOut } from 'lucide-react'
+import { ChevronDown, Bot, LayoutDashboard, Contact, Blocks, SquareSplitHorizontal, Languages as LanguagesIcon, Database, Moon, Sun, UsersRound, ArrowLeft, Lock, LockOpen, Minus, Component as ComponentIcon, FileText, Images, FolderOpen, History as HistoryIcon, ListTree, Palette as PaletteIcon, Play, Plus, Puzzle, Redo2, Search, Settings, PanelRightClose, PanelRightOpen, Square, ShieldCheck, Undo2, type LucideIcon , LogOut } from 'lucide-react'
 import { BREAKPOINTS } from '../core/types.ts'
 import { find } from '../core/ops.ts'
 import { openSettings, until } from './common.ts'
@@ -103,7 +103,9 @@ function Top() {
 
 /** Spazio disponibile per il canvas: serve anche alla barra in alto, che mostra larghezza e scala vere. */
 let stage = { w: 0, h: 0 }
-function frameSize(s: S, box: { w: number; h: number }) {
+function frameSize(s: S, box: { w: number; h: number }) { const f = intera(s, box), k = s.compare || s.heat ? 1 : s.lente; return { ...f, tall: f.tall * k, z: f.z * k } }
+/** La pagina a schermo intero, prima dell'ingrandimento. */
+function intera(s: S, box: { w: number; h: number }) {
   const v = s.canvas, p = presetOf(v.frame)
   if (p) { const d = screenOf(p, v.turned, v.bars), rim = p.kind === 'desktop' ? 10 : 12, w = d.w, h = d.view, z = v.scale ? v.scale / 100 : Math.min(1, (box.w - 2 * (rim + 16)) / d.w, (box.h - 2 * (rim + 16)) / d.h); return { w, h, full: false, tall: h, z: Math.max(z, .05), dev: { ...d, rim, kind: p.kind } } }
   const full = !v.width && (s.device === 'base' || s.device === 'wide'), pad = full ? 0 : 24, avail = Math.max(box.w - pad * 2, 1), tall = Math.max(box.h - pad * 2, 1)
@@ -115,16 +117,24 @@ function Canvas() {
   const s = useStudio(), box = useRef<HTMLDivElement>(null), [size, set] = useState(stage), v = s.canvas
   useLayoutEffect(() => { const el = box.current!, ro = new ResizeObserver(() => { stage = { w: el.offsetWidth, h: el.offsetHeight }; set(stage); studio.set({}) }); ro.observe(el); return () => ro.disconnect() }, [])
   const { w, h, full, tall, z, dev } = frameSize(s, size), hit = studio.selected()
-  useEffect(() => { studio.zoom = z; studio.post({ t: 'zoom', z }) }, [z])
+  const grande = s.lente > 1 && !s.compare && !s.heat, dici = () => { const e = box.current!; studio.spazio = grande ? [e.scrollLeft, e.scrollTop, e.scrollWidth - e.clientWidth - e.scrollLeft, e.scrollHeight - e.clientHeight - e.scrollTop].map(x => Math.max(0, Math.floor(x))) : [0, 0, 0, 0]; studio.post({ t: 'zoom', z, spazio: studio.spazio }) }
+  const prima = useRef<{ z: number; r: DOMRect } | null>(null)
+  // il punto sotto al mouse, o il centro, resta dov'era mentre la pagina cresce
+  useLayoutEffect(() => {
+    const e = box.current!, f = studio.frame, p = prima.current; studio.zoom = z
+    if (f && p && p.z !== z && grande) { const b = e.getBoundingClientRect(), a = studio.punto ?? { x: (b.left + b.width / 2 - p.r.left) / p.z, y: (b.top + b.height / 2 - p.r.top) / p.z }, r = f.getBoundingClientRect(); e.scrollBy({ left: r.left + a.x * z - (p.r.left + a.x * p.z), top: r.top + a.y * z - (p.r.top + a.y * p.z), behavior: 'instant' }) }
+    if (f) prima.current = { z, r: f.getBoundingClientRect() }; dici()
+  }, [z, w, h, tall, grande, size])
+  useEffect(() => { const e = box.current!, on = (x: WheelEvent) => { if (!x.ctrlKey) return; x.preventDefault(); const r = studio.frame?.getBoundingClientRect(); studio.ingrandisci(studio.s.lente * Math.exp(-x.deltaY / 120), r ? { x: (x.clientX - r.left) / studio.zoom, y: (x.clientY - r.top) / studio.zoom } : null) }; e.addEventListener('wheel', on, { passive: false }); return () => e.removeEventListener('wheel', on) }, [])
   const inner = <iframe ref={el => { studio.frame = el }} aria-label="Pagina del sito" src={studio.api.previewUrl} style={{ width: w, height: h || tall / z, transform: `scale(${z})`, filter: v.vision === 'blur' ? 'blur(3px)' : matrix(v.vision) ? 'url(#cms-vision)' : undefined }} />
   const bar = (size: number) => ({ width: w, height: size, transform: `scale(${z})` }), site = s.doc!.site.url.replace(/^https?:\/\/|\/$/g, ''), phone = dev?.kind === 'mobile' && dev.bottom > 40
-  return <main className="canvas" onClick={() => { if (s.panel && ACCANTO.includes(s.panel) && s.mode === 'edit') studio.set({ panel: null }) }} title={s.panel && ACCANTO.includes(s.panel) && s.mode === 'edit' ? 'Clicca per tornare alla pagina' : undefined}><div className="stage" ref={box} data-d={full ? 'base' : dev ? 'vero' : v.width ? 'libero' : s.device} data-free={v.scale !== null || undefined}><VisionFilter v={v.vision} />
+  return <main className="canvas" onClick={() => { if (s.panel && ACCANTO.includes(s.panel) && s.mode === 'edit') studio.set({ panel: null }) }} title={s.panel && ACCANTO.includes(s.panel) && s.mode === 'edit' ? 'Clicca per tornare alla pagina' : undefined}><div className="stage" ref={box} onScroll={() => { if (studio.frame) prima.current = { z, r: studio.frame.getBoundingClientRect() }; dici() }} data-d={full ? 'base' : dev ? 'vero' : v.width ? 'libero' : s.device} data-free={v.scale !== null || grande || undefined}><VisionFilter v={v.vision} />
     {/* la struttura resta la stessa con o senza cornice: spostare l'iframe lo ricaricherebbe */}
     <div className={dev ? 'dev-f' : undefined} style={dev ? { ['--r' as string]: `${dev.kind === 'desktop' ? 14 : dev.kind === 'tablet' ? 22 : 40}px`, ['--b' as string]: `${dev.rim}px` } : { width: w * z, height: h ? h * z : tall }}><div className={dev ? 'dev-s' : undefined} style={dev ? { width: w * z, height: dev.h * z } : undefined}>
       <div className="dev-t" style={{ height: (dev?.top ?? 0) * z }} aria-hidden="true">{!!dev?.top && <div style={bar(dev.top)}>{!phone && <span>{site}</span>}</div>}</div>
       <div className="dev-v" style={{ width: w * z, height: h ? h * z : tall }}>{inner}</div>
       <div className="dev-u" style={{ height: (dev?.bottom ?? 0) * z }} aria-hidden="true">{!!dev?.bottom && <div style={bar(dev.bottom)}>{phone && <span>{site}</span>}</div>}</div></div></div>
-  </div>{s.heat ? <Suspense fallback={<footer className="crumbs cmp" />}><HeatBar /></Suspense> : s.compare ? <CompareBar /> : <footer className="crumbs"><Percorso /><span className="push" />{s.mode === 'edit' && s.view.kind === 'page' && s.rev !== s.publishedRev && studio.api.online && <button className="cmp-b" onClick={() => studio.compare()}><SquareSplitHorizontal size={13} />Confronta con online</button>}<span className="zoom">{w} px, {Math.round(z * 100)}%</span></footer>}</main>
+  </div>{s.heat ? <Suspense fallback={<footer className="crumbs cmp" />}><HeatBar /></Suspense> : s.compare ? <CompareBar /> : <footer className="crumbs"><Percorso /><span className="push" />{s.mode === 'edit' && s.view.kind === 'page' && s.rev !== s.publishedRev && studio.api.online && <button className="cmp-b" onClick={() => studio.compare()}><SquareSplitHorizontal size={13} />Confronta con online</button>}<span className="zoom">{w} px</span><div className="lente" role="group" aria-label="Ingrandimento"><button aria-label="Riduci" title={s.mode === 'play' ? 'Riduci ⌘−' : 'Riduci'} disabled={s.lente <= 1} onClick={() => studio.passo(false)}><Minus size={13} /></button><button aria-label={`${Math.round(z * 100)}%, mostra intera`} title={s.mode === 'play' ? 'Mostra intera ⌘0' : 'Mostra intera'} disabled={s.lente <= 1} onClick={() => studio.ingrandisci(1)}>{Math.round(z * 100)}%</button><button aria-label="Ingrandisci" title={s.mode === 'play' ? 'Ingrandisci ⌘+' : 'Ingrandisci'} disabled={s.lente >= 6} onClick={() => studio.passo(true)}><Plus size={13} /></button></div></footer>}</main>
 }
 
 /** Chi altro ha lo studio aperto. Un clic porta dove sta lavorando. */

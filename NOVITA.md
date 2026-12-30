@@ -2,6 +2,15 @@
 
 La versione installata in un sito è in `cms/versione.json`. Per aggiornarlo: `/patchwork aggiorna` in Claude Code.
 
+## 0.7.0
+
+- **Corretto: nella pagina di un progetto il testo cliccato poteva appartenere a un altro progetto.** Succedeva nei siti importati interi, quando la pagina prende i dati dall'elenco comune o due progetti hanno gli stessi testi.
+- **Gli elenchi si scrivono una riga alla volta.** Se la pagina mostra Role 1 e Role 2 su due righe, clicchi una riga e cambi solo quella. Con una virgola diventano due, svuotandola sparisce.
+- **I campi ancora da compilare hanno il bordo arancione**, senza più il pallino. Vale anche per i testi segnaposto rimasti. Anche il riquadro in cui scrivi nella pagina è arancione.
+- **Ingrandisci la pagina**: − e + in basso a destra, o due dita sul trackpad. In Anteprima anche ⌘+, ⌘− e ⌘0. L'impaginazione non cambia; la rotella prima sposta la pagina ingrandita, poi la scorre.
+- Il pannello Stile si chiama **Design**.
+- In basso il percorso finisce con il nome del campo che stai cambiando.
+
 ## 0.6.1
 
 - **Ti sposti tra le pagine dal sito.** Clicca un link o una voce del menu e sotto compare "Apri Progetti". Con Cmd (Ctrl su Windows) il clic funziona subito, come per chi visita. Il menu a tendina delle pagine non c'è più; l'elenco completo resta in Pagine.

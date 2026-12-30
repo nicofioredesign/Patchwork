@@ -13,7 +13,7 @@ import { EditingContext } from './editing.tsx'
 import { MotionRunner } from './Motion.tsx'
 import { startInline } from './inline.ts'
 import { motionItems, runMotions } from './motion-engine.ts'
-import { collectionOf, itemUrl, matchItem, sourceOf, type ItemRef } from '../core/collections.ts'
+import { cambiaPezzo, pezzoDi, collectionOf, itemUrl, matchItem, sourceOf, type ItemRef } from '../core/collections.ts'
 import { localize } from '../core/i18n.ts'
 import { SEEN, type View, deviceAt } from '../core/view.ts'
 import { creaSalto } from './salto.ts'
@@ -59,7 +59,8 @@ const EDIT_CSS = `
 [data-cms-shot]{cursor:grab}[data-cms-lift]{opacity:.35!important}[data-n] img:not([src]){background:#8882;min-height:80px}
 .cms-o[data-l]{border-radius:0;display:grid;place-items:center}.cms-o[data-l]::after{content:attr(data-l);font:500 calc(12px*var(--cms-z,1))/1 system-ui;color:#fff;background:#2f6bff;padding:.5em .7em;border-radius:3px}
 [data-blank]:empty::before{content:attr(data-blank);opacity:.35}
-[data-cms-clone]{outline:2px solid #2f6bff!important;outline-offset:3px;cursor:text;white-space:pre-wrap!important;outline-color:#2f6bff;user-select:text!important}
+[data-cms-clone]{outline:0!important;cursor:text;white-space:pre-wrap!important;user-select:text!important}
+.cms-w{position:fixed;pointer-events:none;z-index:2147482900;box-sizing:content-box;margin:calc(-2.5px*var(--cms-z,1)) calc(-5.5px*var(--cms-z,1));padding:calc(1px*var(--cms-z,1)) calc(4px*var(--cms-z,1));border:calc(1.5px*var(--cms-z,1)) solid #f0883e;border-radius:calc(3px*var(--cms-z,1))}
 .cms-o{position:fixed;pointer-events:none;z-index:2147483000;display:none;box-sizing:border-box}
 .cms-o i{position:absolute;left:calc(-1.5px*var(--cms-z,1));bottom:100%;font:500 calc(11px*var(--cms-z,1))/1 system-ui;font-style:normal;padding:.4em .55em;color:#fff;white-space:nowrap}
 .cms-o[data-in] i{bottom:auto;top:0;left:0}
@@ -73,7 +74,7 @@ export function CmsPreview({ cms, anyOrigin = false }: { cms: Cms; anyOrigin?: b
   if (typeof location !== 'undefined') to = anyOrigin ? '*' : location.origin
   const [st, setSt] = useState<State | null>(null)
   const stRef = useRef<State | null>(null); stRef.current = st
-  const salto = useRef<ReturnType<typeof creaSalto> | null>(null), /** il prossimo clic è per il sito, non per l'editor */ libero = useRef(false), andando = useRef(0)
+  const salto = useRef<ReturnType<typeof creaSalto> | null>(null), /** il prossimo clic è per il sito, non per l'editor */ libero = useRef(false), andando = useRef(0), /** quanto resta da spostare a sinistra, in alto, a destra, in basso, con la pagina ingrandita */ spazio = useRef([0, 0, 0, 0])
   const editing = useRef(false), zoom = useRef(1), mates = useRef<HTMLDivElement>(null)
   const refAt = useCallback((el: Element | null): ItemRef | undefined => {
     const s = stRef.current, [c, i] = (el?.closest<HTMLElement>('[data-item]')?.dataset.item ?? '').split('/'), collection = s && c ? collectionOf(s.doc, c) : null, item = collection?.items.find(x => x.id === i)
@@ -93,7 +94,7 @@ export function CmsPreview({ cms, anyOrigin = false }: { cms: Cms; anyOrigin?: b
       // una voce appena aggiunta: il cursore è già dentro
       if (m.t === 'write') requestAnimationFrame(() => { const el = sub(m.id, m.inner, m.path); if (!el?.matches('[data-field]')) return; const r = el.getBoundingClientRect(); if (r.top < 60 || r.bottom > innerHeight - 60) el.scrollIntoView({ block: 'center' }); window.focus(); tap(el) })
       if (m.t === 'commit') dispatchEvent(new Event('cms-commit'))
-      if (m.t === 'zoom') { zoom.current = m.z; document.documentElement.style.setProperty('--cms-z', String(1 / m.z)) }
+      if (m.t === 'zoom') { zoom.current = m.z; spazio.current = m.spazio ?? [0, 0, 0, 0]; document.documentElement.style.setProperty('--cms-z', String(1 / m.z)) }
       if (m.t === 'types') send({ t: 'types', id: m.id, list: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'small', ...(m.ids ?? [])].flatMap((tag: string) => {
         // h2-2 = una variante di H2 trovata nel codice: ha la sua classe
         const own = /^[a-z][\w-]*$/i.test(tag) && !/^(h[1-6]|p|small)$/.test(tag), l = [...document.querySelectorAll<HTMLElement>(own ? `.t-${tag}` : `${tag}:not([class*="t-${tag}-"])`)].filter(e => !e.closest('.cms-o,[data-cms-clone]') && e.getClientRects().length).map(e => { const c = getComputedStyle(e); return Object.fromEntries(['font-family', 'font-size', 'font-weight', 'line-height', 'letter-spacing'].map(p => [p, c.getPropertyValue(p)])) }), n = new Map<string, number>()
@@ -119,9 +120,19 @@ export function CmsPreview({ cms, anyOrigin = false }: { cms: Cms; anyOrigin?: b
       const long = Math.max(0, ...items.map(i => (i.motion.duration + (i.motion.steps ?? []).reduce((n, x) => n + x.duration + Math.max(0, x.gap), 0)) * 2 + i.motion.delay + i.motion.stagger * 30))
       timer = setTimeout(() => { stop?.(); stop = undefined }, Math.min(long, 8) * 1000 + 600)
     }
+    // due dita ingrandiscono; con la pagina ingrandita la rotella prima la sposta, poi la scorre
+    const rotella = (e: WheelEvent) => {
+      const ferma = () => { e.preventDefault(); e.stopImmediatePropagation() }
+      if (e.ctrlKey) { ferma(); return send({ t: 'pizzica', d: e.deltaY, x: e.clientX, y: e.clientY }) }
+      const [l, t, r, b] = spazio.current; if (!l && !t && !r && !b) return
+      const u = e.deltaMode === 1 ? 16 : 1, [dx, dy] = e.shiftKey && !e.deltaX ? [e.deltaY * u, 0] : [e.deltaX * u, e.deltaY * u], x = Math.max(-l, Math.min(r, dx)), y = Math.max(-t, Math.min(b, dy))
+      if (Math.abs(dy) >= Math.abs(dx) ? !y : !x) return
+      ferma(); spazio.current = [l + x, t + y, r - x, b - y]; send({ t: 'sposta', x, y })
+    }
+    addEventListener('wheel', rotella, { capture: true, passive: false })
     addEventListener('message', on)
     send({ t: 'ready', schema: cms.schema })
-    return () => { removeEventListener('message', on); clearTimeout(timer); stop?.() }
+    return () => { removeEventListener('wheel', rotella, true); removeEventListener('message', on); clearTimeout(timer); stop?.() }
   }, [cms, anyOrigin])
 
   // riquadri di selezione, hover e rilascio: seguono il layout a ogni frame
@@ -213,7 +224,7 @@ export function CmsPreview({ cms, anyOrigin = false }: { cms: Cms; anyOrigin?: b
   const shotOf = useCallback((el: Element): Shot | null => {
     const s = stRef.current, host = el.closest<HTMLElement>('[data-n]'); if (!s || !host) return null
     const inn = el.closest<HTMLElement>('[data-i]'), hostNode = find(s.doc, host.dataset.n!)?.node, inner = inn && host.contains(inn) && hostNode?.type === 'component' ? inn.dataset.i! : null, box = inner ? inn! : host, node = inner ? find(s.doc, inner)?.node : hostNode; if (!node || (hostNode?.type === 'component' && !inner)) return null
-    const id = host.dataset.n!, make = (path: string, el: HTMLElement, src: string): Shot | null => { const f = sourceOf(s.doc, node, path, refAt(host)); return node.bind?.[path.split('.')[0]] || node.lists?.[path.split('.')[0]] ? f && f.key !== '$name' ? { ref: { id, inner, path, from: { collection: f.collection.id, item: f.item.id, key: f.key } }, el, empty: el.tagName !== 'IMG' } : null : { ref: { id, inner, path }, el, empty: !src } }
+    const id = host.dataset.n!, make = (path: string, el: HTMLElement, src: string): Shot | null => { const f = sourceOf(s.doc, node, path, refAt(host), cms.schema); return node.bind?.[path.split('.')[0]] || node.lists?.[path.split('.')[0]] ? f && f.key !== '$name' ? { ref: { id, inner, path, from: { collection: f.collection.id, item: f.item.id, key: f.key } }, el, empty: el.tagName !== 'IMG' } : null : { ref: { id, inner, path }, el, empty: !src } }
     const pics = picsOf(s.doc, cms.schema, id, inner), srcOf = (p: string) => pics.find(x => x.path === p)?.src ?? ''
     if (node.type === 'image') return make('image', box, srcOf('image'))
     const f = el.closest<HTMLElement>('[data-field]'); if (f && box.contains(f) && fieldOf(cms, node.type, f.dataset.field!)?.type === 'image') return make(f.dataset.field!, f, srcOf(f.dataset.field!))
@@ -281,12 +292,15 @@ export function CmsPreview({ cms, anyOrigin = false }: { cms: Cms; anyOrigin?: b
       const def = cms.schema.blocks.find(b => b.type === node.type)
       // in una sezione a codice si scrive solo sui testi segnati: un clic sulla foto o sullo sfondo sceglie la sezione e basta
       if (el !== fieldEl && !def?.primitive) return
-      const from = sourceOf(st.doc, node, path, refAt(host))
+      const from = sourceOf(st.doc, node, path, refAt(host), cms.schema)
       const value = from ? (from.key === '$name' ? from.item.name : from.item.values[from.key] ?? '') : getPath({ ...def?.defaults, ...props }, path)
       // il testo lungo e i campi che non sono testo si modificano nel pannello
       if (typeof value !== 'string' || node.type === 'richtext' || (from && !['text', 'rich'].includes(from.type))) return
+      // una riga di un elenco: si scrive solo quella voce, le altre restano dove sono
+      const dove = host === el ? document : host, uguali = [...dove.querySelectorAll<HTMLElement>(`[data-field="${CSS.escape(path)}"]`)].filter(x => x.textContent === el.textContent), pezzo = pezzoDi(value, el.textContent ?? '', Math.max(0, uguali.indexOf(el))), scritti = () => { const box = voice.current && voice.current.index >= 0 ? voiceEl(hostOf(voice.current.id, voice.current.inner), voice.current.list, voice.current.index) : host; return [...(box && box !== el ? box : dove).querySelectorAll<HTMLElement>('[data-field]')].filter(x => !isPic(st.doc, host, x)) }, posto = scritti().indexOf(el)
       const busy = st.peers?.find(p => p.writing && p.sel === hostNode.id && p.inner === (inner && hostNode.type === 'component' ? node.id : '') && (!p.path || p.path === path)); if (busy) return send({ t: 'taken', name: busy.name })
-      startInline({ next: d => { const box = voice.current && voice.current.index >= 0 ? voiceEl(hostOf(voice.current.id, voice.current.inner), voice.current.list, voice.current.index) : host; setTimeout(() => { const l = [...(box ?? host).querySelectorAll<HTMLElement>('[data-field]')].filter(x => !isPic(st.doc, host, x)), n = l[l.findIndex(x => x.dataset.field === path) + d]; if (path !== 'text' && n) tap(n) }, 60) }, el, value, at: e, rich: from ? from.type === 'rich' : !!fieldOf(cms, node.type, path)?.rich, design: !st.lock, light: st.light, doc: st.doc, style: props => send({ t: 'style', props }), moreFonts: () => send({ t: 'fonts' }), destra: () => !!stRef.current?.destra, apriStile: () => send({ t: 'stile' }), done: v => {
+      startInline({ next: d => { setTimeout(() => { const n = scritti()[posto + d]; if (path !== 'text' && posto >= 0 && n) tap(n) }, 60) }, el, value: pezzo ? value.slice(...pezzo) : value, at: e, rich: from ? from.type === 'rich' : !!fieldOf(cms, node.type, path)?.rich, design: !st.lock, light: st.light, doc: st.doc, style: props => send({ t: 'style', props }), moreFonts: () => send({ t: 'fonts' }), destra: () => !!stRef.current?.destra, apriStile: () => send({ t: 'stile' }), done: scritto => {
+        const v = scritto !== null && pezzo ? cambiaPezzo(value, pezzo, scritto) : scritto
         editing.current = false; send({ t: 'writing', on: false })
         if (v !== null && v !== value && from) send({ t: 'field', collection: from.collection.id, item: from.item.id, key: from.key, value: v })
         else if (v !== null && v !== value) send({ t: 'text', id: hostNode.id, inner: inner && hostNode.type === 'component' ? node.id : undefined, path, value: v })
@@ -316,7 +330,7 @@ export function CmsPreview({ cms, anyOrigin = false }: { cms: Cms; anyOrigin?: b
     const key = (e: KeyboardEvent) => {
       if (editing.current || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as Element).tagName)) return
       const mod = e.metaKey || e.ctrlKey
-      if (['Escape', 'Delete', 'Backspace'].includes(e.key) || (mod && (e.shiftKey ? 'zemxd' : 'zdcvsyp').includes(e.key.toLowerCase())) || (!mod && e.shiftKey && /^[rg]$/i.test(e.key)) || (e.altKey && e.key.startsWith('Arrow')) || (st.quiet && [' ', 'ArrowLeft', 'ArrowRight'].includes(e.key))) {
+      if (['Escape', 'Delete', 'Backspace'].includes(e.key) || (mod && (e.shiftKey ? 'zemxd' : 'zdcvsyp').includes(e.key.toLowerCase())) || (mod && st.mode !== 'edit' && '=+-_0'.includes(e.key)) || (!mod && e.shiftKey && /^[rg]$/i.test(e.key)) || (e.altKey && e.key.startsWith('Arrow')) || (st.quiet && [' ', 'ArrowLeft', 'ArrowRight'].includes(e.key))) {
         if (!(mod && e.key === 'c' && getSelection()?.toString())) { e.preventDefault(); send({ t: 'key', key: e.key, mod, shift: e.shiftKey, alt: e.altKey }) }
       }
     }
