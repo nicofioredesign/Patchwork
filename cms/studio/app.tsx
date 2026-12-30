@@ -1,6 +1,6 @@
 import { elenchi } from '../core/elenchi.ts'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ChevronDown, Bot, ChartNoAxesColumn, Contact, ALargeSmall, Blocks, SquareSplitHorizontal, Languages as LanguagesIcon, Database, Moon, Sun, UsersRound, ArrowLeft, Lock, LockOpen, Component as ComponentIcon, FileText, Images, FolderOpen, History as HistoryIcon, Link2, ListTree, Monitor, Palette as PaletteIcon, Play, Plus, Puzzle, Redo2, Search, Settings, SlidersHorizontal, Smartphone, Square, Tablet, ShieldCheck, Tv, Undo2, Ruler, type LucideIcon } from 'lucide-react'
+import { ChevronDown, Bot, ChartNoAxesColumn, Contact, ALargeSmall, Blocks, SquareSplitHorizontal, Languages as LanguagesIcon, Database, Moon, Sun, UsersRound, ArrowLeft, Lock, LockOpen, Component as ComponentIcon, FileText, Images, FolderOpen, History as HistoryIcon, Link2, ListTree, Monitor, Palette as PaletteIcon, Play, Plus, Puzzle, Redo2, Search, Settings, SlidersHorizontal, Smartphone, Square, Tablet, ShieldCheck, Tv, Undo2, Ruler, type LucideIcon , LogOut } from 'lucide-react'
 import { BREAKPOINTS } from '../core/types.ts'
 import { find } from '../core/ops.ts'
 import { openSettings, until } from './common.ts'
@@ -28,7 +28,7 @@ const SAFE: Panel[] = ['assistant', 'pages', 'collections', 'files', 'images', '
 const DEVICES: [Device, LucideIcon][] = [['wide', Tv], ['base', Monitor], ['tablet', Tablet], ['landscape', Smartphone], ['mobile', Smartphone]]
 
 export function App() {
-  const s = useStudio(), [invite, setInvite] = useState(() => location.hash.match(/^#invito=([\w-]+)$/)?.[1] ?? ''), [mail, setMail] = useState(''), [reset, setReset] = useState(() => location.hash.match(/^#nuova-password=([\w-]+\.[\w-]+)$/)?.[1] ?? '')
+  const s = useStudio(), [invite, setInvite] = useState(() => location.hash.match(/^#invito=([\w-]+)$/)?.[1] ?? ''), [mail, setMail] = useState<string | null>(null), [reset, setReset] = useState(() => location.hash.match(/^#nuova-password=([\w-]+\.[\w-]+)$/)?.[1] ?? '')
   useEffect(() => {
     if (innerWidth < 1100) studio.set({ inspector: false, panel: null, device: innerWidth < 700 ? 'mobile' : 'base' })
     studio.load()
@@ -47,7 +47,7 @@ export function App() {
   }, [])
   const door = invite && studio.api.enter ? <Invite code={invite} done={() => setInvite('')} />
     : reset && studio.api.reset ? <NewPassword code={reset} done={m => { setMail(m ?? ''); setReset('') }} />
-    : s.login ? <Login mail={mail} />
+    : /* con una password appena scelta si entra con quella, anche se nel browser è aperto un link temporaneo */ s.login || mail !== null ? <Login mail={mail ?? ''} fresco={mail !== null} />
     : s.fatal ? <div className="gate"><h1>Lo studio non si apre</h1><p>{s.fatal}</p><button className="btn pri" onClick={() => studio.load()}>Riprova</button></div>
     : !s.doc ? <div className="gate"><p>Apro il sito…</p></div> : null
   if (door || !s.doc) return <main className="door">{door}</main>
@@ -57,7 +57,7 @@ export function App() {
   return <div className="app" data-play={play || undefined} data-cmp={s.compare || s.heat ? '' : undefined} data-bar={s.canvas.bar}>
     <style>{fonts}</style>{(s.doc.fonts ?? []).filter(f => !f.faces?.length).map(f => <link key={f.id} rel="stylesheet" href={fontLink(f)} />)}
     <Top />
-    {!play && <nav className="rail" aria-label="Pannelli">{rail.map((r, i) => { if (!r) return <hr key={i} />; const [p, I] = r; return <button key={p} aria-pressed={s.panel === p} aria-label={TITLES[p]} data-tip={TITLES[p]} onClick={() => studio.set({ panel: s.panel === p ? null : p })}><I size={18} strokeWidth={1.6} /></button> })}{!s.lock && s.role === 'full' && MODULES.some(m => !shown(s.doc!, m.id)) && <button aria-label="Aggiungi strumenti" data-tip="Aggiungi strumenti" onClick={() => openSettings('modules')}><Blocks size={18} strokeWidth={1.6} /></button>}<span className="push" /><button aria-label={studio.light ? 'Passa al tema scuro' : 'Passa al tema chiaro'} data-tip={studio.light ? 'Tema scuro' : 'Tema chiaro'} onClick={() => studio.setTheme(studio.light ? 'dark' : 'light')}>{studio.light ? <Moon size={18} strokeWidth={1.6} /> : <Sun size={18} strokeWidth={1.6} />}</button>{BOTTOM.filter(([p]) => s.role !== 'view' && !(p === 'access' && s.guest)).map(([p, I]) => <button key={p} aria-pressed={s.panel === p} aria-label={TITLES[p]} data-tip={TITLES[p]} onClick={() => studio.set({ panel: s.panel === p ? null : p })}><I size={18} strokeWidth={1.6} /></button>)}</nav>}
+    {!play && <nav className="rail" aria-label="Pannelli">{rail.map((r, i) => { if (!r) return <hr key={i} />; const [p, I] = r; return <button key={p} aria-pressed={s.panel === p} aria-label={TITLES[p]} data-tip={TITLES[p]} onClick={() => studio.set({ panel: s.panel === p ? null : p })}><I size={18} strokeWidth={1.6} /></button> })}{!s.lock && s.role === 'full' && MODULES.some(m => !shown(s.doc!, m.id)) && <button aria-label="Aggiungi strumenti" data-tip="Aggiungi strumenti" onClick={() => openSettings('modules')}><Blocks size={18} strokeWidth={1.6} /></button>}<span className="push" /><button aria-label={studio.light ? 'Passa al tema scuro' : 'Passa al tema chiaro'} data-tip={studio.light ? 'Tema scuro' : 'Tema chiaro'} onClick={() => studio.setTheme(studio.light ? 'dark' : 'light')}>{studio.light ? <Moon size={18} strokeWidth={1.6} /> : <Sun size={18} strokeWidth={1.6} />}</button>{BOTTOM.filter(([p]) => s.role !== 'view' && !(p === 'access' && s.guest)).map(([p, I]) => <button key={p} aria-pressed={s.panel === p} aria-label={TITLES[p]} data-tip={TITLES[p]} onClick={() => studio.set({ panel: s.panel === p ? null : p })}><I size={18} strokeWidth={1.6} /></button>)}{s.guest && !studio.api.asGuest && studio.api.logout && <button aria-label="Esci dal link temporaneo" data-tip="Esci dal link temporaneo" onClick={async () => { await studio.flush(); await studio.api.logout!(); location.reload() }}><LogOut size={18} strokeWidth={1.6} /></button>}</nav>}
     {!play && (!s.lock || (s.panel && SAFE.includes(s.panel))) && <Boundary reset={s.panel} fallback={(e, again) => <section className="left"><Oops e={e} again={again} /></section>}><LeftPanel /></Boundary>}
     <Canvas />
     {!play && s.inspector && <Boundary reset={`${s.sel}${s.tab}${s.rev}`} fallback={(e, again) => <aside className="right"><Oops e={e} again={again} /></aside>}><Inspector /></Boundary>}
@@ -131,9 +131,9 @@ function Peers() {
   return <div className="peers" role="group" aria-label="Persone nello studio">{peers.slice(0, 5).map(p => <button key={p.name + p.tab} style={{ background: peerColor(p) }} aria-label={`${p.name}: vai dove sta lavorando`} data-tip={`${p.me ? 'Tu, in un\'altra finestra' : p.name}${where(p) ? `, ${where(p)}` : ''}${p.writing ? ', sta scrivendo' : ''}`} onClick={() => studio.follow(p)}>{p.name.replace(/[^\p{L}\s]/gu, '').trim().split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase()}{p.writing && <i />}</button>)}{peers.length > 5 && <span>+{peers.length - 5}</span>}</div>
 }
 
-function Login({ mail }: { /** appena scelta la password: l'email c'è già, manca solo quella */ mail: string }) {
+function Login({ mail, fresco }: { /** appena scelta la password: l'email c'è già, manca solo quella */ mail: string; /** si riparte da capo: ruolo e blocchi di chi c'era prima non restano */ fresco: boolean }) {
   const [email, setEmail] = useState(mail), [pw, setPw] = useState(''), [ticket, setTicket] = useState(''), [code, setCode] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [lost, setLost] = useState(false), [sent, setSent] = useState(false)
-  const inside = async () => { studio.set({ login: false }); if (studio.s.doc) { await studio.flush(); await studio.load() } else await studio.load() }
+  const inside = async () => { if (fresco) return location.reload(); studio.set({ login: false }); if (studio.s.doc) { await studio.flush(); await studio.load() } else await studio.load() }
   const back = () => { setLost(false); setSent(false); setErr('') }
   if (sent) return <div className="gate"><h1>Controlla la posta</h1><p>Se {email} è di un account, tra poco arriva un'email con il link per scegliere una nuova password. Vale 30 minuti.</p><p className="help">Non la trovi? Guarda nello spam.</p><button className="btn" onClick={back}>Torna all'accesso</button></div>
   return <form className="gate" onSubmit={async e => {

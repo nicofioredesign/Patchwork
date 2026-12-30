@@ -11,7 +11,8 @@ La versione installata in un sito è in `cms/versione.json`. Per aggiornarlo: `/
 - **SEO**: a sinistra le pagine con ciò che manca, a destra i campi. A parte, le voci per tutto il sito.
 - **Link**: scegli una destinazione, vedi dove compare e la cambi ovunque in un colpo.
 - **Versioni**: prima di ripristinare vedi che cosa cambia, che cosa ritorna e che cosa sparisce.
-- Dopo aver scelto una nuova password, l'accesso ha già la tua email: scrivi solo la password.
+- Dopo aver scelto una nuova password, l'accesso ha già la tua email: scrivi solo la password. Vale anche se nel browser era aperto un link temporaneo.
+- Chi entra con un link temporaneo può uscire dal pulsante in fondo alla barra a sinistra.
 - Colori, stili di testo, contatti, componenti e file dicono dove sono usati.
 
 ## 0.4.2
