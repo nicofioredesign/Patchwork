@@ -51,8 +51,8 @@ export function cssVars(files) {
   return vars
 }
 
-const each = (n, fn) => { if (!n || typeof n !== 'object') return; if (Array.isArray(n)) return n.forEach(x => each(x, fn)); if (n.type) fn(n); for (const k of Object.keys(n)) if (!/^(loc|start|end|extra|leadingComments|trailingComments|innerComments|tokens|errors)$/.test(k)) each(n[k], fn) }
-const cut = (text, edits) => { let s = '', at = 0; for (const e of edits.sort((a, b) => a.start - b.start || a.end - b.end)) { if (e.start < at) continue; s += text.slice(at, e.start) + e.t; at = e.end } return s + text.slice(at) }
+export const each = (n, fn) => { if (!n || typeof n !== 'object') return; if (Array.isArray(n)) return n.forEach(x => each(x, fn)); if (n.type) fn(n); for (const k of Object.keys(n)) if (!/^(loc|start|end|extra|leadingComments|trailingComments|innerComments|tokens|errors)$/.test(k)) each(n[k], fn) }
+export const cut = (text, edits) => { let s = '', at = 0; for (const e of edits.sort((a, b) => a.start - b.start || a.end - b.end)) { if (e.start < at) continue; s += text.slice(at, e.start) + e.t; at = e.end } return s + text.slice(at) }
 const ARB = /([\w-]+)-\[(#[\da-f]{3,8}|(?:rgba?|hsla?|oklch|oklab)\([^\s\][()]+\))\](\/(?:\d+(?:\.\d+)?|\[[^\]\s]+\]))?(?![\w-])/gi, PAINT = /(^|:|-)?(bg|text|border(?:-[xytblrse])?|from|via|to|ring|ring-offset|outline|fill|stroke|divide|decoration|accent|caret|placeholder|shadow)$/
 const plainOf = v => norm(v.replace(/_/g, ' '))
 
@@ -143,7 +143,7 @@ export function siteStyle({ files, src, cwd, tokens, types, known, tailwind, dep
 
 /* ---------- colori e misure dei fogli di stile ---------- */
 /** Ogni dichiarazione di un foglio CSS, con le regole che la contengono. I commenti e le stringhe restano fuori. */
-function decls(t) {
+export function decls(t) {
   const out = [], stack = []; let from = 0, deep = 0
   for (let i = 0; i < t.length; i++) {
     const c = t[i]
@@ -158,7 +158,7 @@ function decls(t) {
   }
   return out
 }
-const sheets = (src, cwd) => [...new Set([...tree(src, /\.css$/i), ...['app', 'styles'].flatMap(d => tree(join(cwd, d), /\.css$/i))])].filter(f => !/[\\/]importati[\\/]/.test(f))
+export const sheets = (src, cwd) => [...new Set([...tree(src, /\.css$/i), ...['app', 'styles'].flatMap(d => tree(join(cwd, d), /\.css$/i))])].filter(f => !/[\\/]importati[\\/]/.test(f))
 const COLOR = /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab)\((?!\s*from\b)[^()]+\)/gi, SIZE = /(?<![\w.#-])(\d*\.?\d+)(px|rem)\b/g
 const FAMILY = [[/^font-size$/, 'testo', 'Testo', 2, 14], [/^border(-\w+)*-radius$/, 'raggio', 'Raggio', 2, 6], [/^((row-|column-)?gap|padding(-\w+)*|margin(-\w+)*)$/, 'spazio', 'Spazio', 3, 12]]
 /** Nel foglio il valore resta scritto accanto: color: var(--nero, #111). Senza lo studio, quindi, non cambia nulla. */

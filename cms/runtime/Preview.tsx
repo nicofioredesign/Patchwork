@@ -96,7 +96,7 @@ export function CmsPreview({ cms, anyOrigin = false }: { cms: Cms; anyOrigin?: b
         // vale la misura più frequente: quelle diverse hanno una regola loro nel codice, e restano com'erano
         for (const c of l) { const k = JSON.stringify(c); n.set(k, (n.get(k) ?? 0) + 1) }
         const top = [...n].sort((x, y) => y[1] - x[1])[0]; return top ? [{ tag, n: l.length, css: JSON.parse(top[0]) }] : []
-      }) })
+      }), h1: titoliH1().map(e => ({ text: (e.getAttribute('aria-label') || e.textContent || '').trim().slice(0, 60), id: e.closest<HTMLElement>('[data-n]')?.dataset.n })) })
       if (m.t === 'audit') send({ t: 'audit', id: m.id, issues: auditDom() })
       if (m.t === 'play') playOnce(m.id, m.motion)
       // passando su una voce del menu "Modifichi" la parte si illumina nella pagina
@@ -436,11 +436,14 @@ function placeMove(x: number, y: number, id: string, doc: CmsDoc, cms: Cms, root
 }
 const dist = (r: DOMRect, e: { clientX: number; clientY: number }) => Math.hypot(e.clientX - Math.max(r.left, Math.min(e.clientX, r.right)), e.clientY - Math.max(r.top, Math.min(e.clientY, r.bottom))) + Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) / 1000
 
+/** Gli H1 che contano davvero: quelli nascosti a tutti, o ripetuti solo per l'occhio, no. */
+const titoliH1 = () => [...document.querySelectorAll<HTMLElement>('h1')].filter(e => !e.closest('.cms-o,[data-cms-clone],[aria-hidden="true"]') && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden')
 /** Controllo sul layout reale alla larghezza corrente. */
 function auditDom() {
   const w = document.documentElement.clientWidth, out: { text: string; nodeId?: string; level: 'errore' | 'avviso' }[] = []
   const id = (el: Element) => el.closest<HTMLElement>('[data-n]')?.dataset.n
   const clipped = (el: Element) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) if (/(hidden|clip|auto|scroll)/.test(getComputedStyle(p).overflowX)) return true; return false }
+  const h1 = titoliH1(); if (h1.length > 1) out.push({ level: 'avviso', text: `Ci sono ${h1.length} titoli H1 nella pagina: ne basta uno.`, nodeId: id(h1[1]) })
   const seen = new Set<string>()
   const push = (key: string, i: (typeof out)[number]) => { const k = key + i.nodeId; if (!seen.has(k)) { seen.add(k); out.push(i) } }
   document.querySelectorAll<HTMLElement>('[data-n], [data-n] *').forEach(el => {

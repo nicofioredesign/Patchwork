@@ -1,5 +1,6 @@
 import { gemelle, scambia } from './images.ts'
 import { familyOf, fontChoices } from './fonts.ts'
+import { aspetto } from './typography.ts'
 import type { Folder, Goal, CField, CItem, Collection, ListSource, Asset, CmsDoc, CmsNode, CmsPage, Motion, Schema, FontFamily, Locale, SharedStyle, Styles, Token, TypeStyle, Contact } from './types.ts'
 import { FOLDER_NAME } from './folders.ts'
 import { contactHref, contactOf, contactText, KINDS } from './contacts.ts'
@@ -41,6 +42,10 @@ export type Op =
   | { op: 'type.set'; styles: TypeStyle[] }
   | { op: 'type.update'; id: string; name?: string; styles?: Styles }
   | { op: 'type.delete'; id: string }
+  /** Unifica: gli stili ids prendono l'aspetto di to. look = l'aspetto che vale per tutti, se non è quello di to. to null = tornano com'erano. */
+  | { op: 'type.unify'; ids: string[]; to: string | null; look?: string }
+  /** La differenza è voluta: non si segnala più. */
+  | { op: 'type.keep'; ids: string[]; ok: boolean }
   | { op: 'class.set'; style: SharedStyle }
   | { op: 'class.update'; id: string; name?: string; styles?: Styles }
   | { op: 'class.delete'; id: string }
@@ -446,7 +451,20 @@ function apply(doc: CmsDoc, o: Op, schema?: Schema): CmsDoc {
       if (o.styles) t.styles = mergeStyles(t.styles, o.styles)
       return doc
     }
+    case 'type.keep': case 'type.unify': {
+      const find = (id: string) => doc.type?.find(x => x.id === id) ?? fail(`"${id}" non è nella scala tipografica.`) as never
+      if (o.op === 'type.keep') { for (const id of o.ids) { const t = find(id); if (o.ok) t.ok = true; else delete t.ok } return doc }
+      if (o.to === null) { for (const id of o.ids) delete find(id).come; return doc }
+      const to = find(o.to), look = o.look && o.look !== o.to ? find(o.look) : null
+      if (to.come || look?.come) fail(`"${(to.come ? to : look!).name}" è già unificato con un altro stile.`)
+      if (o.ids.includes(o.to)) fail('Uno stile non si unifica con se stesso.')
+      const l = o.ids.map(find); if (look) to.styles = aspetto(look)
+      // chi era già unito a uno di questi segue il gruppo
+      for (const t of l) { for (const x of doc.type!) if (x.come === t.id) x.come = o.to; t.come = o.to; delete t.ok }
+      return doc
+    }
     case 'type.delete': {
+      if (doc.type?.some(t => t.come === o.id)) fail('Altri stili prendono il suo aspetto: prima separali.')
       if (/^(h[1-6]|p|small)$/.test(o.id)) fail('Gli stili legati ai tag non si eliminano.')
       roots(doc).forEach(r => walk(r.root, n => { if (n.scale === o.id) fail('Questo stile è ancora usato nel sito.') }))
       doc.type = doc.type?.filter(t => t.id !== o.id)

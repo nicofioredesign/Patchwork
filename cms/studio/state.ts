@@ -478,7 +478,7 @@ export class Studio {
     if (m.t === 'text') this.setText(m)
     // nella pagina modello un testo non collegato vale per tutte: chi scrive guardando una voce sola non può saperlo
     if (m.t === 'text' && !this.s.locale) { const c = this.source(m.id); if (c && c.items.length > 1) this.toast(`Questo testo cambia in tutte le voci di ${c.name} (${c.items.length}).${this.s.lock ? '' : ' Per averne uno diverso in ognuna usa il pannello a destra.'}`) }
-    if (m.t === 'types') this.types.get(m.id)?.(m.list)
+    if (m.t === 'types') { this.h1 = m.h1 ?? []; this.types.get(m.id)?.(m.list) }
     if (m.t === 'audit') { this.waits.get(m.id)?.(m.issues); this.waits.delete(m.id) }
     if (m.t === 'drop') {
       const at = { parentId: m.parentId, index: m.index }
@@ -507,6 +507,7 @@ export class Studio {
   }
   /** Titoli e testi che ci sono davvero nella pagina aperta, con le misure che hanno adesso. */
   readTypes(): Promise<Found[number]['tags']> { return new Promise(r => { const id = uid('q'), t = setTimeout(() => { this.types.delete(id); r([]) }, 3000); this.types.set(id, l => { clearTimeout(t); this.types.delete(id); r(l) }); this.post({ t: 'types', id, ids: (this.s.doc?.type ?? []).map(t => t.id).filter(x => !/^(h[1-6]|p|small)$/.test(x)) }) }) }
+  h1: { text: string; id?: string }[] = []
   private types = new Map<string, (l: Found[number]['tags']) => void>()
   /** Le stesse misure su computer, tablet e telefono: cambia vista per un attimo, poi torna dov'eri. */
   async readTypesAll(): Promise<Found> {

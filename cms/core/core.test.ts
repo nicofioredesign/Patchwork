@@ -1,3 +1,4 @@
+import type { TypeStyle } from './types.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { applyOps, collectLinks, countInstances, find, linkState, resolveHref } from './ops.ts'
@@ -131,7 +132,7 @@ test('link nei testi formattati, scala e attributi', () => {
   let d = applyOps(base(), [{ op: 'node.update', id: 'h', props: { text: '[qui]{b a=/vecchio}' } }, { op: 'link.replace', from: '/vecchio', to: 'page:chi' }, { op: 'type.set', styles: generateScale(SCALE_DEFAULT) }], schema)
   assert.equal(find(d, 'h')!.node.props.text, '[qui]{b a=page:chi}')
   assert.ok(collectLinks(d).some(l => l.href === 'page:chi' && l.label === 'qui'))
-  assert.match(pageCss(d, d.pages[0].root), /h1,\.t-h1\{font-size:clamp\(/)
+  assert.match(pageCss(d, d.pages[0].root), /h1,\.t-h1[^{]*\{font-size:clamp\(/)
   assert.throws(() => applyOps(d, [{ op: 'node.update', id: 'h', attrs: { onclick: 'x()' } }], schema), /non è ammesso/)
   d = applyOps(d, [{ op: 'class.set', style: { id: 'k1', name: 'Card', styles: { base: { color: 'red' } } } }, { op: 'node.update', id: 'h', classes: ['k1'], scale: 'h3' }], schema)
   assert.match(pageCss(d, d.pages[0].root), /\.k-k1\{color:red\}/)
@@ -557,8 +558,23 @@ test('sezioni importate: gli elenchi dello studio tornano come li vuole il codic
 })
 test('stili di testo: H2 non cambia le sue varianti', async () => {
   const { typeSelector } = await import('./typography.ts')
-  assert.equal(typeSelector('h2'), 'h2,.t-h2'); assert.equal(typeSelector('h2', ['h2', 'h3-2']), 'h2,.t-h2')
-  assert.equal(typeSelector('h2', ['h2', 'h2-2']), 'h2:where(:not([class*="t-h2-"])),.t-h2'); assert.equal(typeSelector('h2-2', ['h2', 'h2-2']), '.t-h2-2')
+  // la seconda metà vale solo nelle sezioni scritte a codice, dove il titolo ha già una classe sua
+  const s = (id: string, all?: string[]) => typeSelector(id, all).replace(/,\.t-([\w-]+)\.t-\1:where\(:not\(\[class\^="n-"\]\):not\(\[class\*=" n-"\]\)\)$/, '')
+  assert.notEqual(s('h2'), typeSelector('h2')); assert.equal(s('h2'), 'h2,.t-h2'); assert.equal(s('h2', ['h2', 'h3-2']), 'h2,.t-h2')
+  assert.equal(s('h2', ['h2', 'h2-2']), 'h2:where(:not([class*="t-h2-"])),.t-h2'); assert.equal(s('h2-2', ['h2', 'h2-2']), '.t-h2-2')
+})
+test('titoli: più aspetti dello stesso livello si vedono, si unificano e si separano', async () => {
+  const { aspetto, doppioni } = await import('./typography.ts'), { typeCss } = await import('./css.ts')
+  const type: TypeStyle[] = [{ id: 'h2', name: 'H2', styles: { base: {} }, da: { base: { 'font-size': '48px' }, mobile: { 'font-size': '30px' } } }, { id: 'h2-2', name: 'H2 piccolo', styles: { base: {} }, da: { base: { 'font-size': '23px' } } }, { id: 'h2-3', name: 'H2 grande', styles: { base: { 'font-size': '90px' } }, da: { base: { 'font-size': '80px', 'font-weight': '700' }, tablet: { 'font-size': '60px' } } }]
+  let d = applyOps(base(), [{ op: 'type.set', styles: type }], schema); assert.deepEqual(doppioni(d.type).map(x => x.altri.length), [2]); assert.equal(typeCss(d).includes('23px'), false) // l'importazione non cambia niente a schermo
+  assert.deepEqual(aspetto(type[2]), { base: { 'font-size': '90px', 'font-weight': '700' } })
+  const u = applyOps(d, [{ op: 'type.unify', ids: ['h2-2'], to: 'h2' }], schema); assert.match(typeCss(u), /\.t-h2-2\{font-size:48px\}|\.t-h2-2[^{]*\{font-size:48px\}/); assert.match(typeCss(u), /@media[^{]*\{[^@]*\.t-h2-2[^{]*\{font-size:30px\}/); assert.equal(doppioni(u.type)[0].altri.length, 1)
+  // vale l'aspetto di una variante: lo prende il livello, e con lui tutti
+  const v = applyOps(u, [{ op: 'type.unify', ids: ['h2-3'], to: 'h2', look: 'h2-3' }], schema); assert.equal(v.type![0].styles.base!['font-size'], '90px'); assert.equal(doppioni(v.type).length, 0); assert.equal(typeCss(v).match(/font-size:90px/g)!.length, 3)
+  const w = applyOps(v, [{ op: 'type.unify', ids: ['h2-2', 'h2-3'], to: null }], schema); assert.equal(w.type!.some(t => t.come), false)
+  assert.equal(doppioni(applyOps(d, [{ op: 'type.keep', ids: ['h2-2', 'h2-3'], ok: true }], schema).type).length, 0)
+  assert.throws(() => applyOps(v, [{ op: 'type.unify', ids: ['h2'], to: 'h2-2' }], schema)); assert.throws(() => applyOps(d, [{ op: 'type.unify', ids: ['h2'], to: 'h2' }], schema))
+  assert.throws(() => applyOps(applyOps(d, [{ op: 'type.unify', ids: ['h2-2'], to: 'h2-3' }], schema), [{ op: 'type.delete', id: 'h2-3' }], schema))
 })
 
 test('importazione intera: i dati del codice diventano campi e tornano uguali', async () => {

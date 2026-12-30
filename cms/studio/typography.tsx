@@ -4,7 +4,7 @@ import { BREAKPOINTS, type FontFamily, type Styles, type TypeStyle } from '../co
 import { familyOf, fontChoices, fontId, fontUses, readFontName, WEIGHT_NAMES, type FontChoice } from '../core/fonts.ts'
 import { reachable } from '../core/css.ts'
 import { uid } from '../core/ops.ts'
-import { generateScale, RATIOS, SCALE_DEFAULT } from '../core/typography.ts'
+import { doppioni, generateScale, RATIOS, SCALE_DEFAULT } from '../core/typography.ts'
 import { Destra, Riga } from './destra.tsx'
 import { Row, Sel, Txt } from './fields.tsx'
 import { fitOf, FontPicker } from './fonts.tsx'
@@ -99,20 +99,21 @@ function Global() {
   const read = async () => { setBusy(true); const l = await studio.readTypesAll(), styles = fromSite(l); setBusy(false); if (styles.length && studio.run([{ op: 'type.set', styles: [...styles, ...scale.filter(s => !styles.some(x => x.id === s.id))] }])) studio.toast('Stili letti dal sito. Ora li regoli da qui.') }
   const missing = found.filter(t => TAG[t.tag] && !scale.some(s => s.id === t.tag))
   const add = () => { const id = uid('s'); let n = 1; while (scale.some(t => t.name === `Stile ${n}`)) n++; if (studio.run([{ op: 'type.set', styles: [...scale, { id, name: `Stile ${n}`, styles: { base: { ...scale.find(t => t.id === 'p')?.styles.base } } }] }])) studio.scegli(id) }
-  const vista = (t: TypeStyle) => { const b = t.styles.base ?? {}, seen = found.find(x => x.tag === t.id)?.css, n = count(t.id), w = b['font-weight'] ?? (t.css ? seen?.['font-weight'] : undefined); return { b, seen, n, w, fam: fontChoices(doc).find(f => f.value === b['font-family'])?.family, info: [w && (WEIGHT_NAMES[+w] ?? w), n ? `${n} ${base(t.id) ? 'in pagina' : 'nel sito'}` : base(t.id) ? 'non in pagina' : 'non usato'].filter(Boolean).join(', '), px: sizeLabel(t.styles[device]?.['font-size'] ?? b['font-size'] ?? (seen ? `${Math.round(parseFloat(seen['font-size']) * 10) / 10} px` : '')) } }
-  const cur = scale.find(t => t.id === scelta), v = cur && vista(cur)
+  const vista = (t: TypeStyle) => { const b = t.styles.base ?? {}, seen = found.find(x => x.tag === t.id)?.css, n = count(t.id), w = b['font-weight'] ?? (t.css ? seen?.['font-weight'] : undefined); return { b, seen, n, w, fam: fontChoices(doc).find(f => f.value === b['font-family'])?.family, info: [w && (WEIGHT_NAMES[+w] ?? w), n ? `${n} ${base(t.id) ? 'in pagina' : 'nel sito'}` : base(t.id) ? 'non in pagina' : 'non usato'].filter(Boolean).join(', '), px: sizeLabel(t.styles[device]?.['font-size'] ?? b['font-size'] ?? (seen && parseFloat(seen['font-size']) ? `${Math.round(parseFloat(seen['font-size']) * 10) / 10} px` : quanto(t))) } }
+  const uniti = scale.filter(t => t.come === scelta), cur = scale.find(t => t.id === scelta), v = cur && vista(cur)
   return <>
     <h3 className="pgs-h">Stili globali{scale.length > 0 && <button className="ic" title="Nuovo stile di testo" aria-label="Nuovo stile di testo" onClick={add}><Plus size={14} /></button>}</h3>
     {(!scale.length || missing.length > 0) && <div className="sec">
       {!scale.length && <><p className="help">{found.length ? `Questa pagina usa ${found.filter(t => TAG[t.tag]).map(t => TAG[t.tag]).join(', ')}, con misure scritte nel codice.` : 'Non ci sono ancora stili globali.'} Portali qui per regolarli in un punto solo.</p><button className="btn pri" disabled={busy || !found.length} onClick={read}>{busy ? 'Leggo il sito…' : 'Usa gli stili del sito'}</button></>}
       {scale.length > 0 && missing.length > 0 && <><p className="help">{missing.map(t => TAG[t.tag]).join(', ')}: nel sito ci sono, qui ancora no.</p><button className="btn" disabled={busy} onClick={async () => { setBusy(true); const l = fromSite(await studio.readTypesAll()).filter(s => missing.some(m => m.tag === s.id)); setBusy(false); if (l.length) studio.run([{ op: 'type.set', styles: [...scale, ...l].sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id)) }]) }}>{busy ? 'Leggo il sito…' : 'Aggiungi'}</button></>}
     </div>}
-    {scale.map(t => { const x = vista(t); return <div key={t.id} className="type" data-off={!x.n || undefined}><button className="type-h" aria-current={scelta === t.id || undefined} onClick={() => studio.scegli(t.id)}>
+    {scale.filter(t => !t.come).map(t => { const x = vista(t); return <div key={t.id} className="type" data-off={!x.n || undefined}><button className="type-h" aria-current={scelta === t.id || undefined} onClick={() => studio.scegli(t.id)}>
       <span style={{ fontFamily: x.fam ? `"${x.fam}", system-ui` : undefined, fontWeight: x.w as any, letterSpacing: x.b['letter-spacing'], fontSize: kin(t.id) ? 17 : ({ h1: 30, h2: 26, h3: 22, h4: 19, h5: 17, h6: 15, lead: 16, p: 14, small: 12 } as Record<string, number>)[t.id] ?? 16 }}>{t.name}</span>
       <small><b>{x.px}</b>{x.info}</small></button></div> })}
     <div className="sec"><button className="btn" onClick={() => studio.scegli('scala')}>{scale.length ? 'Ricalcola tutte le misure' : 'Crea una scala nuova'}</button></div>
     {cur && v && <Destra id={cur.id} titolo={cur.name} sotto={v.px} chiudi={chiudi}>
       <div className="sec"><p className="help">Cambia in tutto il sito, anche nelle sezioni scritte a codice. {DEVICE_HELP(device)}</p>{!base(cur.id) && <Row label="Nome" stack><Txt label="Nome dello stile" commit value={cur.name} onChange={name => name.trim() && studio.run([{ op: 'type.update', id: cur.id, name: name.trim() }])} /></Row>}</div>
+      {uniti.length > 0 && <div className="sec"><h3>Unificati</h3><p className="help">Prendono questo aspetto: {uniti.map(t => t.name).join(', ')}.</p><button className="btn" onClick={() => studio.run([{ op: 'type.unify', ids: uniti.map(t => t.id), to: null }])}>Separa</button></div>}
       <div className="sec"><StyleEditor only="text" k={'type' + cur.id} styles={cur.styles} from={measured(v.seen)} put={(styles, m) => studio.run([{ op: 'type.update', id: cur.id, styles }], m)} /></div>
       {!base(cur.id) && <div className="sec"><button className="btn" disabled={uses(cur.id) > 0} title={uses(cur.id) ? 'Ancora in uso' : undefined} onClick={() => { studio.run([{ op: 'type.delete', id: cur.id }]); chiudi() }}><Trash2 size={13} />Elimina</button><p className="help">Per usarlo, scegli un testo nella pagina e in Stile imposta lo Stile di testo.</p></div>}</Destra>}
     {scelta === 'scala' && <Destra id="scala" titolo="Scala delle misure" chiudi={chiudi}><div className="sec form"><div className="two">{num('mobile', 'Testo su mobile')}{num('desktop', 'Testo su desktop')}</div><div className="two">{ratio('ratioMobile', 'Rapporto mobile')}{ratio('ratioDesktop', 'Rapporto desktop')}</div>
@@ -121,4 +122,30 @@ function Global() {
   </>
 }
 const ORDER = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'lead', 'p', 'small']
-export const Typography = () => <><Fonts /><Global /></>
+/** 120 px, su telefono 42: letto dal codice, anche se la pagina aperta non lo usa. */
+const quanto = (t: TypeStyle) => { const own = t.styles.base?.['font-size']; if (own) return sizeLabel(own); const v = Object.entries(t.px ?? {}).filter(([, n]) => n), b = t.px?.base, m = v.at(-1); return !v.length || !b && t.px?.base === 0 ? (t.da?.base?.['font-size'] === 'inherit' ? 'come il testo intorno' : '') : b === undefined ? `${m![1]} px su telefono` : m![0] === 'base' ? `${b} px` : `${b} px, telefono ${m![1]}` }
+/** Lo stesso livello con aspetti diversi si vede appena arrivi: a sinistra quale, a destra si decide. */
+function Doppi() {
+  const { doc: d, scelta, view, rev, device } = useStudio(), doc = d!, scale = doc.type ?? [], l = doppioni(scale), [h1, setH1] = useState<{ text: string; id?: string }[]>([]), [tiene, setTiene] = useState(''), [no, setNo] = useState<string[]>([])
+  useEffect(() => { let on = true; const t = setTimeout(() => studio.readTypes().then(() => { if (on) setH1(studio.h1) }), 400); return () => { on = false; clearTimeout(t) } }, [view.id, rev, device])
+  useEffect(() => { setTiene(''); setNo([]) }, [scelta])
+  if (!l.length && h1.length < 2) return null
+  const cur = l.find(x => 'u:' + x.id === scelta), tutti = cur ? [scale.find(t => t.id === cur.id)!, ...cur.altri] : [], vale = tutti.find(t => t.id === tiene) ?? tutti[0], altri = tutti.filter(t => t !== vale && !no.includes(t.id))
+  const unisci = () => { if (!cur) return; const ids = [...altri.map(t => t.id), vale.id].filter(id => id !== cur.id); // se il livello base resta fuori, il gruppo prende l'aspetto scelto senza toccarlo
+    const fuori = no.includes(cur.id), to = fuori ? vale.id : cur.id; if (studio.run([{ op: 'type.unify', ids: ids.filter(id => id !== to), to, ...(fuori ? {} : { look: vale.id }) }])) { studio.toast(`${TAG[cur.id]} unificato in tutto il sito.`); chiudi() } }
+  return <>
+    <h3 className="pgs-h">Da unificare</h3>
+    <div className="rows">{l.map(x => <Riga key={x.id} id={'u:' + x.id} nome={TAG[x.id]} sotto={`${x.altri.length + 1} aspetti diversi`} fine={<span className="tag">{x.altri.length + 1}</span>} />)}
+      {h1.length > 1 && <Riga id="u:pagina" nome={`${h1.length} H1 in questa pagina`} sotto="Ne basta uno" />}</div>
+    {cur && <Destra id={'u:' + cur.id} titolo={TAG[cur.id]} sotto={`${tutti.length} aspetti`} chiudi={chiudi}>
+      <div className="sec"><p className="help">Nel sito lo stesso livello è scritto in modi diversi. Scegli quello giusto: gli altri lo prendono.</p></div>
+      <div className="uni" role="radiogroup" aria-label={`Aspetto giusto per ${TAG[cur.id]}`}>{tutti.map(t => { const b = { ...t.da?.base, ...t.styles.base }, fam = fontChoices(doc).find(f => f.value === b['font-family']), v = t === vale, w = b['font-weight']; return <div key={t.id} className="uni-r" data-on={v || undefined}>
+        <label><input type="radio" name={'uni' + cur.id} checked={v} onChange={() => { setTiene(t.id); setNo(no.filter(x => x !== t.id)) }} /><span><b style={{ fontFamily: fam ? `"${fam.family}", system-ui` : undefined, fontWeight: (/^\d+$/.test(w ?? '') ? w : undefined) as any }}>{t.name}</b><small>{[quanto(t), WEIGHT_NAMES[+w!]].filter(Boolean).join(', ')}</small>{t.dove?.length ? <small>{t.dove.join(', ')}</small> : null}</span></label>
+        {v ? <span className="tag">Vale</span> : <button className="btn" aria-pressed={!no.includes(t.id)} title={no.includes(t.id) ? 'Resta com\'è' : 'Prenderà l\'aspetto scelto'} onClick={() => setNo(no.includes(t.id) ? no.filter(x => x !== t.id) : [...no, t.id])}>{no.includes(t.id) ? 'Resta' : 'Unisci'}</button>}</div> })}</div>
+      <div className="sec"><button className="btn pri" disabled={!altri.length} onClick={unisci}>{altri.length === tutti.length - 1 ? 'Unifica tutti' : `Unifica ${altri.length + 1}`}</button><button className="btn" onClick={() => { if (studio.run([{ op: 'type.keep', ids: cur.altri.map(t => t.id), ok: true }])) chiudi() }}>Lascia diversi</button><p className="help">Cambia solo l'aspetto, i testi restano. Si può sempre separare, dallo stile {TAG[cur.id]}.</p></div></Destra>}
+    {scelta === 'u:pagina' && h1.length > 1 && <Destra id="u:pagina" titolo="H1 in questa pagina" sotto={String(h1.length)} chiudi={chiudi}><div className="sec"><p className="help">L'H1 dice di cosa parla la pagina: tienine uno, gli altri diventano H2.</p></div>
+      <div className="rows">{h1.map((x, i) => <div className="line" key={i}><button className="grow" disabled={!x.id} onClick={() => x.id && studio.select(x.id)}><span>{x.text || 'Senza testo'}<small>{i ? 'Da cambiare in H2' : 'Il primo della pagina'}</small></span></button></div>)}</div>
+      <div className="sec"><p className="help">Aprilo e cambia il livello in Contenuto. Se il titolo è scritto nel codice, il livello si cambia lì.</p></div></Destra>}
+  </>
+}
+export const Typography = () => <><Doppi /><Fonts /><Global /></>

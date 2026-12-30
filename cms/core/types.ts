@@ -85,7 +85,7 @@ export type Utility = 'notfound' | 'search' | 'closed'
 export interface CmsPage { id: string; title: string; slug: string; seo: Seo; root: CmsNode; kind?: 'collection' | 'utility'; collection?: string; utility?: Utility }
 export interface Component { id: string; name: string; root: CmsNode }
 /** Uno stile della scala tipografica (h1…h6, p, small o personalizzato). */
-export interface TypeStyle { id: string; name: string; styles: Styles; /** le classi con cui il codice del sito scrive questo testo: lo stile parte da lì, e styles contiene solo ciò che cambi */ css?: string }
+export interface TypeStyle { id: string; name: string; styles: Styles; /** le classi con cui il codice del sito scrive questo testo: lo stile parte da lì, e styles contiene solo ciò che cambi */ css?: string; /** l'aspetto che ha nel codice, letto dall'importazione */ da?: Styles; /** quanto è grande sui dispositivi, in pixel */ px?: Partial<Record<Breakpoint, number>>; /** i pezzi del sito che lo usano */ dove?: string[]; /** unificato: prende l'aspetto di quest'altro stile */ come?: string; /** la differenza è voluta: non si segnala più */ ok?: boolean }
 /** Uno stile condiviso tra più elementi, come una classe. */
 export interface SharedStyle { id: string; name: string; styles: Styles }
 export interface Token { id: string; kind: 'color' | 'font' | 'size'; name: string; cssVar: string; value: string }

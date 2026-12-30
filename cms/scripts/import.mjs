@@ -8,6 +8,7 @@ import { statSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSyn
 import { basename, dirname, join, relative, sep } from 'node:path'
 import { app, attr, count, cwd, first, found, jsx, mod, parseFile, parses, place, rel, routeOf, sectionsOf, sitePages, src, tag, target, unwrap } from './read.mjs'
 import { cssStyle, griglia, siteStyle } from './stile.mjs'
+import { titoli } from './titoli.mjs'
 import { intero } from './intero.mjs'
 import { senzaSeo } from './seo.mjs'
 import { KINDS, SOCIAL, strayContacts } from '../core/contacts.ts'
@@ -412,6 +413,7 @@ const uid = () => 'i' + Math.random().toString(36).slice(2, 9), meta = m => with
 const style = n => { const a = n.openingElement.attributes.find(a => a.name?.name === 'style'), v = a && lit(a.value); return v && v !== NO ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k.replace(/[A-Z]/g, c => '-' + c.toLowerCase()), typeof x === 'number' && !/^(opacity|zIndex|flex|flexGrow|flexShrink|order|lineHeight|fontWeight)$/.test(k) ? `${x}px` : String(x)])) : null }
 
 if (process.argv.includes('--attiva')) { activate(); process.exit() }
+if (process.argv.includes('--titoli')) { soloTitoli(); process.exit() }
 const lay = shared.map(f => meta(mod(f))).find(x => x.title || x.description)
 // i nomi degli elementi base e dei blocchi che hai già scritto tu
 const busy = new Set([...PRIMITIVES.map(b => b.type), ...['index.ts', 'index.tsx'].flatMap(f => { try { return [...readFileSync(join(src, 'blocks', f), 'utf8').matchAll(/type:\s*['"]([\w-]+)['"]/g)].map(m => m[1]) } catch { return [] } })])
@@ -495,6 +497,20 @@ if (!tutto && !Object.values(done).some(d => d?.intero)) for (const f of shared)
 /** Sta dopo il contenuto della pagina? */
 function after(m, s) { let at = Infinity; each(m.main, n => { if (n.type === 'JSXExpressionContainer' && n.expression.name === 'children') at = Math.min(at, n.start) }); return ([s.call ?? s.node].flat()[0]).start > at }
 
+/** Quanti aspetti diversi ha ogni livello di titolo: si dice subito, si decide nello studio. */
+function dilloTitoli(types) { for (const h of ['h1', 'h2', 'h3', 'h4', 'h5', 'h6']) { const l = types.filter(t => (t.id === h || t.id.startsWith(h + '-')) && !t.come); if (l.length > 1) console.log(`  ! ${h.toUpperCase()} ha ${l.length} aspetti diversi${l.some(t => t.dove?.length) ? `: ${l.map(t => `${t.name} (${(t.dove ?? []).join(', ')})`).join('; ')}` : ''}. Si unificano nello studio, in Tipografia`) } }
+/** npm run cms:importa -- --titoli: riconosce i titoli di un sito già importato, senza rifare l'importazione. */
+function soloTitoli() {
+  const files = [], go = d => { for (const e of existsSync(d) ? readdirSync(d, { withFileTypes: true }) : []) { const f = join(d, e.name); if (e.isDirectory()) { if (e.name !== 'originali') go(f) } else if (/\.[jt]sx$/.test(e.name)) files.push(f) } }; go(DIR)
+  if (!files.length) return console.log('Nessuna sezione importata: prima lancia cms:importa.')
+  const p = read(join(cwd, 'package.json')) ?? {}, d = { ...p.dependencies, ...p.devDependencies }, r = titoli({ files, src, cwd, types: site.type ?? [], known: read(STYLE)?.testi ?? {}, tailwind: d.tailwindcss || d['@tailwindcss/postcss'] ? 4 : 0 })
+  for (const [f, t] of r.out) { const no = parses(t); if (no) throw new Error(`${rel(f)}: ${no}`) }
+  // la bozza ha già i suoi stili: si aggiunge solo ciò che manca
+  const put = f => { const s = read(f), doc = s?.doc ?? s; if (!doc?.pages) return; doc.type = r.types.map(t => { const o = doc.type?.find(x => x.id === t.id); return o ? { ...o, da: o.da ?? t.da, px: t.px, dove: t.dove } : t }).concat((doc.type ?? []).filter(o => !r.types.some(t => t.id === o.id))); writeFileSync(f, JSON.stringify(s, null, 2) + '\n') }
+  for (const [f, t] of r.out) writeFileSync(f, t); put(SITE); put(join(cwd, 'content/draft.json')); writeFileSync(STYLE, JSON.stringify({ testi: r.given }, null, 1))
+  console.log(`Testi: ${r.types.map(t => t.name).join(', ')}`); dilloTitoli(r.types); for (const w of r.warn) console.log(`  ! ${w}`)
+}
+
 /* ---------- palette, stili di testo e link ---------- */
 const pkg = read(join(cwd, 'package.json')) ?? {}, deps = { ...pkg.dependencies, ...pkg.devDependencies }, major = +(deps.tailwindcss?.match(/\d+/)?.[0] ?? 0) || (deps['@tailwindcss/postcss'] || deps.tailwindcss ? 4 : 0)
 const newPages = new Set(report.filter(r => r.creata).flatMap(r => r.create ?? [r.pagina])), wraps = []; for (const p of site.pages) if (newPages.has(p.slug)) walk(p.root, n => { if (n.props?.css) wraps.push(n.props) })
@@ -503,6 +519,9 @@ if (look) { for (const [f, t] of look.out) if (!parses(t)) writeFileSync(f, t); 
 // i colori e le misure scritti nei fogli di stile: stesso valore, ma con un nome che si cambia dallo studio
 const sheet = fresh.length ? cssStyle({ src, cwd, tokens: site.tokens }) : null
 if (sheet) { for (const [f, t] of sheet.out) writeFileSync(f, t); site.tokens = [...site.tokens, ...sheet.add] }
+// H1, H2 e testi: chi ha lo stesso aspetto è lo stesso stile, gli altri si vedono subito nello studio e si unificano da lì
+const testi = fresh.length ? titoli({ files: fresh, src, cwd, types: site.type ?? [], known: look?.given ?? {}, tailwind: major }) : null
+if (testi) { for (const [f, t] of testi.out) if (!parses(t)) writeFileSync(f, t); site.type = testi.types; look.warn.push(...testi.warn); writeFileSync(STYLE, JSON.stringify({ testi: testi.given }, null, 1)) }
 if (fresh.length && !site.site.grid) { const g = griglia({ src, cwd }); if (Object.keys(g).length) site.site.grid = g }
 /** /prezzi diventa un collegamento alla pagina: se ne cambi l'indirizzo, i link la seguono. */
 const toPage = v => { if (Array.isArray(v)) return v.forEach(toPage); if (!v || typeof v !== 'object') return; if (typeof v.href === 'string' && /^\/(?!\/)/.test(v.href) && !v.href.includes('?')) { const [path, hash] = v.href.split('#'), p = site.pages.find(p => p.slug === (path.replace(/(.)\/$/, '$1') || '/')); if (p) v.href = `page:${p.id}${hash ? '#' + hash : ''}` } Object.values(v).forEach(toPage) }
@@ -550,15 +569,16 @@ const strict = new Set(), css = d => { for (const e of readdirSync(d, { withFile
 if (strict.size) report.push({ avvisi: [...strict].slice(0, 5).map(x => `CSS da ricontrollare, la regola vale sui figli diretti: ${x}`) })
 
 const made = report.reduce((n, r) => n + (r.fatte?.length ?? 0), 0)
-if (quiet) console.log(JSON.stringify({ pagine: report, contatti: doc.contacts ?? [], palette: [...(look?.add ?? []), ...(sheet?.add ?? [])], griglia: site.site.grid ?? null, file: shelved, collezioni: (doc.collections ?? []).map(c => ({ nome: c.name, voci: c.items.length, indirizzo: c.slug })), modo: tutto ? 'intero' : 'a sezioni', testi: look?.types.map(t => ({ id: t.id, nome: t.name, classi: t.css })) ?? [], avvisi: [...(look?.warn ?? []), ...(inteso?.avvisi ?? [])], coloriNelCodice: Object.fromEntries([...(look?.rest ?? [])].map(([f, s]) => [rel(f), [...s]])), link: collectLinks(doc).map(l => ({ testo: l.label, verso: l.href, stato: linkState(doc, l.href) })) }, null, 1))
+if (quiet) console.log(JSON.stringify({ pagine: report, contatti: doc.contacts ?? [], palette: [...(look?.add ?? []), ...(sheet?.add ?? [])], griglia: site.site.grid ?? null, file: shelved, collezioni: (doc.collections ?? []).map(c => ({ nome: c.name, voci: c.items.length, indirizzo: c.slug })), modo: tutto ? 'intero' : 'a sezioni', testi: testi?.types.map(t => ({ id: t.id, nome: t.name, classi: t.css, aspetto: t.da, dove: t.dove })) ?? [], avvisi: [...(look?.warn ?? []), ...(inteso?.avvisi ?? [])], coloriNelCodice: Object.fromEntries([...(look?.rest ?? [])].map(([f, s]) => [rel(f), [...s]])), link: collectLinks(doc).map(l => ({ testo: l.label, verso: l.href, stato: linkState(doc, l.href) })) }, null, 1))
 else {
   for (const r of report) { if (!r.pagina) { r.avvisi.forEach(a => console.log(`  ! ${a}`)); continue } console.log(`\n${r.pagina}  (${r.file})`); for (const x of r.fatte) console.log(`  ✓ ${x.nome.padEnd(24)} ${x.campi === 1 ? '1 campo ' : `${x.campi} campi`}${x.resta.length ? `; resta nel codice: ${x.resta.join(', ')}` : ''}`); for (const x of r.fatte) if (x.pezzi?.length) console.log(`      ${x.pezzi.slice(0, 14).join(', ')}${x.pezzi.length > 14 ? '…' : ''}`); if (r.collezione) console.log(`  ✓ Collezione ${r.collezione}`); for (const x of r.saltate) console.log(`  ○ ${x.nome.padEnd(24)} da completare: ${x.perche}  ${x.dove}`); for (const a of r.avvisi) console.log(`  ! ${a}`) }
   const both = report.flatMap(r => r.insieme ?? []); if (both.length) console.log(`\nUguali in più pagine, ora si cambiano una volta sola: ${both.join(', ')}`)
   const mods = report.flatMap(r => (r.moduli ?? []).map(m => ({ ...m, pagina: r.pagina }))); if (mods.length) { console.log('\nModuli, per le statistiche:'); for (const m of mods) console.log(`  ${m.pagina}, ${m.sezione}: ${m.esterno ? 'servizio esterno, si conta solo quante volte si vede' : `${m.campi.length} ${m.campi.length === 1 ? 'campo' : 'campi'}${m.nome ? `, "${m.nome}"` : ', senza nome'}${m.riuscita ? '' : ', non dice quando l\'invio riesce'}`}`); if (mods.some(m => !m.esterno && !(m.nome && m.riuscita))) console.log('  Nome e segno di invio riuscito li aggiunge /patchwork.') }
   if (look) {
-    const c = look.add.filter(t => t.kind === 'color'), l = look.types.filter(t => t.css !== undefined || /^(h[1-6]|p)(-\d+)?$/.test(t.id))
+    const c = look.add.filter(t => t.kind === 'color'), l = testi.types.filter(t => t.css !== undefined || /^(h[1-6]|p)(-\d+)?$/.test(t.id))
     if (c.length) console.log(`\nPalette: ${c.length} ${c.length === 1 ? 'colore' : 'colori'} (${c.slice(0, 8).map(t => t.name).join(', ')}${c.length > 8 ? '…' : ''})`)
     if (l.length) console.log(`Testi: ${l.map(t => t.name).join(', ')}`)
+    dilloTitoli(l)
     for (const w of look.warn) console.log(`  ! ${w}`)
     for (const [f, s] of look.rest) console.log(`  ! ${rel(f)}: usa colori della palette scritti a mano (${[...s].join(', ')})`)
   }

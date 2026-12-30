@@ -134,4 +134,6 @@ console.log(`\nOra:\n  1. ${stack.pm} install${got?.status === 0 ? '' : `\n     
 if (stack.notes.length) console.log(`\nDa sapere:\n  ${stack.notes.join('\n  ')}`)
 if (stack.clone) console.log('\nIl sito nasce da una clonazione: prima di metterlo online sostituisci testi, foto e marchi che non sono tuoi.')
 if (todo.length) console.log(`\nDa fare a mano:\n  ${todo.join('\n  ')}`)
+// un sito importato prima che i titoli si riconoscessero da soli
+if (before) { const t = await readFile(join(to, 'content/site.json'), 'utf8').then(JSON.parse, () => null); if (await has(join(to, base, 'blocks/importati/index.ts')) && !t?.type?.some(x => x.da)) console.log('\nPer riconoscere H1, H2 e testi del sito già importato: npm run cms:importa -- --titoli') }
 if (home) console.log('\nLe tue pagine attuali restano online come sono. Quando la versione dello studio ti convince: npm run cms:importa -- --attiva')

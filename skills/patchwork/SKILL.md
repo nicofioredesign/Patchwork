@@ -59,12 +59,12 @@ Se è entrato **a sezioni**, per ognuna di quelle rimaste segui `.claude/command
 
 ## 5. Palette e testi
 L'importatore ha già dato un nome ai colori e agli stili di testo. Qui si sistemano:
+- Se il resoconto dice che un livello (H1, H2…) ha più aspetti, elencameli con misura e punti del sito. Non unificarli tu: li unifico io da Tipografia, oppure mi chiedi quale vale.
 
 - **Colori**: rinomina quelli generici ("Grigio chiaro 2") secondo l'uso che ne fa il sito ("Fondo sezioni"). Cambia solo `name`, mai `cssVar`. Unisci due colori solo se sono indistinguibili a occhio, e dimmelo.
 - **`coloriNelCodice`**: componenti condivisi con colori della palette scritti a mano. Sostituisci il valore con la variabile: `bg-[#14211c]` diventa `bg-[color:var(--verde-scuro)]`. Con Tailwind 3 lascia stare quelli con l'opacità (`/70`).
 - **Colori come tre numeri** (`--primary: 222 47% 11%`): riscrivili `hsl(222 47% 11%)` e togli `hsl()` dove si usano, solo se riesci a farlo ovunque.
 - **Testi**: ogni variante di H1, H2, H3 e paragrafo ha uno stile suo. Dai a ciascuna un nome chiaro ("H2 delle schede"). Se due varianti differiscono solo per un dettaglio che sembra un errore, segnalamelo, non unirle.
-- **Siti senza Tailwind**: gli stili di testo si leggono dallo studio, in Tipografia, "Usa gli stili del sito".
 
 ## 6. Link e contatti
 - `rotto`: trova la pagina giusta. Se non esiste, elencala.
