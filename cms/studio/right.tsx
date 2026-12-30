@@ -11,7 +11,7 @@ import { allowed } from '../core/modules.ts'
 import { listCard } from '../core/starters.ts'
 import { reachable } from '../core/css.ts'
 import { listKey } from '../core/part.ts'
-import { find, okAttr } from '../core/ops.ts'
+import { find, okAttr, walk } from '../core/ops.ts'
 import { At, Check, Fields, Row, Sel, Txt } from './fields.tsx'
 import { Seg, StyleTab } from './style.tsx'
 import { langName, rows } from '../core/i18n.ts'
@@ -20,14 +20,25 @@ import { MotionTab } from './motion.tsx'
 import { PartPick } from './parts.tsx'
 import { panelOf, Tabs } from './keys.tsx'
 import { studio, useStudio } from './state.ts'
+import { fonti, scelta } from './vicine.ts'
 
+const Qui = lazy(() => import('./qui.tsx').then(m => ({ default: m.QuiVoci })))
 const FileInspector = lazy(() => import('./files.tsx').then(m => ({ default: m.FileInspector })))
+const NOMI = { content: 'Contenuto', style: 'Stile', motion: 'Interazioni' }
+const Schede = ({ list, tab }: { list: (keyof typeof NOMI)[]; tab: keyof typeof NOMI }) => <Tabs id="prop" label="Proprietà" value={tab} onChange={tab => studio.set({ tab })} list={list.map(t => [t, NOMI[t]] as const)} />
 export function Inspector() {
   const s = useStudio(), hit = studio.selected()
   // in Contenuto si va dritti al campo della parte scelta
   useEffect(() => { if (s.tab === 'content') document.querySelector('.right [data-cur]')?.scrollIntoView({ block: 'nearest' }) }, [s.sel, s.inner, s.path, s.tab])
   if (s.panel === 'files' && s.files?.some(id => s.doc!.assets.some(a => a.id === id))) return <Suspense fallback={<aside className="right" />}><FileInspector /></Suspense>
   if (s.role === 'view') return <aside className="right"><div className="empty"><p>Stai guardando la bozza.</p><p>Con questo accesso non puoi cambiare nulla.</p></div></aside>
+  // la pagina mostra dei progetti: senza niente di scelto si vede l'elenco, con un loro testo o una loro foto scelta quel progetto
+  const pagina = studio.page, ref = studio.itemRef(), presa = scelta(s.doc!, s.schema, s.sel, s.path, ref), l = pagina && !s.locale && s.mode === 'edit' ? fonti(s.doc!, s.schema, pagina, s.ordine, ref) : [], libera = !hit || (!s.path && !!studio.block(hit.node.type)?.intero)
+  // con Collezioni aperto l'elenco è già lì
+  if (l.length && ((libera && s.panel !== 'collections') || (presa && s.tab === 'content' && l.some(x => x.id === presa.fonte)))) {
+    let tutta: CmsNode | undefined = hit && libera ? hit.node : undefined; if (!tutta) walk(pagina!.root, n => { if (!tutta && studio.block(n.type)?.intero) tutta = n })
+    return <Suspense fallback={<aside className="right" />}><Qui l={l} presa={presa} tabs={!libera && !s.lock ? <Schede list={['content', 'style', ...(allowed(s.doc!, 'motion') && studio.block(hit!.node.type)?.area !== 'shell' ? ['motion' as const] : [])]} tab="content" /> : undefined} resto={tutta && studio.block(tutta.type) && Object.keys(s.lock ? content(studio.block(tutta.type)!.fields) : studio.block(tutta.type)!.fields).some(k => k !== 'cmsSlug') ? <Content node={tutta} canComponent={false} /> : undefined} /></Suspense>
+  }
   if (!hit) return <aside className="right"><div className="empty"><p>Clicca un elemento nella pagina per modificarlo.</p><p>Su un testo il cursore entra subito: scrivi e premi Invio.</p></div></aside>
   const { node, parent } = hit, comp = node.type === 'component', count = (studio.target()?.node.motion ?? node.motion)?.length
   // una pagina importata intera non ha un riquadro da vestire: lo stile si dà ai suoi testi. Quelli del layout non hanno interazioni

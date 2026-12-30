@@ -107,3 +107,23 @@ export function suggeriti(values: any[], words = false): string[] {
 }
 /** mio-progetto_02.jpg → Mio progetto 02 */
 export const nomeDaFile = (f: string) => { const s = f.replace(/^.*\//, '').replace(/\.\w+$/, '').replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim(); return s ? s[0].toUpperCase() + s.slice(1) : 'Senza nome' }
+
+/** Una foto grigia vera, 4:3: funziona anche dove il codice del sito vuole un file. */
+export const FOTO_VUOTA = '/cms-studio/segnaposto.webp'
+const FRASE = 'Testo segnaposto: racconta in due o tre righe di cosa si tratta, per chi è stato fatto e che cosa lo rende diverso.'
+/** Ciò che riempie un campo di una voce appena nata, così la pagina si vede già impaginata. undefined = resta vuoto, come nelle altre voci. */
+export function segnaposto(f: CField, altre: Record<string, any>[] = []): any {
+  const usati = altre.map(v => v[f.key]).filter(v => !vuoto(v)); if (altre.length && !usati.length && f.type !== 'gallery') return undefined
+  if (f.type === 'image') return { src: FOTO_VUOTA, alt: '' }
+  if (f.type === 'gallery') return [1, 2, 3, 4, 5, 6].map(() => ({ src: FOTO_VUOTA, alt: '' }))
+  if (f.list === 'colors') return '#3c3c3c, #a0a0a0, #e1e1e1'
+  if (f.list === 'words') return `${f.label} 1, ${f.label} 2`
+  if (f.type === 'body' || f.type === 'rich') return FRASE
+  return f.type === 'text' ? usati.some(v => String(v).length > 60) ? FRASE : f.label : undefined
+}
+export const eSegnaposto = (f: CField, v: any): boolean => f.type === 'image' ? v?.src === FOTO_VUOTA : f.type === 'gallery' ? !!v?.some?.((p: any) => p?.src === FOTO_VUOTA) : typeof v === 'string' && !!v && (v === FRASE || (f.list === 'words' && v === segnaposto(f)))
+/** I campi che si vedono anche fuori, negli elenchi: ruoli o categoria, altrimenti il primo testo breve. */
+export function inElenco(c: Collection, visti: string[] = []): CField[] {
+  const t = c.fields.filter(f => f.type === 'text' && f.list !== 'colors' && !c.items.some(i => String(i.values[f.key] ?? '').length > 80)), base = t.find(f => f.list === 'words') ?? t[0]
+  return t.filter(f => f === base || visti.includes(f.key)).slice(0, 4)
+}

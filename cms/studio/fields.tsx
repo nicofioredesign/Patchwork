@@ -9,7 +9,7 @@ import { Grip, useDrag } from './drag.tsx'
 import { linkState } from '../core/ops.ts'
 import { hasMarkup } from '../core/rich.ts'
 import { rich } from '../runtime/rich.tsx'
-import { pezzi, templateOf } from '../core/collections.ts'
+import { pezzi, templateOf, FOTO_VUOTA } from '../core/collections.ts'
 import { pageOptions } from '../core/pages.ts'
 import { ColorPicker, hexOf } from './color.tsx'
 import { KINDS } from '../core/contacts.ts'
@@ -159,7 +159,10 @@ export function Gallery({ label, value, onChange }: { label: string; value: Pic[
   // la chiave segue la foto e non il posto: spostandola da tastiera resta scelta
   const chiave = (p: Pic, i: number) => `${p.src} ${value.slice(0, i).filter(x => x.src === p.src).length}`
   // il caricamento dura: si aggiunge a ciò che c'è alla fine, non a com'era all'inizio
-  const add = async (l: File[] | Pic[]) => { const p: Pic[] = l[0] instanceof File ? (await studio.upload((l as File[]).filter(f => f.type.startsWith('image/')))).map(a => ({ src: a.url, alt: '' })) : l as Pic[], v = now.current; if (p.length) onChange([...v, ...p], [...v.map((_, i) => i), ...p.map(() => -1)]) }
+  const add = async (l: File[] | Pic[]) => { const p: Pic[] = l[0] instanceof File ? (await studio.upload((l as File[]).filter(f => f.type.startsWith('image/')))).map(a => ({ src: a.url, alt: '' })) : l as Pic[], v = now.current; if (!p.length) return
+    // le foto vere prendono prima il posto dei segnaposto
+    const o = v.map((_, i) => i), n = [...v]; for (const x of p) { const i = n.findIndex(y => y.src === FOTO_VUOTA); if (i < 0) { n.push(x); o.push(-1) } else { n[i] = x; o[i] = -1 } }
+    onChange(n, o) }
   const cur = value[sel]
   return <div className="stackf gal" data-hot={hot || undefined} onDragOver={e => { e.preventDefault(); setHot(true) }} onDragLeave={() => setHot(false)} onDrop={e => { e.preventDefault(); e.stopPropagation(); setHot(false); if (e.dataTransfer.files.length) void add([...e.dataTransfer.files]) }}>
     {value.length > 0 && <div className="grid3" role="group" aria-label={label} {...drag.box}>{value.map((p, i) => <button key={chiave(p, i)} className="thumb" {...drag.row(String(i))} aria-pressed={sel === i} aria-label={`Foto ${i + 1} di ${value.length}${p.alt ? `: ${p.alt}` : ''}`} title="Trascina per cambiare l'ordine, oppure Alt e frecce" onClick={() => setSel(sel === i ? -1 : i)} onKeyDown={e => { const d = e.altKey ? ({ ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 } as Record<string, number>)[e.key] : 0; if (d) { e.preventDefault(); const el = e.currentTarget; move(i, i + d); requestAnimationFrame(() => el.focus()) } }}>{p.src ? <img src={mini(p.src)} alt="" draggable={false} /> : <ImageIcon size={16} />}<i>{i + 1}</i>{value.length > 1 && <Grip />}</button>)}</div>}{drag.ghost}

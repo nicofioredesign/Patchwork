@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { applyOps, collectLinks, countInstances, find, linkState, resolveHref } from './ops.ts'
 import { pageCss } from './css.ts'
-import { boundProps, canFill, itemValue, listItems, mancano, matchItem, nomeDaFile, PRESETS, suggeriti } from './collections.ts'
+import { boundProps, canFill, itemValue, listItems, mancano, matchItem, nomeDaFile, PRESETS, suggeriti, eSegnaposto, FOTO_VUOTA, inElenco, segnaposto } from './collections.ts'
 import { conFoto as mettiFoto, copertina, elenchi, separa, titolo } from './elenchi.ts'
 import { fondi } from './forma.ts'
 import { jsonLd, ldText, llmsTxt, robotsTxt, sitemapEntries, sitemapUrls, stamp } from './visibility.ts'
@@ -651,4 +651,14 @@ test('un testo della pagina modello diventa diverso per ogni voce, senza cambiar
   const k = { id: 'k', name: 'Lavori', singular: 'Lavoro', slug: '/lavori', fields: [], items: [{ id: 'a1', name: 'A', slug: 'a', values: {} }, { id: 'b1', name: 'B', slug: 'b', values: {} }] }, page = templatePage(base(), k); page.root.children!.push({ id: 'sc', type: 'scheda', props: {} })
   const d = applyOps(base(), [{ op: 'collection.create', collection: k, page }], s), r = separa(d, s, d.collections![0], find(d, 'sc')!.node, 'b')!, e = applyOps(d, r.ops, s), c = e.collections![0]
   assert.equal(r.label, 'About'); assert.equal(problem(e, s), null); assert.equal(find(e, 'sc')!.node.bind!.b, 'about'); assert.deepEqual(boundProps(e, find(e, 'sc')!.node, { collection: c, item: c.items[1] }, s.blocks.at(-1).fields), { b: 'Un paragrafo lungo che descrive il lavoro fatto insieme.' }); assert.equal(separa(e, s, c, find(e, 'sc')!.node, 'b'), null)
+})
+
+test('progetto nuovo: nasce con i segnaposto, e lo studio li riconosce', () => {
+  const f = (key: string, type: any, list?: any) => ({ key, label: key, type, ...(list ? { list } : {}) }) as any, altre = [{ foto: { src: '/a.jpg' }, role: 'A, B', about: 'x'.repeat(90), anno: '2026' }]
+  assert.equal(segnaposto(f('role', 'text', 'words'), altre), 'role 1, role 2'); assert.equal(segnaposto(f('anno', 'text'), altre), 'anno'); assert.equal(segnaposto(f('mai', 'text'), altre), undefined)
+  assert.equal(segnaposto(f('foto', 'image'), altre).src, FOTO_VUOTA); assert.equal(segnaposto(f('gal', 'gallery'), altre).length, 6)
+  for (const x of [f('role', 'text', 'words'), f('about', 'text'), f('foto', 'image'), f('gal', 'gallery')]) assert.ok(eSegnaposto(x, segnaposto(x, altre)), x.key)
+  assert.ok(!eSegnaposto(f('foto', 'image'), altre[0].foto)); assert.ok(!eSegnaposto(f('role', 'text', 'words'), 'A, B')); assert.ok(!eSegnaposto(f('gal', 'gallery'), undefined))
+  const c = { fields: [f('category', 'text'), f('role', 'text', 'words'), f('about', 'text')], items: [{ values: altre[0] }] } as any
+  assert.deepEqual(inElenco(c).map(x => x.key), ['role']); assert.deepEqual(inElenco(c, ['category', 'about']).map(x => x.key), ['category', 'role'])
 })

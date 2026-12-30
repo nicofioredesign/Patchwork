@@ -179,6 +179,8 @@ export function CmsPreview({ cms, anyOrigin = false }: { cms: Cms; anyOrigin?: b
     return () => { m.disconnect(); clearTimeout(t) }
   }, [st, edit, cms])
   useEffect(() => { if (!edit) smarca() }, [edit])
+  // passando a un'altra pagina o a un altro progetto, ciò che si stava scrivendo si salva e la barra si chiude
+  useEffect(() => () => { if (editing.current) dispatchEvent(new Event('cms-commit')) }, [st?.view.id, st?.item?.item.id])
 
   // una pagina nuova si apre dall'inizio, non dal punto in cui eri nell'altra
   const shown = st && `${st.view.id}/${st.item?.item.id ?? ''}`

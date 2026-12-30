@@ -1,3 +1,4 @@
+import { scelta } from './vicine.ts'
 import type { Heat } from '../runtime/heat.ts'
 import type { Dev } from '../core/stats.ts'
 import { asks } from '../core/track.ts'
@@ -42,7 +43,7 @@ export interface S {
   role: Role; lock: boolean; theme: Theme
   save: 'saved' | 'saving' | 'error'; login: boolean; fatal: string
   toast: { text: string; bad?: boolean; n: number } | null; /** testi alternativi in scrittura */ alt: { done: number; total: number } | null
-  /** campi delle sezioni importate intere, nell'ordine in cui si vedono nella pagina */ ordine: Record<string, number>; /** dati comuni che una sezione mostra */ visti: Record<string, string[]>; chat: Chat; undo: Step[]; redo: Step[]; peers: Peer[]; /** voce mostrata nella pagina modello, per collezione */ item: Record<string, string>; /** collezione e voce aperte nel pannello */ coll: { id: string; item?: string; /** apre il riquadro per aggiungere una voce */ nuovo?: boolean } | null; canvas: View; domIssues: (Issue & { device: Device })[] | null; checking: boolean; jobs: Job[]; me: Me | null; host: string | null; hosting: string; stack: Stack | null; storage: string; access: boolean; canPublish: boolean; ai: string; /** le visite di questo browser non si contano */ mine: boolean; /** periodo e dispositivo scelti nelle statistiche */ span: { days: number; dev: Dev | ''; vs: boolean }; /** mappa aperta sopra la pagina online */ heat: { online: CmsDoc; page: string; draw: Heat | null; /** il filtro da rimettere quando si chiude */ was: Dev | '' } | null; /** il banner del consenso si vede nella pagina mentre lo si stilizza */ banner: boolean; /** confronto aperto tra sito online e bozza */ compare: { online: CmsDoc; show: 'online' | 'draft'; at: number } | null; /** cambia quando cambiano le pubblicazioni programmate */ plansAt: number; /** lingua mostrata nel canvas; vuoto = la principale */ locale: string; tr: Translating | null; guest: { name: string; exp: number } | null; linksWhy: string | null
+  /** campi delle sezioni importate intere, nell'ordine in cui si vedono nella pagina */ ordine: Record<string, number>; /** dati comuni che una sezione mostra */ visti: Record<string, string[]>; chat: Chat; undo: Step[]; redo: Step[]; peers: Peer[]; /** voce mostrata nella pagina modello, per collezione */ item: Record<string, string>; /** nella colonna di destra: la voce in cui si è entrati, "fonte/voce". null = l'elenco */ dentro: string | null; /** collezione e voce aperte nel pannello */ coll: { id: string; item?: string; /** apre il riquadro per aggiungere una voce */ nuovo?: boolean } | null; canvas: View; domIssues: (Issue & { device: Device })[] | null; checking: boolean; jobs: Job[]; me: Me | null; host: string | null; hosting: string; stack: Stack | null; storage: string; access: boolean; canPublish: boolean; ai: string; /** le visite di questo browser non si contano */ mine: boolean; /** periodo e dispositivo scelti nelle statistiche */ span: { days: number; dev: Dev | ''; vs: boolean }; /** mappa aperta sopra la pagina online */ heat: { online: CmsDoc; page: string; draw: Heat | null; /** il filtro da rimettere quando si chiude */ was: Dev | '' } | null; /** il banner del consenso si vede nella pagina mentre lo si stilizza */ banner: boolean; /** confronto aperto tra sito online e bozza */ compare: { online: CmsDoc; show: 'online' | 'draft'; at: number } | null; /** cambia quando cambiano le pubblicazioni programmate */ plansAt: number; /** lingua mostrata nel canvas; vuoto = la principale */ locale: string; tr: Translating | null; guest: { name: string; exp: number } | null; linksWhy: string | null
 }
 export type Found = { device: Device; tags: { tag: string; n: number; css: Record<string, string> }[] }[]
 /** Con cosa è fatto il sito, letto dal codice quando si installa Patchwork o con npm run cms:stack. */
@@ -60,7 +61,7 @@ export { deviceAt }
 type Drag = { node: () => CmsNode; label: string }
 
 export class Studio {
-  s: S = { ordine: {}, visti: {}, chat: NO_CHAT, doc: null, schema: { /* gli elementi base ci sono sempre; quelli del sito arrivano con la pagina */ blocks: PRIMITIVES, plugins: [] }, rev: 0, publishedRev: 0, view: { kind: 'page', id: '' }, sel: null, inner: null, path: null, computed: null, pickFont: 0, panel: 'add', inspector: true, tab: 'style', device: 'base', state: null, mode: 'edit', role: 'full', lock: false, theme: savedTheme(), save: 'saved', login: false, fatal: '', toast: null, alt: null, undo: [], redo: [], peers: [], item: {}, coll: null, canvas: loadView(), domIssues: null, checking: false, jobs: [], me: null, host: null, hosting: '', stack: null, storage: '', access: false, canPublish: true, ai: '', mine: true, span: { days: 30, dev: '', vs: true }, heat: null, banner: false, compare: null, plansAt: 0, locale: '', tr: null, guest: null, linksWhy: null }
+  s: S = { ordine: {}, visti: {}, chat: NO_CHAT, doc: null, schema: { /* gli elementi base ci sono sempre; quelli del sito arrivano con la pagina */ blocks: PRIMITIVES, plugins: [] }, rev: 0, publishedRev: 0, view: { kind: 'page', id: '' }, sel: null, inner: null, path: null, computed: null, pickFont: 0, panel: 'add', inspector: true, tab: 'style', device: 'base', state: null, mode: 'edit', role: 'full', lock: false, theme: savedTheme(), save: 'saved', login: false, fatal: '', toast: null, alt: null, undo: [], redo: [], peers: [], item: {}, coll: null, dentro: null, canvas: loadView(), domIssues: null, checking: false, jobs: [], me: null, host: null, hosting: '', stack: null, storage: '', access: false, canPublish: true, ai: '', mine: true, span: { days: 30, dev: '', vs: true }, heat: null, banner: false, compare: null, plansAt: 0, locale: '', tr: null, guest: null, linksWhy: null }
   frame: HTMLIFrameElement | null = null
   zoom = 1
   drag: Drag | null = null
@@ -95,6 +96,7 @@ export class Studio {
   get = () => this.s
   set(p: Partial<S>) {
     if ('sel' in p && !('inner' in p)) p = { ...p, inner: null, path: null, computed: null }
+    if (p.view && !('dentro' in p)) p = { ...p, dentro: null }
     // uno stato (hover…) riguarda l'elemento su cui l'hai scelto
     if ('sel' in p && !('state' in p) && (p.sel !== this.s.sel || (p.path ?? null) !== this.s.path || (p.inner ?? null) !== this.s.inner)) p = { ...p, state: null }
     if (this.s.files?.length && !p.files && (p.sel || (p.panel !== undefined && p.panel !== 'files'))) p = { ...p, files: [] }
@@ -235,7 +237,7 @@ export class Studio {
     const doc = this.s.doc!; for (let h = find(doc, id); h; h = h.parent ? find(doc, h.parent.id) : null) { const up = h.parent; if (up?.type === 'collection-list') return collectionOf(doc, up.props.collection); if (!up && h.owner.kind === 'page') return collectionOf(doc, doc.pages.find(p => p.id === h!.owner.id)?.collection) }
   }
   openItem(c: string, item?: string) { this.set({ panel: 'collections', coll: { id: c, item } }) }
-  showItem(c: string, item: string) { const t = templateOf(this.s.doc!, c); this.set({ item: { ...this.s.item, [c]: item }, ...(t ? { view: { kind: 'page', id: t.id }, sel: null, mode: 'edit' } : {}) }) }
+  showItem(c: string, item: string) { const t = templateOf(this.s.doc!, c); this.set({ item: { ...this.s.item, [c]: item }, dentro: `${c}/${item}`, ...(t ? { view: { kind: 'page', id: t.id }, sel: null, mode: 'edit' } : {}) }) }
   setWidth(width: number) { this.s = { ...this.s, device: deviceAt(width) }; this.setCanvas({ width, frame: '' }) }
   /** Un dispositivo vero: la larghezza decide anche quali stili stai modificando. */
   setFrame(frame: string, turned = this.s.canvas.turned) { const p = presetOf(frame); if (p) this.s = { ...this.s, device: deviceAt(screenOf(p, turned, true).w) }; this.setCanvas({ frame: p ? frame : '', turned, width: null, scale: null }) }
@@ -441,7 +443,7 @@ export class Studio {
     if (m.t === 'key') return void this.key(m)
     if (this.s.heat) return
     if (this.s.compare) { if (m.t === 'select') { const i = this.diffs().findIndex(d => d.id === m.id); if (i >= 0) this.set({ compare: { ...this.s.compare, at: i } }) } return }
-    if (m.t === 'select') this.set({ sel: m.id, inner: m.inner ?? null, path: m.path ?? null })
+    if (m.t === 'select') { const { doc: d, schema, sel, path } = this.s, r = this.itemRef(), di = (id: string | null, p?: string | null) => !!d && !!scelta(d, schema, id, p, r); this.set({ sel: m.id, inner: m.inner ?? null, path: m.path ?? null, /* il primo clic su un progetto apre i suoi campi; chi sta già cambiando lo stile ci resta */ ...(di(m.id, m.path) && !di(sel, path) ? { tab: 'content' as const } : {}) }) }
     if (m.t === 'grid') this.set({ grid: m.grid })
     if (m.t === 'lists' && JSON.stringify([m.lists, m.slots]) !== JSON.stringify([this.s.lists, this.s.slots])) this.set({ lists: m.lists, slots: m.slots })
     if (m.t === 'playing') this.set({ playing: { id: m.id, n: Date.now() } })
