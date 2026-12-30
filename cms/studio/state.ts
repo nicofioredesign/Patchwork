@@ -1,4 +1,5 @@
 import { scelta } from './vicine.ts'
+import { shown } from '../core/modules.ts'
 import type { Barrier } from '../runtime/access.ts'
 import type { Heat } from '../runtime/heat.ts'
 import type { Dev } from '../core/stats.ts'
@@ -172,6 +173,8 @@ export class Studio {
       const keep = (this.s.view.kind === 'page' ? mine.pages : mine.components).some(x => x.id === this.s.view.id)
       // un lavoro lungo (traduzioni, testi alternativi) resta un solo Annulla anche se il sito si ricarica a metà: ciò che è arrivato da altri entra nel "prima"
       const last = this.s.undo.at(-1), undo = last && this.lastMerge.key[0] === '!' && last.after === this.s.doc ? [...this.s.undo.slice(0, -1), { ...last, before: merge3(last.after, mine, last.before).doc, after: mine }] : this.s.undo
+      // si parte da Aggiungi solo dove c'è qualcosa da comporre
+      if (!this.s.doc && this.s.panel === 'add' && !shown(mine, 'add')) this.set({ panel: 'pages' })
       this.set({ undo, doc: mine, role, me, host, hosting, stack, storage, access, canPublish, ai, guest, mine: own, linksWhy: links, ...(role !== 'full' ? { lock: true, panel: this.s.lock ? this.s.panel : 'pages' } : {}), rev: doc.rev, publishedRev, login: false, fatal: '', save: this.queue.length ? 'saving' : 'saved', ...(keep ? {} : { view: { kind: 'page', id: doc.pages[0].id }, sel: null }) })
     } catch (e: any) { e instanceof HttpError && e.status === 401 ? this.set({ login: true }) : this.set({ fatal: e.message }) }
   }

@@ -1,5 +1,5 @@
 'use client'
-import { barriers, showBarrier } from './access.ts'
+import { barriers, nameOf, showBarrier } from './access.ts'
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import type { CmsDoc, CmsNode, StateKey } from '../core/types.ts'
 import type { Cms } from './define.ts'
@@ -13,9 +13,10 @@ import { EditingContext } from './editing.tsx'
 import { MotionRunner } from './Motion.tsx'
 import { startInline } from './inline.ts'
 import { motionItems, runMotions } from './motion-engine.ts'
-import { collectionOf, itemUrl, sourceOf, type ItemRef } from '../core/collections.ts'
+import { collectionOf, itemUrl, matchItem, sourceOf, type ItemRef } from '../core/collections.ts'
 import { localize } from '../core/i18n.ts'
 import { SEEN, type View, deviceAt } from '../core/view.ts'
+import { creaSalto } from './salto.ts'
 import { listGrid, slotsIn } from './measure.ts'
 import { startOverlay, VIEW_CSS } from './overlay.ts'
 import { startHeat, type Heat } from './heat.ts'
@@ -62,6 +63,7 @@ const EDIT_CSS = `
 .cms-o{position:fixed;pointer-events:none;z-index:2147483000;display:none;box-sizing:border-box}
 .cms-o i{position:absolute;left:calc(-1.5px*var(--cms-z,1));bottom:100%;font:500 calc(11px*var(--cms-z,1))/1 system-ui;font-style:normal;padding:.4em .55em;color:#fff;white-space:nowrap}
 .cms-o[data-in] i{bottom:auto;top:0;left:0}
+.cms-go{position:fixed;z-index:2147483100;box-sizing:border-box;height:calc(26px*var(--cms-z,1));padding:0 calc(10px*var(--cms-z,1));border:0;border-radius:calc(5px*var(--cms-z,1));background:#1e1e1e;color:#f0f0f0;font:500 calc(12px*var(--cms-z,1))/1 system-ui;letter-spacing:normal;text-transform:none;white-space:nowrap;cursor:pointer;box-shadow:0 2px 10px #0004}.cms-go[hidden]{display:none}.cms-go:hover{background:#383838}
 .cms-acts{position:absolute;left:50%;top:100%;transform:translateX(-50%);display:flex;gap:calc(4px*var(--cms-z,1));pointer-events:auto}
 .cms-add{pointer-events:auto;cursor:pointer;flex:none;box-sizing:border-box;width:calc(24px*var(--cms-z,1));height:calc(24px*var(--cms-z,1));border:calc(2px*var(--cms-z,1)) solid #fff;border-radius:calc(6px*var(--cms-z,1));background:#2f6bff;padding:0;display:grid;place-items:center;box-shadow:0 1px 4px #0005}
 .cms-add::before{content:'';width:42%;height:42%;background:linear-gradient(#fff,#fff) center/100% 18% no-repeat,linear-gradient(#fff,#fff) center/18% 100% no-repeat}.cms-add.cms-grip{cursor:grab;touch-action:none}.cms-add.cms-grip::before{width:46%;height:58%;background:radial-gradient(circle,#fff 45%,#0000 52%) 0 0/50% 33.33%}.cms-o[data-c] .cms-add{background:#12805c}.cms-add:focus-visible{outline:2px solid #2f6bff;outline-offset:2px}`
@@ -71,6 +73,7 @@ export function CmsPreview({ cms, anyOrigin = false }: { cms: Cms; anyOrigin?: b
   if (typeof location !== 'undefined') to = anyOrigin ? '*' : location.origin
   const [st, setSt] = useState<State | null>(null)
   const stRef = useRef<State | null>(null); stRef.current = st
+  const salto = useRef<ReturnType<typeof creaSalto> | null>(null), /** il prossimo clic è per il sito, non per l'editor */ libero = useRef(false), andando = useRef(0)
   const editing = useRef(false), zoom = useRef(1), mates = useRef<HTMLDivElement>(null)
   const refAt = useCallback((el: Element | null): ItemRef | undefined => {
     const s = stRef.current, [c, i] = (el?.closest<HTMLElement>('[data-item]')?.dataset.item ?? '').split('/'), collection = s && c ? collectionOf(s.doc, c) : null, item = collection?.items.find(x => x.id === i)
@@ -170,7 +173,7 @@ export function CmsPreview({ cms, anyOrigin = false }: { cms: Cms; anyOrigin?: b
   useEffect(() => {
     if (!st) return
     const p = st.view.kind === 'page' ? st.doc.pages.find(x => x.id === st.view.id) : null
-    mostra({ v: valori(st.doc, cms.schema, undefined, undefined, true), path: (st.item && itemUrl(st.doc, st.item.collection, st.item.item)) || p?.slug || '/', go: h => { if (stRef.current?.mode !== 'edit') send({ t: 'navigate', href: h }) } })
+    mostra({ v: valori(st.doc, cms.schema, undefined, undefined, true), path: (st.item && itemUrl(st.doc, st.item.collection, st.item.item)) || p?.slug || '/', go: h => { if (stRef.current?.mode !== 'edit' || Date.now() - andando.current < 2500) send({ t: 'navigate', href: h }) } })
   }, [st, cms])
   useEffect(() => () => mostra(null), [])
   useEffect(() => {
@@ -232,6 +235,10 @@ export function CmsPreview({ cms, anyOrigin = false }: { cms: Cms; anyOrigin?: b
     return () => cancelAnimationFrame(id)
   }, [st, edit, cms, shotOf])
 
+  // cambiando pagina o passando all'anteprima il pulsante sparisce
+  const dove = JSON.stringify([st?.view, edit, st?.item?.item.id])
+  useEffect(() => { if (!edit) return; const s = salto.current = creaSalto(); return () => { s.togli(); salto.current = null } }, [dove])
+
   useEffect(() => {
     if (!st) return
     const root = rootOf(st)
@@ -242,7 +249,14 @@ export function CmsPreview({ cms, anyOrigin = false }: { cms: Cms; anyOrigin?: b
       if ((e.target as Element).closest?.('[data-cms-clone],[data-cms-bar],[data-cms-add]')) return
       const a = (e.target as Element).closest?.('a')
       if (edit) {
+        const va = a?.getAttribute('href') ?? '', apre = va.startsWith('/') ? nomePagina(st.doc, va) : ''
+        // con Cmd il clic è quello di chi visita: apre menu, gira pagina
+        const vero = e.metaKey || e.ctrlKey || libero.current; libero.current = false
+        if (vero && !a) { andando.current = Date.now(); return }
         e.preventDefault(); e.stopPropagation()
+        if (vero && apre) return send({ t: 'navigate', href: va })
+        const tasto = a ? null : (e.target as Element).closest?.<HTMLElement>('button,[role="button"]') ?? null
+        if (tasto) salto.current?.mostra(tasto, `${[...st.doc.pages.map(p => p.title), ...(st.doc.collections ?? []).flatMap(c => c.items.map(i => i.name))].some(t => t.toLowerCase() === nameOf(tasto).toLowerCase()) ? 'Apri' : 'Clicca'} ${nameOf(tasto).slice(0, 24)}`.trim(), () => { libero.current = true; tasto.click() }); else salto.current?.mostra(a ?? null, apre && `Apri ${apre}`, () => send({ t: 'navigate', href: va }))
         const t = sotto(e.clientX, e.clientY, e.target as Element) ?? e.target as Element, host = t.closest?.<HTMLElement>('[data-n]') ?? null, inn = t.closest<HTMLElement>('[data-i]'), fld = t.closest<HTMLElement>('[data-field]'), isComp = host && find(st.doc, host.dataset.n!)?.node.type === 'component'
         send({ t: 'select', id: host?.dataset.n ?? null, inner: isComp && inn && host.contains(inn) ? inn.dataset.i : null, path: fld && host?.contains(fld) && !isPic(st.doc, host, fld) ? fld.dataset.field : null })
         if (!e.shiftKey && !st.readonly) write(e, t)
@@ -439,6 +453,8 @@ function placeMove(x: number, y: number, id: string, doc: CmsDoc, cms: Cms, root
 }
 const dist = (r: DOMRect, e: { clientX: number; clientY: number }) => Math.hypot(e.clientX - Math.max(r.left, Math.min(e.clientX, r.right)), e.clientY - Math.max(r.top, Math.min(e.clientY, r.bottom))) + Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) / 1000
 
+/** Il nome della pagina a cui porta un link, se è una pagina di questo sito. */
+const nomePagina = (doc: CmsDoc, href: string) => { const to = href.split(/[?#]/)[0], hit = matchItem(doc, to); return hit ? hit.item.name : doc.pages.find(p => p.slug === to)?.title ?? '' }
 /** Gli H1 che contano davvero: quelli nascosti a tutti, o ripetuti solo per l'occhio, no. */
 const titoliH1 = () => [...document.querySelectorAll<HTMLElement>('h1')].filter(e => !e.closest('.cms-o,[data-cms-clone],[aria-hidden="true"]') && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden')
 /** Controllo sul layout reale alla larghezza corrente. */

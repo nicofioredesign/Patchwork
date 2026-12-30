@@ -2,6 +2,14 @@
 
 La versione installata in un sito è in `cms/versione.json`. Per aggiornarlo: `/patchwork aggiorna` in Claude Code.
 
+## 0.6.1
+
+- **Ti sposti tra le pagine dal sito.** Clicca un link o una voce del menu e sotto compare "Apri Progetti". Con Cmd (Ctrl su Windows) il clic funziona subito, come per chi visita. Il menu a tendina delle pagine non c'è più; l'elenco completo resta in Pagine.
+- **In basso il percorso completo**: Home / Progetti / Nome del progetto, fino all'elemento scelto. Ogni passo si clicca.
+- In alto a sinistra c'è Patchwork; il nome del sito è nel titolo della finestra.
+- Checkbox ridisegnate, più aria sotto le schede e attorno a Chiudi, numeri blu tondi che non saltano più al passaggio del mouse, pulsante della colonna di destra uguale agli altri.
+- Aprendo lo studio si parte da Pagine quando Aggiungi è nascosto.
+
 ## 0.6.0
 
 - **Stile**: palette, tipografia e griglia stanno sotto una sola icona, con le schede in alto. Il numero dice quanti stili di testo sono da unificare.

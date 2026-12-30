@@ -1,7 +1,7 @@
 import { doppioni } from '../core/typography.ts'
 import { elenchi } from '../core/elenchi.ts'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ChevronDown, Bot, LayoutDashboard, Contact, Blocks, SquareSplitHorizontal, Languages as LanguagesIcon, Database, Moon, Sun, UsersRound, ArrowLeft, Lock, LockOpen, Component as ComponentIcon, FileText, Images, FolderOpen, History as HistoryIcon, ListTree, Palette as PaletteIcon, Play, Plus, Puzzle, Redo2, Search, Settings, SlidersHorizontal, Square, ShieldCheck, Undo2, type LucideIcon , LogOut } from 'lucide-react'
+import { ChevronDown, Bot, LayoutDashboard, Contact, Blocks, SquareSplitHorizontal, Languages as LanguagesIcon, Database, Moon, Sun, UsersRound, ArrowLeft, Lock, LockOpen, Component as ComponentIcon, FileText, Images, FolderOpen, History as HistoryIcon, ListTree, Palette as PaletteIcon, Play, Plus, Puzzle, Redo2, Search, Settings, PanelRightClose, PanelRightOpen, Square, ShieldCheck, Undo2, type LucideIcon , LogOut } from 'lucide-react'
 import { BREAKPOINTS } from '../core/types.ts'
 import { find } from '../core/ops.ts'
 import { openSettings, until } from './common.ts'
@@ -18,6 +18,7 @@ import { pageOptions } from '../core/pages.ts'
 import { LeftPanel, TITLES } from './left.tsx'
 import { Inspector } from './right.tsx'
 import { DEVICES, vaiSu } from './common.ts'
+import { Percorso } from './percorso.tsx'
 import { ACCANTO, peerColor, UNITI, unione, studio, useStudio, type S, type Panel } from './state.ts'
 
 const HeatBar = lazy(() => import('./stats.tsx').then(m => ({ default: m.HeatBar })))
@@ -80,12 +81,11 @@ export function Oops({ e, again }: { e: Error; again: () => void }) {
 function Top() {
   const s = useStudio(), doc = s.doc!, [ask, setAsk] = useState(false), play = s.mode === 'play'
   const dirty = s.rev !== s.publishedRev || s.save !== 'saved', comp = s.view.kind === 'component' ? doc.components.find(c => c.id === s.view.id) : null
-  const ref = studio.itemRef()
+  useEffect(() => { document.title = `${doc.site.name}, Patchwork` }, [doc.site.name])
   return <header className="top">
-    <div className="top-l"><h1>{doc.site.name}</h1>
+    <div className="top-l"><h1>Patchwork</h1>
       {comp ? <button className="btn" onClick={() => studio.open({ kind: 'page', id: doc.pages[0].id })}><ArrowLeft size={13} />Esci da {comp.name}</button>
-        : <select aria-label="Pagina" value={s.view.id} onChange={e => studio.set({ view: { kind: 'page', id: e.target.value }, sel: null })}><optgroup label="Statiche">{pageOptions(doc).map(({ page: p, depth }) => <option key={p.id} value={p.id}>{'\u2003'.repeat(depth) + p.title}</option>)}</optgroup>{(['collection', 'utility'] as const).map(k => { const l = doc.pages.filter(p => p.kind === k); return l.length > 0 && <optgroup key={k} label={k === 'collection' ? 'Collezioni' : 'Utilità'}>{l.map(p => <option key={p.id} value={p.id}>{k === 'collection' ? `${doc.collections?.find(c => c.id === p.collection)?.name}: modello` : p.title}</option>)}</optgroup> })}</select>}
-      {!comp && ref && <select aria-label="Voce mostrata" data-tip="Voce mostrata nel modello" value={ref.item.id} onChange={e => studio.showItem(ref.collection.id, e.target.value)}>{ref.collection.items.map(i => <option key={i.id} value={i.id}>{i.name}</option>)}</select>}
+        : null}
       {!!doc.site.locales?.length && <select className="lang" aria-label="Lingua mostrata" data-on={s.locale || undefined} value={s.locale} onChange={e => studio.set({ locale: e.target.value })}>{['', ...doc.site.locales.map(l => l.code)].map(c => <option key={c} value={c}>{langName(c || doc.site.lang)}</option>)}</select>}</div>
     <div className="dev-w"><CanvasSettings shown={frameSize(s, stage)} /><div className="seg dev" role="group" aria-label="Dispositivo">{DEVICES.map(([d, I]) => <button key={d} aria-pressed={s.device === d} data-d={d} aria-label={BREAKPOINTS[d].label} data-tip={BREAKPOINTS[d].label} onClick={() => vaiSu(d)}><I size={16} /></button>)}</div></div>
     <div className="top-r"><Peers />
@@ -95,7 +95,7 @@ function Top() {
       {s.role !== 'view' && <><button className="ic" aria-label="Annulla" data-tip="Annulla ⌘Z" disabled={!s.undo.length || !!(s.compare || s.heat)} onClick={studio.undo}><Undo2 size={16} /></button><button className="ic" aria-label="Ripeti" data-tip="Ripeti ⇧⌘Z" disabled={!s.redo.length || !!(s.compare || s.heat)} onClick={studio.redo}><Redo2 size={16} /></button></>}
       <button className="btn sq" disabled={!!(s.compare || s.heat)} aria-pressed={play} aria-label={play ? 'Torna a modificare' : 'Anteprima'} data-tip={play ? 'Torna a modificare' : 'Anteprima'} onClick={() => studio.set({ mode: play ? 'edit' : 'play' })}>{play ? <Square size={12} /> : <Play size={13} />}</button>
       {s.canPublish && <button className="btn pri" disabled={!dirty} aria-expanded={ask} onClick={() => setAsk(!ask)}>{dirty ? 'Pubblica' : 'Pubblicato'}{dirty && <ChevronDown size={12} />}</button>}
-      {!play && <button className="ic" aria-label="Pannello proprietà" aria-pressed={s.inspector} onClick={() => studio.set({ inspector: !s.inspector })}><SlidersHorizontal size={16} /></button>}
+      {!play && <button className="btn sq" aria-label="Pannello proprietà" data-tip={s.inspector ? 'Nascondi la colonna di destra' : 'Mostra la colonna di destra'} aria-pressed={s.inspector} onClick={() => studio.set({ inspector: !s.inspector })}>{s.inspector ? <PanelRightClose size={15} /> : <PanelRightOpen size={15} />}</button>}
     </div>
     {ask && <Boundary fallback={(e, again) => <div className="pop" role="dialog" aria-label="Pubblica"><Oops e={e} again={again} /></div>}><Suspense><Publish close={() => setAsk(false)} /></Suspense></Boundary>}
   </header>
@@ -116,16 +116,15 @@ function Canvas() {
   useLayoutEffect(() => { const el = box.current!, ro = new ResizeObserver(() => { stage = { w: el.offsetWidth, h: el.offsetHeight }; set(stage); studio.set({}) }); ro.observe(el); return () => ro.disconnect() }, [])
   const { w, h, full, tall, z, dev } = frameSize(s, size), hit = studio.selected()
   useEffect(() => { studio.zoom = z; studio.post({ t: 'zoom', z }) }, [z])
-  const inner = <iframe ref={el => { studio.frame = el }} title="Pagina" src={studio.api.previewUrl} style={{ width: w, height: h || tall / z, transform: `scale(${z})`, filter: v.vision === 'blur' ? 'blur(3px)' : matrix(v.vision) ? 'url(#cms-vision)' : undefined }} />
+  const inner = <iframe ref={el => { studio.frame = el }} aria-label="Pagina del sito" src={studio.api.previewUrl} style={{ width: w, height: h || tall / z, transform: `scale(${z})`, filter: v.vision === 'blur' ? 'blur(3px)' : matrix(v.vision) ? 'url(#cms-vision)' : undefined }} />
   const bar = (size: number) => ({ width: w, height: size, transform: `scale(${z})` }), site = s.doc!.site.url.replace(/^https?:\/\/|\/$/g, ''), phone = dev?.kind === 'mobile' && dev.bottom > 40
-  const trail = []; for (let n = hit; n; n = n.parent ? find(s.doc!, n.parent.id) : null) trail.unshift(n.node)
   return <main className="canvas" onClick={() => { if (s.panel && ACCANTO.includes(s.panel) && s.mode === 'edit') studio.set({ panel: null }) }} title={s.panel && ACCANTO.includes(s.panel) && s.mode === 'edit' ? 'Clicca per tornare alla pagina' : undefined}><div className="stage" ref={box} data-d={full ? 'base' : dev ? 'vero' : v.width ? 'libero' : s.device} data-free={v.scale !== null || undefined}><VisionFilter v={v.vision} />
     {/* la struttura resta la stessa con o senza cornice: spostare l'iframe lo ricaricherebbe */}
     <div className={dev ? 'dev-f' : undefined} style={dev ? { ['--r' as string]: `${dev.kind === 'desktop' ? 14 : dev.kind === 'tablet' ? 22 : 40}px`, ['--b' as string]: `${dev.rim}px` } : { width: w * z, height: h ? h * z : tall }}><div className={dev ? 'dev-s' : undefined} style={dev ? { width: w * z, height: dev.h * z } : undefined}>
       <div className="dev-t" style={{ height: (dev?.top ?? 0) * z }} aria-hidden="true">{!!dev?.top && <div style={bar(dev.top)}>{!phone && <span>{site}</span>}</div>}</div>
       <div className="dev-v" style={{ width: w * z, height: h ? h * z : tall }}>{inner}</div>
       <div className="dev-u" style={{ height: (dev?.bottom ?? 0) * z }} aria-hidden="true">{!!dev?.bottom && <div style={bar(dev.bottom)}>{phone && <span>{site}</span>}</div>}</div></div></div>
-  </div>{s.heat ? <Suspense fallback={<footer className="crumbs cmp" />}><HeatBar /></Suspense> : s.compare ? <CompareBar /> : s.mode === 'edit' && <footer className="crumbs">{trail.length ? trail.map(n => <button key={n.id} aria-current={n.id === s.sel || undefined} onClick={() => studio.select(n.id)}>{studio.label(n)}</button>) : <span>Nessuna selezione</span>}<span className="push" />{s.view.kind === 'page' && s.rev !== s.publishedRev && studio.api.online && <button className="cmp-b" onClick={() => studio.compare()}><SquareSplitHorizontal size={13} />Confronta con online</button>}<span className="zoom">{w} px, {Math.round(z * 100)}%</span></footer>}</main>
+  </div>{s.heat ? <Suspense fallback={<footer className="crumbs cmp" />}><HeatBar /></Suspense> : s.compare ? <CompareBar /> : <footer className="crumbs"><Percorso /><span className="push" />{s.mode === 'edit' && s.view.kind === 'page' && s.rev !== s.publishedRev && studio.api.online && <button className="cmp-b" onClick={() => studio.compare()}><SquareSplitHorizontal size={13} />Confronta con online</button>}<span className="zoom">{w} px, {Math.round(z * 100)}%</span></footer>}</main>
 }
 
 /** Chi altro ha lo studio aperto. Un clic porta dove sta lavorando. */

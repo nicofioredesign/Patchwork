@@ -89,9 +89,10 @@ Ciò che nasce solo dal codice, come una scena 3D o un disegno su canvas, contin
 
 1. **Clicca** un testo nella pagina e scrivi: font, misura e colore sono nella colonna di destra. Scegli alcune parole per metterle in grassetto o farne un link. Clicca una foto per cambiarla.
 2. **Navigator** compare nei siti fatti di blocchi e mostra i pezzi della pagina: cliccane uno per arrivarci, trascinalo per spostarlo.
-3. In alto scegli la **larghezza**: computer, tablet, telefono.
-4. Tutto si salva da solo **in bozza**. Con Cmd+Z annulli.
-5. **Pubblica** manda online tutto, solo ciò che scegli, oppure a un orario preciso. In **Versioni** torni a una pubblicazione precedente.
+3. **Per cambiare pagina** clicca un link del sito, poi "Apri…", oppure Cmd+clic (Ctrl su Windows) per andarci subito. In basso vedi dove sei, Home / Progetti / …, e torni indietro. L'elenco di tutte le pagine è in **Pagine**.
+4. In alto scegli la **larghezza**: computer, tablet, telefono.
+5. Tutto si salva da solo **in bozza**. Con Cmd+Z annulli.
+6. **Pubblica** manda online tutto, solo ciò che scegli, oppure a un orario preciso. In **Versioni** torni a una pubblicazione precedente.
 
 **A sinistra scegli, a destra lavori.** La barra a sinistra resta ferma con il suo elenco; la colonna di destra mostra ciò che hai scelto. Se clicchi un elemento nella pagina, la destra segue quello.
 
