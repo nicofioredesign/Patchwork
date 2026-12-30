@@ -112,7 +112,7 @@ export class Studio {
     if (this.s.locale && this.s.doc && !this.s.doc.site.locales?.some(l => l.code === this.s.locale)) this.s.locale = ''
     if (this.s.doc && this.s.sel && !find(this.s.doc, this.s.sel)) this.s = { ...this.s, sel: null, inner: null, path: null }
     this.subs.forEach(f => f())
-    if (p.doc || p.view || 'sel' in p || 'path' in p || p.mode || 'lock' in p || p.peers || p.item || p.canvas || 'state' in p || 'locale' in p || 'compare' in p || 'heat' in p || 'banner' in p) this.push()
+    if (p.doc || p.view || 'sel' in p || 'path' in p || p.mode || 'lock' in p || 'inspector' in p || p.peers || p.item || p.canvas || 'state' in p || 'locale' in p || 'compare' in p || 'heat' in p || 'banner' in p) this.push()
   }
   /** Con questo pannello, e senza niente di scelto nella pagina, la destra è del pannello. */
   get aDestra() { const { panel, scelta, sel } = this.s; return !!panel && !sel && (scelta !== null || SEMPRE.includes(panel) || panel === 'collections') }
@@ -123,7 +123,7 @@ export class Studio {
     setTimeout(() => { if (this.s.toast?.n === n) this.set({ toast: null }) }, bad ? 6000 : 3000)
   }
   post(m: Record<string, any>) { this.frame?.contentWindow?.postMessage({ cms: true, ...m }, this.api.demo ? '*' : location.origin) }
-  push() { const { doc, locale, view, sel, inner, path, mode, lock, role, compare: c, heat } = this.s; if (doc && heat) return this.pushHeat(heat); if (doc && c) return this.pushCompare(doc, c); if (doc) this.post({ t: 'state', state: { doc, locale, view, sel, inner, path, mode, lock, readonly: role === 'view', light: this.light, banner: this.s.banner ? asks(doc) : null, item: this.itemRef(), state: this.s.state, canvas: this.s.canvas, peers: this.here().filter(p => p.sel).map(p => ({ name: p.name, color: peerColor(p), sel: p.sel, inner: p.inner, path: p.path, writing: p.writing })) } }) }
+  push() { const { doc, locale, view, sel, inner, path, mode, lock, role, compare: c, heat } = this.s; if (doc && heat) return this.pushHeat(heat); if (doc && c) return this.pushCompare(doc, c); if (doc) this.post({ t: 'state', state: { doc, locale, view, sel, inner, path, mode, lock, destra: this.s.inspector && innerWidth >= 1100, readonly: role === 'view', light: this.light, banner: this.s.banner ? asks(doc) : null, item: this.itemRef(), state: this.s.state, canvas: this.s.canvas, peers: this.here().filter(p => p.sel).map(p => ({ name: p.name, color: peerColor(p), sel: p.sel, inner: p.inner, path: p.path, writing: p.writing })) } }) }
 
   /** Nel confronto la pagina si guarda soltanto: riquadri sulle differenze, niente selezione né testi modificabili. */
   private pushCompare(doc: CmsDoc, c: NonNullable<S['compare']>) {
@@ -456,7 +456,7 @@ export class Studio {
     if (m.t === 'key') return void this.key(m)
     if (this.s.heat) return
     if (this.s.compare) { if (m.t === 'select') { const i = this.diffs().findIndex(d => d.id === m.id); if (i >= 0) this.set({ compare: { ...this.s.compare, at: i } }) } return }
-    if (m.t === 'select') { const { doc: d, schema, sel, path } = this.s, r = this.itemRef(), di = (id: string | null, p?: string | null) => !!d && !!scelta(d, schema, id, p, r); this.set({ sel: m.id, inner: m.inner ?? null, path: m.path ?? null, /* il primo clic su un progetto apre i suoi campi; chi sta già cambiando lo stile ci resta */ ...(di(m.id, m.path) && !di(sel, path) ? { tab: 'content' as const } : {}) }) }
+    if (m.t === 'select') { const { doc: d, schema, sel, path } = this.s, r = this.itemRef(), di = (id: string | null, p?: string | null) => !!d && !!scelta(d, schema, id, p, r); this.set({ sel: m.id, inner: m.inner ?? null, path: m.path ?? null, /* il primo clic su un progetto apre i suoi campi; chi sta già cambiando lo stile ci resta */ ...(di(m.id, m.path) && !di(sel, path) ? { tab: 'content' as const } : di(sel, path) && !di(m.id, m.path) && this.s.tab === 'content' ? { tab: 'style' as const } : {}) }) }
     if (m.t === 'grid') this.set({ grid: m.grid })
     if (m.t === 'lists' && JSON.stringify([m.lists, m.slots]) !== JSON.stringify([this.s.lists, this.s.slots])) this.set({ lists: m.lists, slots: m.slots })
     if (m.t === 'playing') this.set({ playing: { id: m.id, n: Date.now() } })
@@ -465,7 +465,9 @@ export class Studio {
     if (m.t === 'style') this.style(m.props)
     if (m.t === 'fonts') this.set({ inspector: true, tab: 'style', pickFont: this.s.pickFont + 1 })
     if (m.t === 'navigate') { const main = this.s.doc!, to = m.href.split('#')[0], code = codeOf(main, to, true), doc = localize(main, code); if (code !== this.s.locale) this.set({ locale: code }); const hit = matchItem(doc, to), p = doc.pages.find(p => p.slug === to); hit ? this.showItem(hit.collection.id, hit.item.id) : p ? this.set({ view: { kind: 'page', id: p.id }, sel: null }) : this.toast(`${m.href} non è una pagina di questo sito.`, true) }
-    if (m.t === 'writing') { this.writing = m.on; void this.poll() }
+    // scrivendo un testo il suo stile serve accanto: la colonna si apre da sola dove c'è posto. Chi cura solo i contenuti non ne ha bisogno
+    if (m.t === 'writing') { this.writing = m.on; if (m.on && !this.s.inspector && !this.s.lock && innerWidth >= 1100) this.set({ inspector: true }); void this.poll() }
+    if (m.t === 'stile') this.set({ inspector: true, tab: 'style' })
     if (m.t === 'taken') this.toast(`${m.name} sta scrivendo qui.`)
     if (m.t === 'field') this.s.locale ? this.putTr(this.s.locale, { [`i.${m.collection}.${m.item}.${m.key}`]: m.value }) : this.run([{ op: 'item.update', collection: m.collection, id: m.item, ...(m.key === '$name' ? { name: m.value } : { values: { [m.key]: m.value } }) }])
     if (m.t === 'below') this.addBelow()

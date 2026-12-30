@@ -88,7 +88,7 @@ Ciò che nasce solo dal codice, come una scena 3D o un disegno su canvas, contin
 
 ## Usare lo studio
 
-1. **Clicca** un testo nella pagina e scrivi. Clicca una foto per cambiarla.
+1. **Clicca** un testo nella pagina e scrivi: font, misura e colore sono nella colonna di destra. Scegli alcune parole per metterle in grassetto o farne un link. Clicca una foto per cambiarla.
 2. **Navigator** mostra i pezzi della pagina: cliccane uno per arrivarci, trascinalo per spostarlo.
 3. In alto scegli la **larghezza**: computer, tablet, telefono.
 4. Tutto si salva da solo **in bozza**. Con Cmd+Z annulli.

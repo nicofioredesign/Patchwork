@@ -5,7 +5,7 @@ import { choiceOf, fontChoices, WEIGHT_NAMES } from '../core/fonts.ts'
 import { mark, markValue, marksIn, parseRich, serializeRich, tidy, type Marks, type Run } from '../core/rich.ts'
 
 /** Scrittura direttamente nella pagina. Si lavora su una copia dell'elemento: React non si accorge di nulla finché non arriva il nuovo valore. */
-export interface InlineOptions { el: HTMLElement; value: string; at: { clientX: number; clientY: number }; rich: boolean; /** colori, font e misure: solo per chi può toccare il design */ design: boolean; light?: boolean; doc: CmsDoc; /** stile dell'intero testo, non solo della selezione */ style: (s: Record<string, string>) => void; moreFonts: () => void; done: (v: string | null) => void; /** Tab: passa al testo dopo, o a quello prima */ next?: (d: 1 | -1) => void }
+export interface InlineOptions { el: HTMLElement; value: string; at: { clientX: number; clientY: number }; rich: boolean; /** colori, font e misure: solo per chi può toccare il design */ design: boolean; light?: boolean; doc: CmsDoc; /** stile dell'intero testo, non solo della selezione */ style: (s: Record<string, string>) => void; moreFonts: () => void; /** la colonna di destra è aperta accanto alla pagina: lo stile del testo intero sta lì */ destra: () => boolean; apriStile: () => void; done: (v: string | null) => void; /** Tab: passa al testo dopo, o a quello prima */ next?: (d: 1 | -1) => void }
 
 const css = (m: Marks) => [m.b && 'font-weight:700', m.w && `font-weight:${cssValue(m.w)}`, m.i && 'font-style:italic', (m.u || m.s) && `text-decoration:${m.u ? 'underline ' : ''}${m.s ? 'line-through' : ''}`, m.a && !m.u && 'text-decoration:underline', m.c && `color:${cssValue(markValue(m.c))}`, m.h && `background-image:linear-gradient(${cssValue(markValue(m.h))},${cssValue(markValue(m.h))});background-size:100% 1lh;background-position:0 100%;background-repeat:no-repeat;-webkit-box-decoration-break:clone;box-decoration-break:clone`, m.f && `font-family:${cssValue(markValue(m.f))}`, m.z && `font-size:${cssValue(m.z)}`, m.l && `letter-spacing:${cssValue(m.l)}`].filter(Boolean).join(';')
 
@@ -24,7 +24,7 @@ function readRuns(root: Node): Run[] {
 }
 const length = (r: Run[]) => r.reduce((n, x) => n + x.t.length, 0)
 
-export function startInline({ el, value, at, rich, design, light, doc, style, moreFonts, done, next }: InlineOptions) {
+export function startInline({ el, value, at, rich, design, light, doc, style, moreFonts, destra, apriStile, done, next }: InlineOptions) {
   const c = el.cloneNode(false) as HTMLElement
   ;['data-n', 'data-i', 'id', 'href'].forEach(a => c.removeAttribute(a))
   c.dataset.cmsClone = ''; c.contentEditable = 'true'; c.spellcheck = false
@@ -66,10 +66,13 @@ export function startInline({ el, value, at, rich, design, light, doc, style, mo
   const start = pos && c.contains(pos.offsetNode) ? offset(pos.offsetNode, pos.offset) : length(runs)
   setSel([start, start])
 
-  let ended = false
-  const end = (v: string | null) => { if (ended) return; ended = true; bar.remove(); document.removeEventListener('selectionchange', onSel); document.removeEventListener('mousedown', outside, true); removeEventListener('blur', away); removeEventListener('cms-commit', commit); removeEventListener('cms-state', refresh); (CSS as any).highlights?.delete('cms-sel'); c.remove(); el.style.display = prev; done(v) }
+  // mentre si trascina per scegliere le parole la barra aspetta: comparirebbe sotto al mouse
+  let ended = false, preso = false
+  const giu = () => { preso = true }, su = () => { if (preso) { preso = false; bar.sync() } }
+  c.addEventListener('mousedown', giu); addEventListener('mouseup', su)
+  const end = (v: string | null) => { if (ended) return; ended = true; bar.remove(); document.removeEventListener('selectionchange', onSel); document.removeEventListener('mousedown', outside, true); removeEventListener('blur', away); removeEventListener('mouseup', su); removeEventListener('cms-commit', commit); removeEventListener('cms-state', refresh); (CSS as any).highlights?.delete('cms-sel'); c.remove(); el.style.display = prev; done(v) }
   const commit = () => { runs = readRuns(c); if (runs.at(-1)?.t.endsWith('\n')) runs = tidy([...runs.slice(0, -1), { ...runs.at(-1)!, t: runs.at(-1)!.t.replace(/\n+$/, '') }]); end(rich ? serializeRich(runs) : runs.map(r => r.t).join('')) }
-  const bar = toolbar(doc, design, light, { rich, get: () => ({ m: marksIn(runs, ...span()), on: saved[1] > saved[0] }), look, box: c, style, moreFonts, apply, toggle, focus: () => { c.focus(); setSel(saved) }, hold: () => { const H = (globalThis as any).Highlight, g = document.createRange(); g.setStart(...point(saved[0])); g.setEnd(...point(saved[1])); if (H && saved[1] > saved[0]) (CSS as any).highlights.set('cms-sel', new H(g)) } })
+  const bar = toolbar(doc, design, light, { rich, get: () => ({ m: marksIn(runs, ...span()), on: saved[1] > saved[0] }), look, posto: () => { const s = getSelection(); return saved[1] > saved[0] && s?.rangeCount && c.contains(s.anchorNode) ? s.getRangeAt(0).getBoundingClientRect() : c.getBoundingClientRect() }, tenendo: () => preso, destra, apriStile, style, moreFonts, apply, toggle, focus: () => { c.focus(); setSel(saved) }, hold: () => { const H = (globalThis as any).Highlight, g = document.createRange(); g.setStart(...point(saved[0])); g.setEnd(...point(saved[1])); if (H && saved[1] > saved[0]) (CSS as any).highlights.set('cms-sel', new H(g)) } })
   const refresh = () => bar.sync()
   addEventListener('cms-state', refresh)
   const onSel = () => { const s = getSelection(); if (s?.rangeCount && c.contains(s.anchorNode)) { saved = getSel(); bar.sync() } }
@@ -113,25 +116,26 @@ export function startInline({ el, value, at, rich, design, light, doc, style, mo
 /* ---------- La barra sul testo, isolata dai CSS del sito ---------- */
 interface BarApi {
   rich: boolean; get: () => { m: Marks; on: boolean }; apply: (s: Parameters<typeof mark>[3]) => void; toggle: (k: 'b' | 'i' | 'u' | 's') => void
-  look: () => { all: CSSStyleDeclaration; at: CSSStyleDeclaration }; style: (s: Record<string, string>) => void; moreFonts: () => void; box: HTMLElement
+  look: () => { all: CSSStyleDeclaration; at: CSSStyleDeclaration }; style: (s: Record<string, string>) => void; moreFonts: () => void; /** dove sono le parole scelte */ posto: () => DOMRect; tenendo: () => boolean; destra: () => boolean; apriStile: () => void
   focus: () => void; /** tiene visibile la selezione mentre si scrive nella barra */ hold: () => void
 }
-const BAR_CSS = `:host{--k1:#1c1c1c;--k2:#f0f0f0;--k3:#3a3a3a;--k4:#141414;--k5:#333;--k6:#a6a6a6;--k7:#0007;--k8:#fff4;all:initial;position:fixed;z-index:2147483646;font:13px/1.3 system-ui}
-:host([data-light]){--k1:#fff;--k2:#1a1a1a;--k3:#d8d8d8;--k4:#f4f4f4;--k5:#e6e6e6;--k6:#5c5c5c;--k7:#0003;--k8:#0003}
-.w{background:var(--k1);color:var(--k2);border:1px solid var(--k3);border-radius:10px;padding:5px;box-shadow:0 10px 30px var(--k7);display:grid;gap:5px;width:max-content}
-.b{display:flex;gap:2px;align-items:center}.t{padding-bottom:5px;border-bottom:1px solid var(--k5);gap:5px}
-button{all:unset;box-sizing:border-box;min-width:28px;height:28px;padding:0 7px;border-radius:6px;display:grid;place-items:center;cursor:pointer;text-align:center}
-button:hover{background:var(--k5)}button[aria-pressed=true]{background:var(--k2);color:var(--k4)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #2f6bff}
-hr{width:1px;height:18px;border:0;background:var(--k3);margin:0 3px}
-select,input{font:inherit;color:var(--k2);background:var(--k4);border:1px solid var(--k3);border-radius:6px;height:30px;padding:0 6px;box-sizing:border-box}
-.f{width:176px}.g{width:118px}.n{display:flex;align-items:center;background:var(--k4);border:1px solid var(--k3);border-radius:6px;height:30px;box-sizing:border-box}.gr{cursor:ew-resize;display:grid;place-items:center;height:28px;touch-action:none}.gr:hover svg{color:var(--k2)}.n svg{width:15px;height:15px;margin-left:7px;flex:none;color:var(--k6)}.n input{border:0;background:none;width:58px;height:28px;padding:0 2px 0 6px}
-.s{margin-left:auto;padding:0 8px;color:var(--k6);font-size:12px;white-space:nowrap}
-.p{position:absolute;top:calc(100% + 6px);left:0;background:var(--k1);color:var(--k2);border:1px solid var(--k3);border-radius:9px;padding:10px;display:none;gap:8px;box-shadow:0 10px 30px var(--k7);flex-wrap:wrap;width:248px;box-sizing:border-box}
-.p[data-open]{display:flex}.p input{flex:1;min-width:0;width:100%}.p .x{background:var(--k5)}.sw{width:28px;min-width:28px;border:1px solid var(--k8);padding:0}.i{display:grid;justify-items:center;gap:2px}.i i{width:14px;height:3px;border-radius:2px}`
+const BAR_CSS = `:host{--k1:#1e1e1e;--k2:#f0f0f0;--k3:#363636;--k4:#171717;--k5:#383838;--k6:#a6a6a6;--k7:#0007;--k8:#fff4;--k9:#434343;--on:#2f6bff40;all:initial;position:fixed;z-index:2147483646;font:12px/1.3 system-ui;color-scheme:dark}
+:host([data-light]){--k1:#fff;--k2:#1a1a1a;--k3:#e5e5e5;--k4:#fff;--k5:#ececec;--k6:#5c5c5c;--k7:#0002;--k8:#0003;--k9:#dbdbdb;--on:#1f5eff1f;color-scheme:light}
+.w,.p{background:var(--k1);color:var(--k2);border:1px solid var(--k3);border-radius:6px;box-shadow:0 6px 20px var(--k7)}
+.w{padding:3px;display:flex;flex-wrap:wrap;box-sizing:border-box;gap:2px;align-items:center;width:max-content}
+button{all:unset;box-sizing:border-box;min-width:28px;height:28px;padding:0 6px;border-radius:4px;display:inline-flex;gap:6px;align-items:center;justify-content:center;cursor:pointer}
+button:hover{background:var(--k5)}button[aria-pressed=true],button[aria-expanded=true]{background:var(--on)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #2f6bff}
+[hidden]{display:none!important}
+hr{width:1px;height:16px;border:0;background:var(--k3);margin:0 3px}
+select,input{font:inherit;color:var(--k2);background:var(--k4);border:1px solid var(--k9);border-radius:4px;height:28px;padding:0 8px;box-sizing:border-box;width:100%;min-width:0}
+.r{display:grid;grid-template-columns:72px 1fr;gap:8px;align-items:center;width:100%}.gr{color:var(--k6);cursor:ew-resize;touch-action:none;user-select:none}.r>span:not(.gr){color:var(--k6)}
+.p{position:absolute;top:calc(100% + 6px);left:0;padding:10px;display:none;gap:8px;flex-wrap:wrap;width:248px;box-sizing:border-box}.p[data-su]{top:auto;bottom:calc(100% + 6px)}
+.p[data-open]{display:flex}.p>input{flex:1}.p .x{background:var(--k5)}.sw{width:28px;border:1px solid var(--k8);padding:0}.i{display:grid;justify-items:center;gap:2px;line-height:1}.i i{width:14px;height:3px;border-radius:2px}
+@media (pointer:coarse){button{min-width:34px;height:34px}select,input{height:34px;font-size:16px}}`
 const ICON = {
-  size: '<path d="M2 12 6 3l4 9M3.4 9h5.2M11 12l2-4.5 2 4.5M11.6 10.7h2.8"/>',
-  line: '<path d="M7 3h7M7 8h7M7 13h7M3 3v10M1.5 4.5 3 3l1.5 1.5M1.5 11.5 3 13l1.5-1.5"/>',
-  space: '<path d="M5 11 8 4l3 7M6 9h4M2 3v10M14 3v10"/>', left: '<path d="M2 4h12M2 8h7M2 12h10"/>', center: '<path d="M2 4h12M5 8h6M3 12h10"/>', right: '<path d="M2 4h12M7 8h7M4 12h10"/>',
+  link: '<path d="M6.7 9.3a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9M9.3 6.7a2.6 2.6 0 0 0-3.7 0L3.2 9.1a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/>',
+  via: '<path d="M3 5V3.5h8V5M7 3.5 5.8 12.5M4 12.5h3.5M10 10l3.5 3.5M13.5 10 10 13.5"/>',
+  stile: '<path d="M2 5h6M12 5h2M2 11h2M8 11h6"/><circle cx="10" cy="5" r="1.8"/><circle cx="6" cy="11" r="1.8"/>',
 }
 const num = (v: string) => { const n = parseFloat(v); return Number.isFinite(n) ? n : NaN }
 const tidyNum = (n: number, d: number) => String(+n.toFixed(d))
@@ -141,11 +145,11 @@ function toolbar(doc: CmsDoc, design: boolean, light: boolean | undefined, api: 
   host.dataset.cmsBar = ''; host.toggleAttribute('data-light', !!light); host.style.display = 'none'
   const h = (tag: string, attrs: Record<string, any> = {}, ...kids: (Node | string)[]) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v !== undefined) e.setAttribute(k, v); e.append(...kids); return e }
   const svg = (k: keyof typeof ICON) => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`; return t.content.firstChild! }
-  const flag = (k: 'b' | 'i' | 'u' | 's', label: string, style: string, tip: string) => h('button', { 'data-k': k, 'aria-label': label, title: tip, onclick: () => api.toggle(k) }, h('span', { style }, label[0]))
+  const flag = (k: 'b' | 'i' | 'u' | 's', label: string, style: string, tip: string) => h('button', { 'data-k': k, 'aria-label': label, title: tip, onclick: () => api.toggle(k) }, h('span', { style }, { b: 'B', i: 'I', u: 'U', s: 'S' }[k]))
   const colors = doc.tokens.filter(t => t.kind === 'color'), fonts = fontChoices(doc), isOn = () => api.rich && api.get().on
   const pop = h('div', { class: 'p' }) as HTMLElement; let open = ''
-  const show = (id: string, ...kids: Node[]) => { if (open === id) return hide(); open = id; pop.replaceChildren(...kids); pop.setAttribute('data-open', '') }
-  const hide = () => { open = ''; pop.removeAttribute('data-open') }
+  const show = (id: string, ...kids: Node[]) => { if (open === id) return hide(); open = id; pop.replaceChildren(...kids); pop.setAttribute('data-open', ''); segna(); sync() }
+  const hide = () => { open = ''; pop.removeAttribute('data-open'); segna(); sync() }, segna = () => root.querySelectorAll<HTMLElement>('[data-p]').forEach(b => b.setAttribute('aria-expanded', String(b.dataset.p === open)))
   /** Sulla selezione se c'è, altrimenti su tutto il testo. */
   const put = (set: Marks, css: Record<string, string>) => { isOn() ? api.apply(set as any) : api.style(css) }
   const palette = (k: 'c' | 'h', label: string) => {
@@ -165,56 +169,61 @@ function toolbar(doc: CmsDoc, design: boolean, light: boolean | undefined, api: 
   const group = (g: string) => { const l = fonts.filter(f => f.group === g); return l.length ? [h('optgroup', { label: g }, ...l.map(f => h('option', { value: f.value }, f.group === 'Del sito' ? `${f.label}: ${f.family}` : f.label)))] : [] }
   const font = h('select', { class: 'f', 'aria-label': 'Font', title: 'Font', onchange: (e: any) => { const v = e.target.value; if (v === '+') return api.moreFonts(); put({ f: v.slice(4, -1) }, { 'font-family': v }) } }, h('option', { value: '', disabled: '' }, 'Font'), ...group('Del sito'), ...group('Google'), ...group('Caricati'), h('option', { value: '+' }, 'Altri font…')) as HTMLSelectElement
   const weight = h('select', { class: 'g', 'aria-label': 'Peso', title: 'Peso', onchange: (e: any) => put({ w: e.target.value }, { 'font-weight': e.target.value }) }) as HTMLSelectElement
-  const number = (icon: 'size' | 'line' | 'space', label: string, step: number, min: number, max: number, on: (n: number) => void) => {
+  const number = (nome: string, label: string, step: number, min: number, max: number, on: (n: number) => void) => {
     const inp = h('input', { type: 'number', step, min, max, 'aria-label': label, onfocus: () => api.hold(), oninput: (e: any) => { const n = num(e.target.value); if (Number.isFinite(n) && n >= min && n <= max) on(n) }, onkeydown: (e: any) => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); api.focus() } } }) as HTMLInputElement
-    // l'icona è una manopola: trascinandola il valore scorre, come nel pannello
-    const grip = h('span', { class: 'gr', title: `${label}: trascina` }, svg(icon)); let from: [number, number] | null = null
+    // il nome è una manopola: trascinandolo il valore scorre, come nel pannello
+    const grip = h('span', { class: 'gr', title: `${label}: trascina` }, nome); let from: [number, number] | null = null
     grip.addEventListener('pointerdown', (e: any) => { e.preventDefault(); api.hold(); from = [e.clientX, num(inp.value || inp.placeholder) || 0]; grip.setPointerCapture(e.pointerId) })
     grip.addEventListener('pointermove', (e: any) => { if (!from) return; const n = Math.min(max, Math.max(min, +(from[1] + Math.round((e.clientX - from[0]) / 3) * step).toFixed(3))); if (String(n) !== inp.value) { inp.value = String(n); on(n) } })
     for (const t of ['pointerup', 'pointercancel']) grip.addEventListener(t, () => { if (from) { from = null; api.focus() } })
-    return { inp, el: h('label', { class: 'n', title: label }, grip, inp) }
+    return { inp, el: h('div', { class: 'r' }, grip, inp) }
   }
-  const size = number('size', 'Corpo in px', 1, 6, 400, n => put({ z: `${tidyNum(n / num(api.look().all.fontSize), 3)}em` }, { 'font-size': `${n}px` }))
-  const line = number('line', 'Interlinea', 0.05, 0.5, 4, n => api.style({ 'line-height': String(n) }))
-  const space = number('space', 'Spaziatura in em', 0.005, -0.3, 2, n => put({ l: `${n}em` }, { 'letter-spacing': `${n}em` }))
-  const scope = h('span', { class: 's' })
-  const align = (['left', 'center', 'right'] as const).map((a, i) => h('button', { 'data-al': a, 'aria-label': ['Allinea a sinistra', 'Centra', 'Allinea a destra'][i], title: ['Allinea a sinistra', 'Centra', 'Allinea a destra'][i], onclick: () => api.style({ 'text-align': a }) }, svg(a)))
-  const wrap = h('div', { class: 'w', role: 'toolbar', 'aria-label': 'Formatta il testo' },
-    ...(design ? [h('div', { class: 'b t' }, font, weight, size.el, line.el, space.el)] : []),
-    h('div', { class: 'b' },
-      ...(api.rich ? [flag('b', 'Grassetto', 'font-weight:700', 'Grassetto ⌘B'), flag('i', 'Corsivo', 'font-style:italic', 'Corsivo ⌘I'),
-        ...(design ? [flag('u', 'Sottolineato', 'text-decoration:underline', 'Sottolineato ⌘U'), flag('s', 'Barrato', 'text-decoration:line-through', 'Barrato')] : []),
-        h('button', { 'data-k': 'a', title: 'Link ⌘K', onclick: link }, 'Link'), h('hr')] : []),
-      ...(design ? [h('button', { 'aria-label': 'Colore del testo', title: 'Colore del testo', onclick: () => palette('c', 'Testo') }, h('span', { class: 'i' }, 'A', h('i', { 'data-c': 'c' }))),
-        ...(api.rich ? [h('button', { 'aria-label': 'Evidenziatore', title: 'Evidenziatore', onclick: () => palette('h', 'Evidenziatore') }, h('span', { class: 'i' }, '▮', h('i', { 'data-c': 'h' })))] : []), h('hr'), ...align, h('hr')] : []),
-      h('button', { title: 'Togli la formattazione', 'aria-label': 'Togli la formattazione', onclick: () => { api.apply({ b: null, i: null, a: null, ...(design ? { u: null, s: null, c: null, h: null, f: null, w: null, z: null, l: null } : {}) }); if (design && !isOn()) api.style({ 'font-family': '', 'font-weight': '', 'font-size': '', 'line-height': '', 'letter-spacing': '', color: '', 'text-align': '' }) } }, '✕'), scope))
+  const size = number('Corpo', 'Corpo in px', 1, 6, 400, n => put({ z: `${tidyNum(n / num(api.look().all.fontSize), 3)}em` }, { 'font-size': `${n}px` }))
+  const space = number('Spaziatura', 'Spaziatura in em', 0.005, -0.3, 2, n => put({ l: `${n}em` }, { 'letter-spacing': `${n}em` }))
+  const riga = (nome: string, el: HTMLElement) => h('div', { class: 'r' }, h('span', {}, nome), el)
+  // qui c'è solo ciò che vale per le parole scelte: lo stile di tutto il testo sta nella colonna di destra
+  const parole = h('div', { style: 'display:contents' }, flag('b', 'Grassetto', 'font-weight:700', 'Grassetto ⌘B'), flag('i', 'Corsivo', 'font-style:italic', 'Corsivo ⌘I'),
+    ...(design ? [flag('u', 'Sottolineato', 'text-decoration:underline', 'Sottolineato ⌘U'), flag('s', 'Barrato', 'text-decoration:line-through', 'Barrato')] : []), h('hr'),
+    h('button', { 'data-k': 'a', 'data-p': 'a', title: 'Link ⌘K', 'aria-label': 'Link', onclick: link }, svg('link')),
+    ...(design ? [h('button', { 'data-p': 'c', 'aria-label': 'Colore delle parole', title: 'Colore', onclick: () => palette('c', 'Testo') }, h('span', { class: 'i' }, 'A', h('i', { 'data-c': 'c' }))),
+      h('button', { 'data-p': 'h', 'aria-label': 'Evidenziatore', title: 'Evidenziatore', onclick: () => palette('h', 'Evidenziatore') }, h('span', { class: 'i' }, '▮', h('i', { 'data-c': 'h' }))),
+      h('button', { 'data-p': 'f', 'aria-label': 'Font e misura delle parole', title: 'Font e misura', onclick: () => { show('f', riga('Font', font), riga('Peso', weight), size.el, space.el); if (open) api.hold() } }, 'Aa')] : []), h('hr'),
+    h('button', { title: 'Togli la formattazione', 'aria-label': 'Togli la formattazione', onclick: () => { hide(); api.apply({ b: null, i: null, a: null, ...(design ? { u: null, s: null, c: null, h: null, f: null, w: null, z: null, l: null } : {}) }) } }, svg('via')))
+  const stile = h('button', { 'aria-label': 'Stile del testo', title: 'Font, misura, colore e allineamento di tutto il testo', onclick: () => api.apriStile() }, svg('stile'), h('span', {}, 'Stile'))
+  const wrap = h('div', { class: 'w', role: 'toolbar', 'aria-label': 'Formatta le parole scelte' }, parole, stile)
   root.append(h('style', {}, BAR_CSS), wrap, pop)
   const paint = document.createElement('style'); paint.textContent = '::highlight(cms-sel){background:#2f6bff66}'; document.head.append(paint)
   // la selezione non deve perdersi cliccando sulla barra
   root.addEventListener('mousedown', e => { if (!/^(INPUT|SELECT|OPTION|OPTGROUP)$/.test((e.target as Element).tagName)) e.preventDefault() })
   document.body.append(host)
   const sync = () => {
-    const { m, on } = api.get(), sel = api.rich && on
-    if (!design && !api.rich) { host.style.display = 'none'; return }
-    const { all, at } = api.look(), px = num(at.fontSize), fam = at.fontFamily
+    const { m, on } = api.get(), sel = api.rich && (on || open === 'a'), apri = design && !api.destra()
+    if (!sel && open) { open = ''; pop.removeAttribute('data-open'); segna() }
+    if (api.tenendo() || (!sel && !apri)) { host.style.display = 'none'; return }
+    parole.hidden = !sel; stile.hidden = !apri; (stile.lastChild as HTMLElement).hidden = sel
+    const { all, at } = api.look(), px = num(at.fontSize)
     root.querySelectorAll<HTMLElement>('[data-k]').forEach(b => b.setAttribute('aria-pressed', String(!!m[b.dataset.k as 'b'])))
-    root.querySelectorAll<HTMLElement>('[data-al]').forEach(b => b.setAttribute('aria-pressed', String((all.textAlign === 'start' ? 'left' : all.textAlign) === b.dataset.al)))
     root.querySelectorAll<HTMLElement>('[data-c]').forEach(i => { const v = m[i.dataset.c as 'c']; i.style.background = v ? cssValue(markValue(v)) : i.dataset.c === 'c' ? at.color : '#888' })
-    scope.textContent = sel ? 'Selezione' : 'Tutto il testo'
-    if (design) {
-      const ch = (m.f && fonts.find(f => f.value === markValue(m.f!))) || choiceOf(doc, fam), ws = ch?.weights ?? [100, 200, 300, 400, 500, 600, 700, 800, 900], w = at.fontWeight
+    if (design && sel) {
+      const ch = (m.f && fonts.find(f => f.value === markValue(m.f!))) || choiceOf(doc, at.fontFamily), ws = ch?.weights ?? [100, 200, 300, 400, 500, 600, 700, 800, 900], w = at.fontWeight
       font.value = ch?.value ?? ''
-      if (weight.dataset.f !== ws.join()) { weight.dataset.f = ws.join(); weight.replaceChildren(...ws.map(x => h('option', { value: x }, `${x} ${WEIGHT_NAMES[x] ?? ''}`))) }
+      if (weight.dataset.f !== ws.join()) { weight.dataset.f = ws.join(); weight.replaceChildren(...ws.map(x => h('option', { value: x }, `${WEIGHT_NAMES[x] ?? ''} ${x}`))) }
       weight.value = ws.includes(+w) ? w : String(ws.reduce((a, b) => Math.abs(b - +w) < Math.abs(a - +w) ? b : a))
       const set = (i: HTMLInputElement, v: string) => { if (root.activeElement !== i) i.value = v }
-      set(size.inp, tidyNum(px, 1)); set(line.inp, all.lineHeight === 'normal' ? '1.2' : tidyNum(num(all.lineHeight) / num(all.fontSize), 2)); set(space.inp, at.letterSpacing === 'normal' ? '0' : tidyNum(num(at.letterSpacing) / px, 3))
+      set(size.inp, tidyNum(px, 1)); set(space.inp, at.letterSpacing === 'normal' ? '0' : tidyNum(num(at.letterSpacing) / px, 3))
     }
-    const r = api.box.getBoundingClientRect(), z = Number(getComputedStyle(document.documentElement).getPropertyValue('--cms-z')) || 1
-    host.style.display = 'block'; host.style.transform = `scale(${z})`; host.style.transformOrigin = '0 0'
-    const W = wrap.offsetWidth * z, H = wrap.offsetHeight * z, vw = document.documentElement.clientWidth, vh = innerHeight, gap = 12 * z
+    host.style.display = 'block'
+    const r = api.posto(), z = Number(getComputedStyle(document.documentElement).getPropertyValue('--cms-z')) || 1; if (!r.width && !r.height) return
+    host.style.transform = `scale(${z})`; host.style.transformOrigin = '0 0'
+    // sul telefono, se una riga non basta, va a capo invece di uscire
+    wrap.style.maxWidth = `${(document.documentElement.clientWidth - 12) / z}px`
+    const W = Math.max(wrap.offsetWidth, open ? 248 : 0) * z, H = wrap.offsetHeight * z, vw = document.documentElement.clientWidth, vh = innerHeight, gap = 8 * z, sopra = r.top - H - gap > 4
     host.style.left = `${Math.max(6, Math.min(r.left, vw - W - 6))}px`
-    // sopra al testo, altrimenti sotto, altrimenti in fondo allo schermo: mai sopra le parole
-    host.style.top = `${r.top - H - gap > 4 ? r.top - H - gap : r.bottom + gap + H < vh ? r.bottom + gap : vh - H - 6}px`
+    // sopra alle parole, altrimenti sotto, altrimenti in fondo allo schermo: mai sopra ciò che si scrive
+    const top = sopra ? r.top - H - gap : r.bottom + gap + H < vh ? r.bottom + gap : vh - H - 6
+    host.style.top = `${top}px`; pop.toggleAttribute('data-su', open !== '' && (sopra || top + H + pop.offsetHeight * z + gap > vh) && top - pop.offsetHeight * z - gap > 4)
+    // se sopra non ci sta, si apre sotto alle parole invece di coprirle
+    pop.style.top = !pop.hasAttribute('data-su') && sopra ? `${(r.bottom - top) / z + 8}px` : ''
   }
   const move = () => sync()
   addEventListener('scroll', move, true); addEventListener('resize', move)

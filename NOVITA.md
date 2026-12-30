@@ -13,6 +13,7 @@ La versione installata in un sito è in `cms/versione.json`. Per aggiornarlo: `/
 - **Versioni**: prima di ripristinare vedi che cosa cambia, che cosa ritorna e che cosa sparisce.
 - Dopo aver scelto una nuova password, l'accesso ha già la tua email: scrivi solo la password. Vale anche se nel browser era aperto un link temporaneo.
 - Chi entra con un link temporaneo può uscire dal pulsante in fondo alla barra a sinistra.
+- **Scrivere nella pagina è più pulito.** Clicchi un testo e a destra trovi font, misura, colore e allineamento; se la colonna è chiusa si apre da sola. La barretta compare solo quando scegli delle parole, su una riga, con ciò che vale per quelle. Da telefono il pulsante Stile apre la colonna.
 - Colori, stili di testo, contatti, componenti e file dicono dove sono usati.
 
 ## 0.4.2
