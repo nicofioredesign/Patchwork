@@ -33,7 +33,7 @@ const DEV = E(['base', 'wide', 'tablet', 'landscape', 'mobile'], 'base = tutti i
 const css = M(S()), Styles = O({ 'base?': css, 'wide?': css, 'tablet?': css, 'landscape?': css, 'mobile?': css, 'hover?': css, 'focus?': css, 'active?': css, 'visited?': css }), Vars = M()
 const Node = O({ type: S(), 'name?': S(), 'props?': M(), 'styles?': Styles, 'children?': A(M(true, 'Stessa forma')) })
 const Pic = O({ id: S(), 'inner?': S('Elemento dentro il componente'), path: S('Es. image, oppure items.2.image') })
-const FIELDS = A(O({ key: S('Solo lettere, numeri e _'), label: S(), type: E(['text', 'rich', 'body', 'image', 'video', 'link', 'date', 'number', 'color', 'boolean']), 'help?': S() }))
+const FIELDS = A(O({ key: S('Solo lettere, numeri e _'), label: S(), type: E(['text', 'rich', 'body', 'image', 'video', 'link', 'date', 'number', 'color', 'boolean', 'gallery'], 'gallery = più foto: [{"src":"…","alt":"…"}]'), 'help?': S(), 'list?': E(['words', 'colors'], 'Testo che è un elenco separato da virgole') }))
 
 /** Controlla gli argomenti e dice cosa non va, così il modello si corregge da solo. */
 export function check(j: Json, v: any, at = ''): string | null {

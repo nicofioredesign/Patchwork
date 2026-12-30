@@ -98,7 +98,7 @@ Le altre parti, dalla barra a sinistra:
 
 - **Immagini**: tutte le foto con testo alternativo, peso e pagine in cui compaiono. Il testo si scrive una volta e vale ovunque; una foto si sostituisce in tutto il sito in un colpo.
 - **Palette**, **Tipografia**, **Griglia**: cambi un colore o uno stile una volta e cambia dappertutto.
-- **Collezioni**: progetti, articoli, prodotti, ognuno con la sua pagina.
+- **Collezioni**: progetti, articoli, prodotti, ognuno con la sua pagina. Per aggiungerne uno premi **+**, scrivi il nome e completa la scheda; quando è pronto, *Metti sul sito* e poi *Pubblica*. Con *Parti dalle foto* nasce una voce per ogni foto. Sotto *Nelle pagine* trovi gli elenchi che stanno dentro una sezione: si gestiscono allo stesso modo, ma non hanno bozze né una pagina propria.
 - **Lingue**: il sito in altre lingue, con indirizzi propri.
 - **SEO, AEO e GEO** e **Controllo**: titoli, descrizioni, link rotti, foto senza testo.
 - **Statistiche**: visite senza cookie.

@@ -69,7 +69,7 @@ export function groups(doc: CmsDoc, schema: Schema, code?: string): Group[] {
     for (const i of c.items) {
       const b = `i.${c.id}.${i.id}`, l: Unit[] = words(i.name) ? [{ key: `${b}.$name`, text: i.name, kind: 'nome', label: 'Nome' }] : []
       if (slugs && templateOf(doc, c.id)) l.push({ key: `${b}.$slug`, text: i.slug, kind: 'indirizzo', label: 'Indirizzo' })
-      for (const f of c.fields) { const v = i.values[f.key]; if (f.type === 'image' ? words(v?.alt) : ['text', 'rich', 'body'].includes(f.type) && words(v)) l.push(f.type === 'image' ? { key: `${b}.${f.key}.alt`, text: v.alt, kind: 'immagine', label: `${f.label}, descrizione` } : { key: `${b}.${f.key}`, text: v, kind: f.type === 'body' ? 'lungo' : f.type === 'rich' ? 'formattato' : 'testo', label: f.label }) }
+      for (const f of c.fields) { const v = i.values[f.key]; if (f.type === 'gallery') { (Array.isArray(v) ? v : []).forEach((p, n) => { if (words(p?.alt)) l.push({ key: `${b}.${f.key}.${n}.alt`, text: p.alt, kind: 'immagine', label: `${f.label} ${n + 1}, descrizione` }) }); continue } if (f.type === 'image' ? words(v?.alt) : ['text', 'rich', 'body'].includes(f.type) && words(v)) l.push(f.type === 'image' ? { key: `${b}.${f.key}.alt`, text: v.alt, kind: 'immagine', label: `${f.label}, descrizione` } : { key: `${b}.${f.key}`, text: v, kind: f.type === 'body' ? 'lungo' : f.type === 'rich' ? 'formattato' : 'testo', label: f.label }) }
       out.push({ id: `${c.id}/${i.id}`, name: i.name, kind: 'voce', units: l })
     }
   }

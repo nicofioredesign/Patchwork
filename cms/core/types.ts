@@ -73,7 +73,7 @@ export interface CmsNode {
 }
 export interface ListSource { collection: string; /** campo della sezione → campo della voce */ map: Record<string, string>; sort?: string; order?: 'asc' | 'desc'; limit?: number; offset?: number }
 
-export interface CField { key: string; label: string; type: 'text' | 'rich' | 'body' | 'image' | 'video' | 'link' | 'date' | 'number' | 'color' | 'boolean'; help?: string }
+export interface CField { key: string; label: string; type: 'text' | 'rich' | 'body' | 'image' | 'video' | 'link' | 'date' | 'number' | 'color' | 'boolean' | 'gallery'; help?: string; /** testo che contiene un elenco separato da virgole: nello studio si aggiunge e si toglie un pezzo alla volta */ list?: 'words' | 'colors' }
 export interface CItem { id: string; name: string; slug: string; values: Record<string, any>; draft?: boolean; /** indirizzi precedenti: reindirizzano a quello nuovo */ old?: string[] }
 export interface Collection { id: string; name: string; singular: string; slug: string; fields: CField[]; items: CItem[]; old?: string[] }
 

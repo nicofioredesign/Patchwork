@@ -43,9 +43,10 @@ export async function intero({ pages, shared, site, DIR, human, kebab, uid, busy
     const { c, k, v } = hit, f = c.r.field, main = f.itemLabel, fields = [], map = {}, conv = {}
     for (const [n, x] of Object.entries(f.fields)) {
       if (n === main) { map[n] = '$name'; continue }
-      const words = x.type === 'list' && x.fields.testo && /^text/.test(x.fields.testo.type) && c.r.value.every(r => (r[n] ?? []).every(w => !String(w.testo).includes(',')))
-      if ((x.type === 'list' && !words) || !/^[A-Za-z]\w{0,60}$/.test(n)) { delete f.fields[n]; continue }
-      if (words) conv[n] = l => l.map(w => w.testo).join(', '); map[n] = n; fields.push({ key: n, label: x.label, type: words || x.type === 'textarea' ? 'text' : x.type, ...(words ? { help: 'Parole separate da una virgola' } : {}) })
+      const uno = x.type === 'list' && Object.keys(x.fields).length === 1 ? x.fields.testo?.type : '', words = /^text/.test(uno ?? '') && c.r.value.every(r => (r[n] ?? []).every(w => !String(w.testo).includes(','))), colors = uno === 'color', foto = uno === 'image'
+      if ((x.type === 'list' && !words && !colors && !foto) || !/^[A-Za-z]\w{0,60}$/.test(n)) { delete f.fields[n]; continue }
+      if (words || colors) conv[n] = l => l.map(w => w.testo).join(', '); if (foto) conv[n] = l => l.map(w => w.testo)
+      map[n] = n; fields.push({ key: n, label: x.label, type: foto ? 'gallery' : words || colors || x.type === 'textarea' ? 'text' : x.type, ...(words ? { list: 'words' } : colors ? { list: 'colors' } : {}) })
     }
     f.fields[k] ??= { type: 'text', label: 'Indirizzo' }; map[k] = '$slug'
     const slug = p.route.replace(/\/\[\w+\]$/, ''), id = kebab(c.n), nome = human(c.n)

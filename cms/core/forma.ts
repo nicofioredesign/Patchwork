@@ -1,4 +1,5 @@
 import type { Field } from './types.ts'
+import { pezzi } from './collections.ts'
 
 /** I dati di un sito già fatto, così come sono scritti nel codice, letti come campi dello studio.
  *  Usato da cms:importa per creare i campi, e dal sito per rimettere le modifiche nella forma che il codice si aspetta. */
@@ -93,7 +94,7 @@ export function fondi(o: any, v: any): any {
   if (typeof o === 'number') return v === '' || !Number.isFinite(Number(v)) ? o : Number(v)
   if (Array.isArray(o)) {
     // da una collezione gli elenchi di parole arrivano in un testo solo
-    if (typeof v === 'string') { const l = v.split(',').map(s => s.trim()).filter(Boolean); return l.length === o.length && l.every((x, i) => x === o[i]) ? o : l }
+    if (typeof v === 'string') { const l = pezzi(v); return l.length === o.length && l.every((x, i) => x === o[i]) ? o : l }
     if (!Array.isArray(v)) return o
     const used = new Set<number>(), out = v.map((x, i) => {
       const own = Number.isInteger(x?._i) && x._i < o.length ? x._i : -1, base = o[own < 0 ? i % Math.max(o.length, 1) : own], again = own < 0 || used.has(own); used.add(own)

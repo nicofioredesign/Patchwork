@@ -36,7 +36,7 @@ function Page() {
     <div className="sec"><h3>{p.title}</h3>
       <Row label="Titolo" stack><Txt label="Titolo SEO" value={p.seo.title ?? ''} placeholder={c ? '{$name}' : seoTitle(doc!, { ...p, seo: {} })} onChange={title => put({ title }, 'st')} />{count(name.length, 60)}</Row>
       <Row label="Descrizione" stack><Txt label="Descrizione SEO" area value={p.seo.description ?? ''} onChange={description => put({ description }, 'sd')} />{count(show(p.seo.description ?? '').length, 160)}</Row>
-      {c && <p className="help">Vale per tutte le voci. Metti un campo tra graffe: {hold(['$name', ...c.fields.filter(f => !['image', 'video', 'body', 'link'].includes(f.type)).map(f => f.key)])}</p>}
+      {c && <p className="help">Vale per tutte le voci. Metti un campo tra graffe: {hold(['$name', ...c.fields.filter(f => !['image', 'video', 'body', 'link', 'gallery'].includes(f.type)).map(f => f.key)])}</p>}
       {c && c.fields.some(f => f.type === 'image') && <Row label="Immagine della voce" stack><Sel label="Immagine della voce" value={p.seo.imageField ?? ''} onChange={v => put({ imageField: v }, 'sf')} options={[{ value: '', label: 'Nessuna' }, ...c.fields.filter(f => f.type === 'image').map(f => ({ value: f.key, label: f.label }))]} /></Row>}
       <Row label="Immagine di condivisione" stack help="1200 × 630 px, JPG o PNG."><FilePick kind="image" value={p.seo.image ?? ''} onPick={image => put({ image }, 'si')} /></Row>
       {!c && <Row label="URL canonico" stack><Txt label="URL canonico" commit placeholder="Vuoto = questa pagina" value={p.seo.canonical ?? ''} onChange={canonical => put({ canonical }, 'sc')} /></Row>}

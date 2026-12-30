@@ -1,14 +1,14 @@
 import { AltQui } from './alt.tsx'
 import { folderList } from '../core/folders.ts'
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode, type KeyboardEvent, type PointerEvent } from 'react'
-import { ArrowDown, ArrowUp, Image as ImageIcon, Plus, Trash2, ClipboardList, Crosshair, Upload } from 'lucide-react'
+import { ArrowDown, ArrowUp, Image as ImageIcon, Plus, Trash2, ClipboardList, Crosshair, Upload, X } from 'lucide-react'
 import { BREAKPOINTS, MEDIA_DEFAULT, type Asset, type Field, type LinkValue } from '../core/types.ts'
 import { advise, type Slot } from '../core/fitting.ts'
 import { PasteBox } from './paste.tsx'
 import { linkState } from '../core/ops.ts'
 import { hasMarkup } from '../core/rich.ts'
 import { rich } from '../runtime/rich.tsx'
-import { templateOf } from '../core/collections.ts'
+import { pezzi, templateOf } from '../core/collections.ts'
 import { pageOptions } from '../core/pages.ts'
 import { ColorPicker, hexOf } from './color.tsx'
 import { KINDS } from '../core/contacts.ts'
@@ -21,8 +21,8 @@ export function Row({ label, help, children, stack, set, onReset, cur }: { /** �
   </div>
 }
 /** Campo che scrive mentre digiti ma non perde il cursore se il valore torna indietro uguale. */
-export function Txt({ value, onChange, area, commit, label, ...p }: { value: string; onChange: (v: string) => void; area?: boolean; commit?: boolean; label?: string; placeholder?: string; type?: string; inputMode?: 'text' | 'numeric' }) {
-  const [v, setV] = useState(value), focus = useRef(false)
+export function Txt({ value, onChange, area, commit, label, hints, ...p }: { /** valori già usati altrove, proposti mentre scrivi */ hints?: string[]; value: string; onChange: (v: string) => void; area?: boolean; commit?: boolean; label?: string; placeholder?: string; type?: string; inputMode?: 'text' | 'numeric' }) {
+  const [v, setV] = useState(value), focus = useRef(false), id = useId()
   useEffect(() => { if (!focus.current) setV(value) }, [value])
   const c = {
     value: v, 'aria-label': label, ...p,
@@ -31,7 +31,7 @@ export function Txt({ value, onChange, area, commit, label, ...p }: { value: str
     onChange: (e: any) => { setV(e.target.value); if (!commit) onChange(e.target.value) },
   }
   if (area) return <textarea rows={Math.min(8, Math.max(2, Math.ceil(v.length / 34) + (v.match(/\n/g)?.length ?? 0)))} {...c} />
-  return <input {...c} onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur() }} />
+  return <><input {...c} list={hints?.length ? id : undefined} onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur() }} />{!!hints?.length && <datalist id={id}>{hints.map(h => <option key={h} value={h} />)}</datalist>}</>
 }
 export const Sel = ({ value, onChange, options, label }: { value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; label?: string }) =>
   <select aria-label={label} value={value} onChange={e => onChange(e.target.value)}>{options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
@@ -143,7 +143,37 @@ export function FieldInput({ f, value, onChange }: { f: Field; value: any; onCha
     case 'list': return <ListInput f={f} value={value ?? []} onChange={onChange} />
   }
 }
-function ListInput({ f, value, onChange }: { f: Extract<Field, { type: 'list' }>; value: any[]; onChange: (v: any[]) => void }) {
+/** Un elenco fatto solo di foto si gestisce come una galleria. */
+function ListInput(p: { f: Extract<Field, { type: 'list' }>; value: any[]; onChange: (v: any[]) => void }) {
+  const k = Object.keys(p.f.fields), pic = k.length === 1 && p.f.fields[k[0]].type === 'image' ? k[0] : ''
+  return pic ? <Gallery label={p.f.label} value={p.value.map(x => x[pic] ?? { src: '', alt: '' })} onChange={(l, from) => p.onChange(l.map((v, i) => ({ ...(from[i] >= 0 ? p.value[from[i]] : {}), [pic]: v })))} /> : <Voices {...p} />
+}
+type Pic = { src: string; alt?: string }
+/** Più foto in un campo solo: si caricano insieme, si trascinano per riordinarle. from = dov'era ogni foto, -1 se è nuova. */
+export function Gallery({ label, value, onChange }: { label: string; value: Pic[]; onChange: (v: Pic[], from: number[]) => void }) {
+  const { doc } = useStudio(), [sel, setSel] = useState(-1), [open, setOpen] = useState(false), [hot, setHot] = useState(false), drag = useRef(-1), id = useId(), now = useRef(value); now.current = value
+  const at = (n: number) => value.map((_, i) => i).filter(i => i !== n), mini = (src: string) => { const a = doc!.assets.find(x => x.url === src); return a ? thumb(a) || src : src }
+  const move = (a: number, b: number) => { if (a === b || b < 0 || b >= value.length) return; const o = at(a); o.splice(b, 0, a); onChange(o.map(i => value[i]), o); setSel(b) }
+  // il caricamento dura: si aggiunge a ciò che c'è alla fine, non a com'era all'inizio
+  const add = async (l: File[] | Pic[]) => { const p: Pic[] = l[0] instanceof File ? (await studio.upload((l as File[]).filter(f => f.type.startsWith('image/')))).map(a => ({ src: a.url, alt: '' })) : l as Pic[], v = now.current; if (p.length) onChange([...v, ...p], [...v.map((_, i) => i), ...p.map(() => -1)]) }
+  const cur = value[sel]
+  return <div className="stackf gal" data-hot={hot || undefined} onDragOver={e => { e.preventDefault(); if (drag.current < 0) setHot(true) }} onDragLeave={() => setHot(false)} onDrop={e => { e.preventDefault(); e.stopPropagation(); setHot(false); if (e.dataTransfer.files.length) void add([...e.dataTransfer.files]) }}>
+    {value.length > 0 && <div className="grid3" role="group" aria-label={label}>{value.map((p, i) => <button key={`${p.src}${i}`} className="thumb" draggable aria-pressed={sel === i} aria-label={`Foto ${i + 1}${p.alt ? `: ${p.alt}` : ''}`} onClick={() => setSel(sel === i ? -1 : i)} onDragStart={() => { drag.current = i }} onDragEnd={() => { drag.current = -1 }} onDrop={e => { if (drag.current < 0) return; e.preventDefault(); e.stopPropagation(); move(drag.current, i); drag.current = -1 }}>{p.src ? <img src={mini(p.src)} alt="" draggable={false} /> : <ImageIcon size={16} />}<i>{i + 1}</i></button>)}</div>}
+    {cur && <div className="card"><div className="btns"><button className="mini" disabled={!sel} onClick={() => move(sel, sel - 1)}><ArrowUp size={12} />Prima</button><button className="mini" disabled={sel === value.length - 1} onClick={() => move(sel, sel + 1)}><ArrowDown size={12} />Dopo</button><button className="mini" onClick={() => { const o = at(sel); onChange(o.map(i => value[i]), o); setSel(-1) }}><Trash2 size={12} />Togli</button></div>{cur.src && <AltQui key={cur.src} src={cur.src} value={cur.alt ?? ''} onChange={alt => onChange(value.map((p, i) => i === sel ? { ...p, alt } : p), value.map((_, i) => i))} />}</div>}
+    <div className="btns"><label className="btn" htmlFor={id}><Upload size={13} />Carica foto</label><input id={id} hidden type="file" multiple accept="image/*" onChange={e => { const f = [...e.target.files!]; e.target.value = ''; void add(f) }} /><button className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Chiudi' : 'Scegli dai file'}</button></div>
+    {open && <div className="grid3">{doc!.assets.filter(a => a.type === 'image').map(a => <button key={a.id} className="thumb" title={a.name} aria-label={`Aggiungi ${a.name}`} onClick={() => void add([{ src: a.url, alt: '' }])}><img src={thumb(a)} alt="" loading="lazy" /></button>)}</div>}
+  </div>
+}
+/** Un testo che è un elenco: un pezzo alla volta, senza pensare alle virgole. */
+export function Words({ label, value, hints, onChange }: { label: string; value: string; hints?: string[]; onChange: (v: string) => void }) {
+  const l = pezzi(value), [t, setT] = useState(''), id = useId(), add = (s: string) => { const n = pezzi(s).filter(x => !l.includes(x)); if (n.length) onChange([...l, ...n].join(', ')); setT('') }
+  return <div className="words">{l.map((x, i) => <span key={x + i}>{x}<button aria-label={`Togli ${x}`} onClick={() => onChange(l.filter((_, j) => j !== i).join(', '))}><X size={11} /></button></span>)}<input aria-label={`Aggiungi a ${label}`} list={hints?.length ? id : undefined} placeholder={l.length ? 'Aggiungi' : 'Scrivi e premi Invio'} value={t} onChange={e => /,/.test(e.target.value) ? add(e.target.value) : setT(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); add(t) } else if (e.key === 'Backspace' && !t && l.length) onChange(l.slice(0, -1).join(', ')) }} onBlur={() => add(t)} />{!!hints?.length && <datalist id={id}>{hints.filter(h => !l.includes(h)).map(h => <option key={h} value={h} />)}</datalist>}</div>
+}
+export function Colors({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const l = pezzi(value), put = (a: string[]) => onChange(a.join(', '))
+  return <div className="stackf">{l.map((c, i) => <ColorInput key={i} label={`${label} ${i + 1}`} value={c} onChange={v => put(v ? l.map((x, j) => j === i ? v : x) : l.filter((_, j) => j !== i))} />)}<div className="btns"><button className="mini" onClick={() => put([...l, l.at(-1) ?? '#888888'])}><Plus size={12} />Colore</button></div></div>
+}
+function Voices({ f, value, onChange }: { f: Extract<Field, { type: 'list' }>; value: any[]; onChange: (v: any[]) => void }) {
   const at = useContext(At), [open, setOpen] = useState(-1), [paste, setPaste] = useState(false), words = Object.entries(f.fields).filter(([, x]) => x.type === 'text' || x.type === 'textarea')
   const move = (i: number, d: number) => { const a = [...value]; [a[i], a[i + d]] = [a[i + d], a[i]]; onChange(a); setOpen(-1) }
   const blank = () => Object.fromEntries(Object.entries(f.fields).map(([k, x]) => [k, x.type === 'link' ? { href: '#' } : x.type === 'image' ? { src: '', alt: '' } : x.type === 'list' ? [] : x.type === 'boolean' ? false : x.type === 'number' ? 0 : x.type === 'select' ? x.options[0]?.value : '']))

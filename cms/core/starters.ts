@@ -13,10 +13,10 @@ export function shell(doc: CmsDoc, middle: CmsNode[] = []): CmsNode {
 }
 /** Il modello delle voci: nome come H1, poi i campi nell'ordine in cui li hai creati. */
 export function templatePage(doc: CmsDoc, c: Collection): CmsPage {
-  const bits: Bare[] = c.fields.filter(f => ['image', 'body', 'text', 'rich', 'date', 'video'].includes(f.type)).map((f): Bare =>
+  const bits: Bare[] = c.fields.filter(f => ['image', 'body', 'text', 'rich', 'date', 'video', 'gallery'].includes(f.type)).map((f): Bare =>
     f.type === 'image' ? { type: 'image', name: f.label, props: { image: { src: '', alt: '' }, priority: true, sizes: '' }, bind: { image: f.key }, styles: { base: { width: '100%', 'aspect-ratio': '16 / 9', 'object-fit': 'cover', 'margin-bottom': '32px' } } }
     : f.type === 'video' ? { type: 'video', name: f.label, props: { src: '', autoplay: false, controls: true }, bind: { src: f.key }, styles: { base: { 'margin-bottom': '32px' } } }
-    : f.type === 'body' ? { type: 'richtext', name: f.label, props: { text: '' }, bind: { text: f.key }, styles: { base: { 'max-width': '68ch' } } }
+    : f.type === 'body' || f.type === 'gallery' ? { type: 'richtext', name: f.label, props: { text: '' }, bind: { text: f.key }, styles: { base: { 'max-width': '68ch' } } }
     : { type: 'text', name: f.label, props: { text: f.label }, bind: { text: f.key }, styles: { base: { 'margin-bottom': '20px' } } })
   const cover = c.fields.find(f => f.type === 'image'), lead = c.fields.find(f => f.type === 'text' || f.type === 'rich')
   return { id: uid('p'), title: c.singular, slug: '', kind: 'collection', collection: c.id, seo: { title: '', ...(lead ? { description: `{${lead.key}}` } : {}), ...(cover ? { imageField: cover.key } : {}) },

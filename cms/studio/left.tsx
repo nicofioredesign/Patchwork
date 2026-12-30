@@ -7,7 +7,7 @@ import { find, cloneNode, collectLinks, countInstances, linkState, uid } from '.
 import { Check, FieldInput, Focus, Row, Sel, Switch, thumb, Txt } from './fields.tsx'
 import { FontPicker } from './fonts.tsx'
 import { plain } from '../core/rich.ts'
-import { addItem, copy, openSettings } from './common.ts'
+import { askItem, copy, openSettings } from './common.ts'
 import { ColorPicker, hexOf } from './color.tsx'
 import { allowed, shown } from '../core/modules.ts'
 import { emptied, entryOf, moveEntry, picsIn, valuesOf, type Entry } from '../core/entries.ts'
@@ -141,7 +141,7 @@ function CollectionPages() {
   return <><h3 className="pgs-h">Pagine di collezione{!lock && <button className="mini" onClick={() => studio.set({ panel: 'collections', coll: { id: 'nuova' } })}><Plus size={12} />Collezione</button>}</h3>
     <div className="pgs">{list.map(c => { const t = templateOf(doc, c.id), live = c.items.filter(i => !i.draft).length; return <div className="pg" key={c.id} data-on={(t && view.kind === 'page' && view.id === t.id) || undefined}><i className="tw" />
       <button className="grow" title={t ? 'Apri la pagina modello' : 'Manca la pagina modello'} onClick={() => { if (t) return studio.open({ kind: 'page', id: t.id }); if (lock) return studio.openItem(c.id); const p = templatePage(doc, c); if (studio.run([{ op: 'page.create', page: p }])) studio.open({ kind: 'page', id: p.id }) }}><LayoutTemplate size={14} /><span>{c.name}<small>{t ? `${c.slug}/…, ${live} ${live === 1 ? 'pagina online' : 'pagine online'}` : 'Senza pagina modello: clic per crearla'}</small></span></button>
-      <button className="ic" title={`Aggiungi ${c.singular.toLowerCase()}`} aria-label={`Aggiungi una voce a ${c.name}`} onClick={() => addItem(c)}><Plus size={14} /></button><button className="ic" title="Voci e campi" aria-label={`Apri ${c.name}`} onClick={() => studio.openItem(c.id)}><Database size={13} /></button></div> })}
+      <button className="ic" title={`Aggiungi ${c.singular.toLowerCase()}`} aria-label={`Aggiungi una voce a ${c.name}`} onClick={() => askItem(c)}><Plus size={14} /></button><button className="ic" title="Voci e campi" aria-label={`Apri ${c.name}`} onClick={() => studio.openItem(c.id)}><Database size={13} /></button></div> })}
       {!list.length && <p className="help pgs-n">Articoli, progetti, prodotti: disegni una pagina sola e ogni voce la riempie.</p>}</div></>
 }
 function UtilityPages({ open, setOpen, origin }: { open: string; setOpen: (id: string) => void; origin: string }) {

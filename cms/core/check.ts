@@ -10,7 +10,7 @@ import { CODE, KEY as TKEY } from './i18n.ts'
 
 /** Ultimo controllo prima di salvare, uguale per tutti: persone, ospiti e AI.
  *  Guarda il documento intero e non le singole operazioni, così vale anche per i modi di modificarlo che verranno. */
-const KEY = /^\$?[A-Za-z]\w{0,60}$/, WANT: Record<CField['type'], Field['type']> = { text: 'textarea', rich: 'textarea', body: 'textarea', image: 'image', video: 'video', link: 'link', date: 'text', number: 'number', color: 'color', boolean: 'boolean' }
+const KEY = /^\$?[A-Za-z]\w{0,60}$/, WANT: Record<CField['type'], Field['type']> = { text: 'textarea', rich: 'textarea', body: 'textarea', image: 'image', video: 'video', link: 'link', date: 'text', number: 'number', color: 'color', boolean: 'boolean', gallery: 'list' }
 const ID = /^[\w-]{1,80}$/, MAX_TEXT = 20_000, MAX_DOC = 4_000_000
 // chiavi con un significato speciale per React o per gli oggetti JavaScript
 const BAD_KEY = /^(dangerouslySetInnerHTML|innerHTML|srcDoc|ref|children|__proto__|constructor|prototype|on[A-Z]\w*)$/
@@ -108,13 +108,13 @@ export function problem(doc: CmsDoc, schema?: Schema): string | null {
     for (const c of doc.collections ?? []) {
       id(c.id, 'Collezione'); str(c.name, 'Collezione', 80); str(c.singular, c.name, 80); if (!/^(\/[a-z0-9-]+)+$/.test(c.slug)) no(`${c.name}: indirizzo non valido.`)
       if (!Array.isArray(c.fields) || c.fields.length > 60) no(`${c.name}: campi non validi.`)
-      for (const f of c.fields) { if (!KEY.test(f.key) || BAD_KEY.test(f.key) || !Object.hasOwn(WANT, f.type)) no(`${c.name}: campo "${f.label}" non valido.`); str(f.label, c.name, 80) }
+      for (const f of c.fields) { if (!KEY.test(f.key) || BAD_KEY.test(f.key) || !Object.hasOwn(WANT, f.type)) no(`${c.name}: campo "${f.label}" non valido.`); str(f.label, c.name, 80); if (f.list !== undefined && !['words', 'colors'].includes(f.list)) no(`${c.name}: campo "${f.label}" non valido.`) }
       if (!Array.isArray(c.items) || c.items.length > 2000) no(`${c.name}: troppe voci, il massimo è 2000.`)
       const slugs = new Set<string>(), ids = new Set<string>()
       for (const i of c.items) {
         const w = `${c.name}, ${i.name}`; id(i.id, c.name); str(i.name, c.name, 300); if (!/^[a-z0-9-]{1,120}$/.test(i.slug) || slugs.has(i.slug) || ids.has(i.id)) no(`${w}: indirizzo non valido o doppio.`); slugs.add(i.slug); ids.add(i.id)
         if (!plainObject(i.values)) no(`${w}: contenuti non validi.`)
-        for (const [k, v] of Object.entries(i.values)) { const f = c.fields.find(x => x.key === k); if (!f) no(`${w}: il campo "${k}" non esiste.`); if (f!.type === 'body') { if (typeof v !== 'string' || v.length > 100_000) no(`${w}: testo non valido o troppo lungo.`) } else { value(v, w); field(v, { type: WANT[f!.type], label: f!.label } as Field, w) } }
+        for (const [k, v] of Object.entries(i.values)) { const f = c.fields.find(x => x.key === k); if (!f) no(`${w}: il campo "${k}" non esiste.`); if (f!.type === 'body') { if (typeof v !== 'string' || v.length > 100_000) no(`${w}: testo non valido o troppo lungo.`) } else { value(v, w); f!.type === 'gallery' ? (Array.isArray(v) && v.length <= 200 ? v : no(`${w}: galleria non valida.`) as never).forEach(p => field(p, { type: 'image', label: f!.label }, w)) : field(v, { type: WANT[f!.type], label: f!.label } as Field, w) } }
       }
     }
     const seen = new Set<string>()

@@ -149,6 +149,11 @@ const RESERVED = ['/studio', '/cms-preview', '/api', '/_next', '/uploads', '/cms
 const coll = (doc: CmsDoc, id: string) => doc.collections?.find(c => c.id === id) ?? fail('Collezione non trovata.') as never
 /** Un indirizzo libero dentro la collezione: titolo, titolo-2, titolo-3… */
 const itemSlug = (c: Collection, want: string, self?: string) => { const base = cleanSlug(want).split('/').filter(Boolean).join('-') || 'voce'; let s = base; for (let n = 2; c.items.some(i => i.slug === s && i.id !== self); n++) s = `${base}-${n}`; return s }
+/** Il codice di una pagina importata intera si aspetta almeno una voce: senza, la pagina non si apre più. */
+function almenoUna(doc: CmsDoc, c: Collection, schema?: Schema) {
+  if (c.items.some(i => !i.draft)) return
+  roots(doc).forEach(r => walk(r.root, n => { if (Object.values(n.lists ?? {}).some(l => l.collection === c.id) && schema?.blocks.find(b => b.type === n.type)?.intero) fail(`Lascia almeno una voce sul sito: le pagine che mostrano ${c.name} ne hanno bisogno.`) }))
+}
 function checkCollection(doc: CmsDoc, c: Collection) {
   if (c.slug === '/') fail('Scegli un indirizzo per la collezione, es. /blog.')
   if (RESERVED.some(r => c.slug === r || c.slug.startsWith(r + '/'))) fail(`L'indirizzo ${c.slug} è riservato.`)
@@ -389,11 +394,11 @@ function apply(doc: CmsDoc, o: Op, schema?: Schema): CmsDoc {
       if (o.name !== undefined) i.name = o.name
       if (o.slug !== undefined) { const s = itemSlug(c, o.slug, i.id); if (s !== i.slug) { if (!i.draft) i.old = [...new Set([...(i.old ?? []).filter(x => x !== s), i.slug])].slice(-10); i.slug = s } }
       if (o.values) { for (const k of Object.keys(o.values)) if (!c.fields.some(f => f.key === k)) fail(`Il campo "${k}" non esiste in ${c.name}. Campi: ${c.fields.map(f => f.key).join(', ')}.`); i.values = { ...i.values, ...o.values } }
-      if (o.draft !== undefined) { if (o.draft) i.draft = true; else delete i.draft }
+      if (o.draft !== undefined) { if (o.draft) { const era = !i.draft; i.draft = true; if (era) almenoUna(doc, c, schema) } else delete i.draft }
       return doc
     }
     case 'item.move': { const c = coll(doc, o.collection), i = c.items.findIndex(x => x.id === o.id); if (i < 0) fail('Voce non trovata.'); c.items.splice(o.index, 0, ...c.items.splice(i, 1)); return doc }
-    case 'item.delete': { const c = coll(doc, o.collection); c.items = c.items.filter(x => x.id !== o.id); return doc }
+    case 'item.delete': { const c = coll(doc, o.collection); const via = c.items.find(x => x.id === o.id); c.items = c.items.filter(x => x !== via); if (via && !via.draft) almenoUna(doc, c, schema); return doc }
     case 'font.add': {
       if (!/^[\w-]+$/.test(o.font.id) || !/^[\w .&'-]+$/.test(o.font.family)) fail('Nome del font non valido.')
       doc.fonts = [...(doc.fonts ?? []).filter(f => f.id !== o.font.id), o.font]

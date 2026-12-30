@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
-import { Images, BetweenHorizontalStart, BetweenVerticalStart, ClipboardList, Database, ArrowDown, ArrowUp, Component as ComponentIcon, Copy, Eye, EyeOff, Pencil, Trash2, Unlink } from 'lucide-react'
+import { Images, BetweenHorizontalStart, BetweenVerticalStart, ClipboardList, Database, ArrowDown, ArrowUp, Component as ComponentIcon, Copy, Eye, EyeOff, Pencil, Trash2, Unlink, Split } from 'lucide-react'
 import { BREAKPOINTS, type CmsNode, type Collection, type Field, type ListSource, type Device } from '../core/types.ts'
 import { canFill, fieldsOf } from '../core/collections.ts'
+import { separa } from '../core/elenchi.ts'
 import { picsIn } from '../core/entries.ts'
 import { columnsOf, columnStyles, gridOf, repeatable } from '../core/arrange.ts'
 import { pasteList, slots } from '../core/paste.ts'
@@ -117,8 +118,9 @@ function Bindable({ node, k, f, children }: { node: CmsNode; k: string; f: Field
   if (!src) return <>{children}</>
   const fit = fieldsOf(src).filter(x => canFill(x, f.type)), cur = fieldsOf(src).find(x => x.key === key), set = (v: string | null) => { studio.run([{ op: 'node.update', id: node.id, bind: { [k]: v } }]); setOpen(false) }
   if (key) return <div className="bound"><div className="bound-h"><Database size={13} /><strong>{f.label}</strong><span>da {cur?.label ?? key}</span>{!lock && <button className="mini" onClick={() => set(null)}>Scollega</button>}</div>{!key.startsWith('$url') && <p className="help">{f.type === 'text' || f.type === 'textarea' ? 'Se lo cambi nella pagina, cambia la voce della collezione.' : 'Si cambia nella voce della collezione.'}</p>}</div>
-  if (lock || !fit.length) return <>{children}</>
-  return <div className="bindable">{children}<button className="mini" aria-expanded={open} onClick={() => setOpen(!open)}><Database size={12} />Collega a un campo</button>{open && <div className="chips">{fit.map(x => <button key={x.key} onClick={() => set(x.key)}>{x.label}</button>)}</div>}</div>
+  const uno = src.singular.toLowerCase(), divide = lock ? null : separa(doc!, studio.s.schema, src, node, k)
+  if (lock || (!fit.length && !divide)) return <>{children}<p className="help">Uguale in ogni {uno}.</p></>
+  return <div className="bindable">{children}{divide && <button className="mini" title={`Ora è uguale in ogni ${uno}. Ogni voce avrà il suo, partendo da questo.`} onClick={() => { if (studio.run(divide.ops)) studio.toast(`Ora ogni ${uno} ha il suo campo "${divide.label}".`) }}><Split size={12} />Uguale in ogni {uno}: rendilo diverso</button>}{fit.length > 0 && <button className="mini" aria-expanded={open} onClick={() => setOpen(!open)}><Database size={12} />Collega a un campo</button>}{open && <div className="chips">{fit.map(x => <button key={x.key} onClick={() => set(x.key)}>{x.label}</button>)}</div>}</div>
 }
 function Order({ c, v, on }: { c: Collection; v: { sort?: string; order?: string; limit?: number; offset?: number }; on: (o: Partial<ListSource>) => void }) {
   return <><Row label="Ordina per"><Sel label="Ordina per" value={v.sort ?? ''} onChange={sort => on({ sort })} options={[{ value: '', label: 'Ordine manuale' }, { value: '$name', label: 'Nome' }, ...c.fields.filter(f => ['date', 'number', 'text'].includes(f.type)).map(f => ({ value: f.key, label: f.label }))]} /></Row>

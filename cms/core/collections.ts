@@ -1,7 +1,7 @@
 import type { CField, CItem, CmsDoc, CmsNode, CmsPage, Collection, Field, ListSource } from './types.ts'
 
 /** Tipi di campo di una collezione. body = testo lungo con titoli, elenchi, citazioni e immagini. */
-export const FIELD_TYPES: Record<CField['type'], string> = { text: 'Testo breve', rich: 'Testo formattato', body: 'Testo lungo', image: 'Immagine', video: 'Video', link: 'Link', date: 'Data', number: 'Numero', color: 'Colore', boolean: 'Sì o no' }
+export const FIELD_TYPES: Record<CField['type'], string> = { text: 'Testo breve', rich: 'Testo formattato', body: 'Testo lungo', image: 'Immagine', video: 'Video', link: 'Link', date: 'Data', number: 'Numero', color: 'Colore', boolean: 'Sì o no', gallery: 'Galleria di foto' }
 /** Valori che ogni voce ha sempre. */
 export const BUILTIN: CField[] = [{ key: '$name', label: 'Nome', type: 'text' }, { key: '$url', label: 'Pagina della voce', type: 'link' }, { key: '$slug', label: 'Ultima parte dell\'indirizzo', type: 'text' }]
 export const fieldsOf = (c: Collection): CField[] => [...BUILTIN, ...c.fields]
@@ -34,7 +34,7 @@ export function listItems(c: Collection, s: Pick<ListSource, 'sort' | 'order' | 
 const YES: Record<string, [string, string]> = { it: ['Sì', 'No'], fr: ['Oui', 'Non'], es: ['Sí', 'No'], de: ['Ja', 'Nein'], pt: ['Sim', 'Não'] }
 const day = (v: string, lang: string) => { const d = new Date(v + (v.length === 10 ? 'T12:00:00' : '')); return Number.isNaN(+d) ? v : new Intl.DateTimeFormat(safeLang(lang), { dateStyle: 'long' }).format(d) }
 export const safeLang = (l: string) => { try { return Intl.getCanonicalLocales(l)[0] ?? 'it' } catch { return 'it' } }
-const asText = (v: any, f: CField | undefined, lang: string) => v === undefined || v === null ? '' : f?.type === 'date' ? day(String(v), lang) : f?.type === 'boolean' ? (YES[lang.slice(0, 2)] ?? ['Yes', 'No'])[v ? 0 : 1] : typeof v === 'object' ? '' : String(v)
+const asText = (v: any, f: CField | undefined, lang: string) => v === undefined || v === null ? '' : f?.type === 'date' ? day(String(v), lang) : f?.type === 'gallery' ? (v as any[]).filter(p => p?.src).map(p => `![${String(p.alt ?? '').replace(/[[\]]/g, '')}](${p.src})`).join('\n\n') : f?.type === 'boolean' ? (YES[lang.slice(0, 2)] ?? ['Yes', 'No'])[v ? 0 : 1] : typeof v === 'object' ? '' : String(v)
 export function rawValue(doc: CmsDoc, r: ItemRef, key: string) { return key === '$name' ? r.item.name : key === '$slug' ? r.item.slug : key === '$url' ? { href: itemUrl(doc, r.collection, r.item) || '#' } : r.item.values[key] }
 /** Il valore di un campo nella forma che si aspetta il punto in cui lo metti: testo, immagine o link. */
 export function itemValue(doc: CmsDoc, r: ItemRef, key: string, want?: Field['type']) {
@@ -46,6 +46,11 @@ export function itemValue(doc: CmsDoc, r: ItemRef, key: string, want?: Field['ty
   if (want === 'boolean') return !!v
   return asText(v, f, doc.site.lang)
 }
+/** Una galleria riempie un elenco di foto di una sezione, qualunque nome abbia lì la foto. */
+const fill = (doc: CmsDoc, r: ItemRef, key: string, want?: Field) => {
+  const pic = want?.type === 'list' ? Object.entries(want.fields).find(([, x]) => x.type === 'image')?.[0] : undefined, v = pic && rawValue(doc, r, key)
+  return pic ? (Array.isArray(v) ? v : []).filter(p => p?.src).map(p => ({ [pic]: p })) : itemValue(doc, r, key, want?.type)
+}
 /** Quali campi si possono collegare a un certo tipo di valore. */
 export function canFill(f: CField, want: Field['type']) {
   if (want === 'image') return f.type === 'image'
@@ -54,15 +59,17 @@ export function canFill(f: CField, want: Field['type']) {
   if (want === 'color') return f.type === 'color'
   if (want === 'number') return f.type === 'number'
   if (want === 'boolean') return f.type === 'boolean'
+  if (want === 'list') return f.type === 'gallery'
+  if (f.type === 'gallery') return want === 'textarea'
   return (want === 'text' || want === 'textarea') && !['image', 'link', 'video', 'boolean'].includes(f.type)
 }
 /** I valori che arrivano dalle collezioni, da mettere sopra quelli scritti a mano. */
 export function boundProps(doc: CmsDoc, node: CmsNode, ref: ItemRef | undefined, fields: Record<string, Field> | undefined, drafts = false): Record<string, any> {
   const out: Record<string, any> = {}
-  if (ref) for (const [prop, key] of Object.entries(node.bind ?? {})) out[prop] = itemValue(doc, ref, key, fields?.[prop]?.type)
+  if (ref) for (const [prop, key] of Object.entries(node.bind ?? {})) out[prop] = fill(doc, ref, key, fields?.[prop])
   for (const [prop, s] of Object.entries(node.lists ?? {})) {
     const c = collectionOf(doc, s.collection), f = fields?.[prop]; if (!c || f?.type !== 'list') continue
-    out[prop] = listItems(c, s, ref?.collection === c ? ref.item.id : undefined, drafts).map(item => Object.fromEntries([...(/^orig-\d+$/.test(item.id) ? [['_i', +item.id.slice(5)]] : []), ...Object.entries(f.fields).map(([k, sub]) => [k, s.map[k] ? itemValue(doc, { collection: c, item }, s.map[k], sub.type) : sub.type === 'image' ? { src: '', alt: '' } : sub.type === 'link' ? { href: '#' } : ''])]))
+    out[prop] = listItems(c, s, ref?.collection === c ? ref.item.id : undefined, drafts).map(item => Object.fromEntries([...(/^orig-\d+$/.test(item.id) ? [['_i', +item.id.slice(5)]] : []), ...Object.entries(f.fields).map(([k, sub]) => [k, s.map[k] ? fill(doc, { collection: c, item }, s.map[k], sub) : sub.type === 'image' ? { src: '', alt: '' } : sub.type === 'link' ? { href: '#' } : ''])]))
   }
   return out
 }
@@ -81,6 +88,22 @@ export const fieldKey = (label: string, taken: string[]) => { const base = label
 
 export const PRESETS: { name: string; singular: string; slug: string; hint: string; fields: CField[] }[] = [
   { name: 'Articoli', singular: 'Articolo', slug: '/blog', hint: 'Blog, notizie, guide', fields: [{ key: 'data', label: 'Data', type: 'date' }, { key: 'copertina', label: 'Copertina', type: 'image' }, { key: 'estratto', label: 'Estratto', type: 'text' }, { key: 'testo', label: 'Testo', type: 'body' }] },
-  { name: 'Progetti', singular: 'Progetto', slug: '/progetti', hint: 'Portfolio, casi studio', fields: [{ key: 'copertina', label: 'Copertina', type: 'image' }, { key: 'cliente', label: 'Cliente', type: 'text' }, { key: 'anno', label: 'Anno', type: 'text' }, { key: 'descrizione', label: 'Descrizione', type: 'text' }, { key: 'testo', label: 'Testo', type: 'body' }] },
+  { name: 'Progetti', singular: 'Progetto', slug: '/progetti', hint: 'Portfolio, casi studio', fields: [{ key: 'copertina', label: 'Copertina', type: 'image' }, { key: 'cliente', label: 'Cliente', type: 'text' }, { key: 'anno', label: 'Anno', type: 'text' }, { key: 'descrizione', label: 'Descrizione', type: 'text' }, { key: 'testo', label: 'Testo', type: 'body' }, { key: 'foto', label: 'Foto', type: 'gallery' }] },
   { name: 'Nuova collezione', singular: 'Voce', slug: '/collezione', hint: 'Parti da zero', fields: [{ key: 'immagine', label: 'Immagine', type: 'image' }, { key: 'testo', label: 'Testo', type: 'body' }] },
 ]
+
+/** Vuoto: niente testo, niente foto, nessuna voce. Zero e "no" sono valori. */
+export const vuoto = (v: any): boolean => v === undefined || v === null || v === '' || (Array.isArray(v) ? !v.length : typeof v === 'object' && ('src' in v ? !v.src : 'href' in v ? !v.href || v.href === '#' : false))
+/** I campi ancora vuoti che le altre voci hanno quasi sempre: ciò che manca davvero, non tutto ciò che si può riempire. */
+export function mancano(fields: { key: string; label: string }[], v: Record<string, any>, altre: Record<string, any>[]): string[] {
+  return fields.filter(f => vuoto(v[f.key]) && (altre.length ? altre.filter(x => !vuoto(x[f.key])).length > altre.length / 2 : true)).map(f => f.label)
+}
+/** Le virgole dentro rgb(1, 2, 3) non dividono. */
+export const pezzi = (s: any): string[] => typeof s === 'string' ? s.split(/,(?![^()]*\))/).map(x => x.trim()).filter(Boolean) : []
+/** Ciò che le altre voci hanno già scritto in un campo, dal più usato: si sceglie invece di riscriverlo. */
+export function suggeriti(values: any[], words = false): string[] {
+  const n = new Map<string, number>(); for (const v of values) for (const x of words ? pezzi(v) : typeof v === 'string' ? [v.trim()] : []) if (x && x.length <= 60 && !x.includes('\n')) n.set(x, (n.get(x) ?? 0) + 1)
+  return [...n].sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, 40)
+}
+/** mio-progetto_02.jpg → Mio progetto 02 */
+export const nomeDaFile = (f: string) => { const s = f.replace(/^.*\//, '').replace(/\.\w+$/, '').replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim(); return s ? s[0].toUpperCase() + s.slice(1) : 'Senza nome' }

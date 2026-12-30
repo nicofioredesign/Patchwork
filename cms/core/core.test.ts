@@ -2,7 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { applyOps, collectLinks, countInstances, find, linkState, resolveHref } from './ops.ts'
 import { pageCss } from './css.ts'
-import { listItems, matchItem, PRESETS } from './collections.ts'
+import { boundProps, canFill, itemValue, listItems, mancano, matchItem, nomeDaFile, PRESETS, suggeriti } from './collections.ts'
+import { conFoto as mettiFoto, copertina, elenchi, separa, titolo } from './elenchi.ts'
+import { fondi } from './forma.ts'
 import { jsonLd, ldText, llmsTxt, robotsTxt, sitemapEntries, sitemapUrls, stamp } from './visibility.ts'
 import { localize, rows, wrong } from './i18n.ts'
 import { plan, translate } from './translate.ts'
@@ -617,4 +619,36 @@ test('font per nome, collezione per indirizzo, manutenzione senza pagina, indica
   let d = base(); const p = utilityPage(d, 'closed'); d = applyOps(d, [{ op: 'page.create', page: p }, { op: 'site.update', site: { closed: true } }], schema); assert.equal(d.site.closed, true)
   assert.equal(applyOps(d, [{ op: 'page.delete', id: p.id }], schema).site.closed, undefined)
   const b = applyOps(base(), [{ op: 'site.update', site: { devBadge: true } }], schema); assert.equal(changes(base(), b).length, 0); assert.equal(compose(base(), b, new Set()).site.devBadge, true); assert.match(problem({ ...b, site: { ...b.site, devBadge: 'si' as any } }, schema)!, /Indicatore/)
+})
+test('galleria, elenchi di parole e di colori in una collezione', () => {
+  const fields = [{ key: 'foto', label: 'Foto', type: 'gallery' as const }, { key: 'ruolo', label: 'Ruolo', type: 'text' as const, list: 'words' as const }]
+  const k = { id: 'k', name: 'Lavori', singular: 'Lavoro', slug: '/lavori', fields, items: [] }; let d = applyOps(base(), [{ op: 'collection.create', collection: k, page: templatePage(base(), k) }], schema)
+  d = applyOps(d, [{ op: 'item.create', collection: 'k', item: { id: 'v1', name: 'Uno', slug: '', values: { foto: [{ src: '/a.jpg', alt: 'A' }, { src: '', alt: '' }], ruolo: 'Logo, Web' } } }], schema); assert.equal(problem(d, schema), null)
+  const c = d.collections!.find(x => x.id === 'k')!, r = { collection: c, item: c.items[0] }, n = (bind: any) => ({ id: 'z', type: 'x', props: {}, ...bind })
+  const lista = { type: 'list' as const, label: 'P', fields: { titolo: { type: 'text' as const, label: 'T' }, pics: { type: 'list' as const, label: 'F', fields: { testo: { type: 'image' as const, label: 'I' } } } } }
+  assert.deepEqual(boundProps(d, n({ lists: { p: { collection: 'k', map: { titolo: '$name', pics: 'foto' } } } }) as any, undefined, { p: lista }).p, [{ titolo: 'Uno', pics: [{ testo: { src: '/a.jpg', alt: 'A' } }] }])
+  assert.equal(itemValue(d, r, 'foto', 'textarea'), '![A](/a.jpg)'); assert.ok(canFill(fields[0], 'list') && !canFill(fields[0], 'image') && !canFill(fields[0], 'text'))
+  assert.match(problem({ ...d, collections: [{ ...c, items: [{ ...c.items[0], values: { foto: 'no' } }] }] }, schema)!, /galleria/); assert.match(problem({ ...d, collections: [{ ...c, items: [{ ...c.items[0], values: { foto: [{ src: 'javascript:alert(1)' }] } }] }] }, schema)!, /./)
+  assert.deepEqual(fondi(['a', 'b'], 'rgb(1, 2, 3), #fff'), ['rgb(1, 2, 3)', '#fff']); assert.deepEqual(suggeriti(['Logo, Web', 'Web', ''], true), ['Web', 'Logo'])
+  assert.deepEqual(mancano(fields, { foto: [], ruolo: 'x' }, [{ foto: [{ src: '/a' }] }]), ['Foto']); assert.deepEqual(mancano(fields, {}, [{ ruolo: 'x' }]), ['Ruolo']); assert.equal(nomeDaFile('mio-progetto_02.jpg'), 'Mio progetto 02')
+})
+test('gli elenchi scritti nelle pagine si trovano, i menu no', () => {
+  const L = (fields: any, itemLabel?: string) => ({ type: 'list' as const, label: 'L', itemLabel, fields }), T = { type: 'text' as const, label: 'T' }, I = { type: 'image' as const, label: 'I' }
+  const s = { ...schema, blocks: [...schema.blocks, { type: 'vetrina', label: 'V', group: 'g', fields: { menu: L({ label: T, href: { type: 'link', label: 'H' } }), passi: L({ titolo: T, testo: T }), lavori: L({ titolo: T, foto: L({ testo: I }) }, 'titolo') }, defaults: { lavori: [{ titolo: 'Uno', foto: [{ testo: { src: '/a.jpg' } }] }] } }] } as any
+  const d = base(); d.pages[0].root.children!.push({ id: 'vv', type: 'vetrina', props: {} }); const l = elenchi(d, s); assert.deepEqual(l.filter(e => e.id === 'vv').map(e => e.path), ['lavori', 'passi'])
+  const e = l.find(x => x.path === 'lavori')!; assert.equal(copertina(e.field.fields, e.items[0]), '/a.jpg'); assert.equal(copertina(e.field.fields, {}), ''); assert.equal(titolo(e.field, e.items[0], 0), 'Uno')
+  assert.deepEqual(mettiFoto(e.field.fields, { titolo: 'Due' }, '/b.jpg'), { titolo: 'Due', foto: [{ testo: { src: '/b.jpg', alt: '' } }] })
+})
+test('l\'ultima voce resta se una pagina importata la mostra', () => {
+  const s = { ...schema, blocks: [...schema.blocks, { type: 'casa', label: 'C', group: 'g', intero: true, fields: { l: { type: 'list' as const, label: 'L', fields: { t: { type: 'text' as const, label: 'T' } } } }, defaults: {} }] } as any
+  const d = base(); d.collections = [{ id: 'k', name: 'Lavori', singular: 'Lavoro', slug: '/lavori', fields: [], items: [{ id: 'a1', name: 'A', slug: 'a', values: {} }, { id: 'b1', name: 'B', slug: 'b', values: {}, draft: true }] }]
+  const via = { op: 'item.delete' as const, collection: 'k', id: 'a1' }; assert.equal(applyOps(d, [via], s).collections![0].items.length, 1)
+  d.pages[0].root.children!.push({ id: 'cc', type: 'casa', props: {}, lists: { l: { collection: 'k', map: { t: '$name' } } } }); assert.throws(() => applyOps(d, [via], s), /almeno una/); assert.throws(() => applyOps(d, [{ op: 'item.update', collection: 'k', id: 'a1', draft: true }], s), /almeno una/)
+  assert.equal(applyOps(d, [{ op: 'item.delete', collection: 'k', id: 'b1' }], s).collections![0].items.length, 1)
+})
+test('un testo della pagina modello diventa diverso per ogni voce, senza cambiare ciò che si vede', () => {
+  const s = { ...schema, blocks: [...schema.blocks, { type: 'scheda', label: 'S', group: 'g', fields: { a: { type: 'text' as const, label: 'Testo' }, b: { type: 'textarea' as const, label: 'Testo' } }, defaults: { a: 'About', b: 'Un paragrafo lungo che descrive il lavoro fatto insieme.' } }] } as any
+  const k = { id: 'k', name: 'Lavori', singular: 'Lavoro', slug: '/lavori', fields: [], items: [{ id: 'a1', name: 'A', slug: 'a', values: {} }, { id: 'b1', name: 'B', slug: 'b', values: {} }] }, page = templatePage(base(), k); page.root.children!.push({ id: 'sc', type: 'scheda', props: {} })
+  const d = applyOps(base(), [{ op: 'collection.create', collection: k, page }], s), r = separa(d, s, d.collections![0], find(d, 'sc')!.node, 'b')!, e = applyOps(d, r.ops, s), c = e.collections![0]
+  assert.equal(r.label, 'About'); assert.equal(problem(e, s), null); assert.equal(find(e, 'sc')!.node.bind!.b, 'about'); assert.deepEqual(boundProps(e, find(e, 'sc')!.node, { collection: c, item: c.items[1] }, s.blocks.at(-1).fields), { b: 'Un paragrafo lungo che descrive il lavoro fatto insieme.' }); assert.equal(separa(e, s, c, find(e, 'sc')!.node, 'b'), null)
 })

@@ -2,6 +2,17 @@
 
 La versione installata in un sito è in `cms/versione.json`. Per aggiornarlo: `/patchwork aggiorna` in Claude Code.
 
+## 0.4.0
+
+- **Aggiungere è veloce.** Scrivi il nome e la scheda si apre. Con più foto nasce una voce per foto; un elenco incollato diventa tante voci.
+- **Progetti in ogni sito.** Collezioni mostra anche gli elenchi scritti dentro le pagine, con gli stessi gesti: aggiungi, duplica, trascina, elimina.
+- **Galleria di foto**: un campo con più immagini, da caricare insieme e riordinare. Riempie anche gli elenchi di foto delle sezioni.
+- La scheda dice cosa manca, propone i valori già usati e passa alla voce accanto. Ruoli e parole si aggiungono uno alla volta, i colori si scelgono.
+- **Testi uguali per tutte le voci**: lo studio avvisa quando ne cambi uno, e con un clic ogni voce ha il suo.
+- L'importazione porta anche gallerie e colori delle voci.
+- Non si può più togliere l'ultima voce che una pagina importata si aspetta: la pagina dava errore.
+- Dal telefono la barra in alto non si sovrappone più.
+
 ## 0.3.0
 - L'importazione porta nel CMS anche i siti fatti di componenti dentro altri componenti, con i contenuti nei file di dati o nelle animazioni: la pagina entra intera e nel Navigator è divisa nei suoi pezzi, nell'ordine in cui si vedono.
 - Entrano tutte le pagine. Quelle con indirizzo variabile (`/project/[slug]`) diventano una collezione con la sua pagina modello.

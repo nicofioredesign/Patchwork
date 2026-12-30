@@ -1,10 +1,11 @@
+import { elenchi } from '../core/elenchi.ts'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Bot, ChartNoAxesColumn, Contact, ALargeSmall, Blocks, SquareSplitHorizontal, Languages as LanguagesIcon, Database, Moon, Sun, UsersRound, ArrowLeft, Lock, LockOpen, Component as ComponentIcon, FileText, Images, FolderOpen, History as HistoryIcon, Link2, ListTree, Monitor, Palette as PaletteIcon, Play, Plus, Puzzle, Redo2, Search, Settings, SlidersHorizontal, Smartphone, Square, Tablet, ShieldCheck, Tv, Undo2, Ruler, type LucideIcon } from 'lucide-react'
 import { BREAKPOINTS } from '../core/types.ts'
 import { find } from '../core/ops.ts'
 import { openSettings, until } from './common.ts'
 import { fontLink, fontsCss } from '../core/fonts.ts'
-import { MODULES, shown } from '../core/modules.ts'
+import { MODULES, allowed, shown } from '../core/modules.ts'
 import { Boundary } from '../runtime/boundary.tsx'
 import { CompareBar } from './compare.tsx'
 import { CanvasSettings, VisionFilter } from './canvas-settings.tsx'
@@ -52,7 +53,7 @@ export function App() {
   if (door || !s.doc) return <main className="door">{door}</main>
   // i font del sito servono anche qui, per le anteprime nei pannelli
   const fonts = fontsCss(s.doc)
-  const play = s.mode === 'play' || !!s.compare || !!s.heat, rail = RAIL.filter(r => s.role === 'view' ? r?.[0] === 'pages' : (!s.lock || (r && SAFE.includes(r[0]))) && (!r || shown(s.doc!, r[0])) && !(r?.[0] === 'stats' && (s.guest || !studio.api.stats))).filter((r, i, l) => r || (i > 0 && l[i - 1] && l.slice(i).some(Boolean)))
+  const play = s.mode === 'play' || !!s.compare || !!s.heat, rail = RAIL.filter(r => s.role === 'view' ? r?.[0] === 'pages' : (!s.lock || (r && SAFE.includes(r[0]))) && (!r || shown(s.doc!, r[0]) || (r[0] === 'collections' && allowed(s.doc!, 'collections') && elenchi(s.doc!, s.schema).length > 0)) && !(r?.[0] === 'stats' && (s.guest || !studio.api.stats))).filter((r, i, l) => r || (i > 0 && l[i - 1] && l.slice(i).some(Boolean)))
   return <div className="app" data-play={play || undefined} data-cmp={s.compare || s.heat ? '' : undefined} data-bar={s.canvas.bar}>
     <style>{fonts}</style>{(s.doc.fonts ?? []).filter(f => !f.faces?.length).map(f => <link key={f.id} rel="stylesheet" href={fontLink(f)} />)}
     <Top />
