@@ -5,7 +5,7 @@ import type { Report } from '../core/stats.ts'
 import type { Result } from '../core/translate.ts'
 import type { Scritti, Vista } from '../core/images.ts'
 
-export interface Me { id: string; email: string; name: string; role: Persona; publish: boolean; testi: boolean; owner: boolean; twoFactor: boolean; lastLogin?: string }
+export interface Me { id: string; email: string; name: string; role: Persona; publish: boolean; testi: boolean; owner: boolean; twoFactor: boolean; lastLogin?: string; /** assistenti AI collegati */ apps?: { id: string; name: string; to: string; at: number; last: number }[] }
 export interface GuestLink { id: string; name: string; role: Persona; publish: boolean; testi?: boolean; exp: number; once: boolean; by: string; at: string; uses: number; lastUse?: string }
 /** Un'altra finestra aperta sullo stesso sito. me = sei tu, da un'altra scheda. */
 export interface Peer { tab: string; name: string; at: number; view: string; sel: string; inner: string; path: string; writing: boolean; me?: boolean }
@@ -53,6 +53,8 @@ export interface Adapter {
   users?(): Promise<Me[]>
   links?(): Promise<GuestLink[]>
   enter?(code: string): Promise<unknown>
+  /** senza ok dice chi chiede di collegarsi, con ok dà l'indirizzo a cui tornare */
+  consenso?(req: string, ok?: boolean): Promise<unknown>
   /** solo demo: guarda lo studio come lo vedrebbe chi apre il link */
   asGuest?(id: string | null): void
   log?(): Promise<{ at: string; who: string; what: string }[]>
@@ -89,7 +91,7 @@ export function httpAdapter(base = '/api/cms'): Adapter {
     publish: (o = {}) => call('publish', o), online: () => call('online'), mine: on => call('mine', { on }), stats: (days, dev) => call(`stats?days=${days}&device=${dev}`), statsMap: (days, dev, page) => call(`stats-map?days=${days}&device=${dev}&page=${encodeURIComponent(page)}`), plans: () => call('plans'), unplan: id => call('unplan', { id }), backupDone: () => call('backup-done', {}),
     forgot: email => call('login-forgot', { email }), reset: (code, password) => call('login-reset', { code, password }), restore: id => call('restore', { id }),
     login: (email, password) => call('login', { email, password }), code: (ticket, code) => call('login-code', { ticket, code }),
-    account: (action, data) => call('account', { action, ...data }), users: () => call('users'), links: () => call('links'), enter: code => call('login-link', { code }), log: () => call('log'), logout: () => call('logout', {}),
+    account: (action, data) => call('account', { action, ...data }), users: () => call('users'), links: () => call('links'), enter: code => call('login-link', { code }), consenso: (req, ok) => call('oauth/consenso', { req, ok }), log: () => call('log'), logout: () => call('logout', {}),
     async upload(f, onProgress) {
       const big = /\.(webm|mp4|pdf|gif|jpe?g|png|webp|avif)$/i.test(f.name), type: Asset['type'] = /\.(webm|mp4)$/i.test(f.name) ? 'video' : /\.pdf$/i.test(f.name) ? 'file' : 'image'
       // un hosting può rifiutare le richieste grandi: oltre i 4 MB si va diretti nello storage, o a pezzi

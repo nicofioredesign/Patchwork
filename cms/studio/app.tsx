@@ -22,6 +22,7 @@ import { Percorso } from './percorso.tsx'
 import { ACCANTO, apre, disegna, peerColor, scrive, UNITI, unione, studio, useStudio, type S, type Panel } from './state.ts'
 
 const HeatBar = lazy(() => import('./stats.tsx').then(m => ({ default: m.HeatBar })))
+import { Collega } from './assistenti.tsx'
 const Publish = lazy(() => import('./publish.tsx').then(m => ({ default: m.Publish })))
 const RAIL: ([Panel, LucideIcon] | null)[] = [['stats', LayoutDashboard], null, ['add', Plus], ['pages', FileText], ['collections', Database], ['tree', ListTree], ['components', ComponentIcon], null, ['palette', PaletteIcon], ['files', FolderOpen], ['images', Images], null, ['contacts', Contact], ['seo', Search], ['languages', LanguagesIcon], ['check', ShieldCheck], null, ['assistant', Bot], ['plugins', Puzzle]]
 /** Riaprendo un'icona con più schede si torna a quella di prima. */
@@ -31,6 +32,7 @@ const BOTTOM: [Panel, LucideIcon][] = [['history', HistoryIcon], ['access', User
 
 export function App() {
   const s = useStudio(), [invite, setInvite] = useState(() => location.hash.match(/^#invito=([\w-]+)$/)?.[1] ?? ''), [mail, setMail] = useState<string | null>(null), [reset, setReset] = useState(() => location.hash.match(/^#nuova-password=([\w-]+\.[\w-]+)$/)?.[1] ?? '')
+  const [collega, setCollega] = useState(() => location.hash.match(/^#collega=([\w.-]+)$/)?.[1] ?? '')
   useEffect(() => {
     if (innerWidth < 1100) studio.set({ inspector: false, panel: null, device: innerWidth < 700 ? 'mobile' : 'base' })
     studio.load()
@@ -51,7 +53,7 @@ export function App() {
     : reset && studio.api.reset ? <NewPassword code={reset} done={m => { setMail(m ?? ''); setReset('') }} />
     : /* con una password appena scelta si entra con quella, anche se nel browser è aperto un link temporaneo */ s.login || mail !== null ? <Login mail={mail ?? ''} fresco={mail !== null} />
     : s.fatal ? <div className="gate"><h1>Lo studio non si apre</h1><p>{s.fatal}</p><button className="btn pri" onClick={() => studio.load()}>Riprova</button></div>
-    : !s.doc ? <div className="gate"><p>Apro il sito…</p></div> : null
+    : !s.doc ? <div className="gate"><p>Apro il sito…</p></div> : collega && studio.api.consenso ? <Collega req={collega} done={() => setCollega('')} /> : null
   if (door || !s.doc) return <main className="door">{door}</main>
   // i font del sito servono anche qui, per le anteprime nei pannelli
   const fonts = fontsCss(s.doc)

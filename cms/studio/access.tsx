@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { Activity, ChevronRight, Copy, Eye, KeyRound, Link2, LogOut, Palette, PenLine, Plus, Search, ShieldCheck, Trash2, UserRound, Users, type LucideIcon } from 'lucide-react'
+import { Activity, Bot, ChevronRight, Copy, Eye, KeyRound, Link2, LogOut, Palette, PenLine, Plus, Search, ShieldCheck, Trash2, UserRound, Users, type LucideIcon } from 'lucide-react'
 import { renderSVG } from 'uqr'
 import { PERSONE, type Persona } from '../core/guard.ts'
 import type { GuestLink, Me } from './adapter.ts'
 import { Check, Row, Txt } from './fields.tsx'
 import { copy, until } from './common.ts'
+import { Assistenti } from './assistenti.tsx'
 import { Destra } from './destra.tsx'
 import { studio, useStudio } from './state.ts'
 
-type Tab = 'people' | 'links' | 'me' | 'log'
-const TABS: [Tab, string, LucideIcon, boolean][] = [['people', 'Persone', Users, true], ['links', 'Link temporanei', Link2, true], ['me', 'Il mio accesso', ShieldCheck, false], ['log', 'Attività', Activity, true]]
+type Tab = 'people' | 'links' | 'me' | 'ai' | 'log'
+const TABS: [Tab, string, LucideIcon, boolean][] = [['people', 'Persone', Users, true], ['links', 'Link temporanei', Link2, true], ['me', 'Il mio accesso', ShieldCheck, false], ['ai', 'Assistenti AI', Bot, false], ['log', 'Attività', Activity, true]]
 const ROLES: Record<Persona, [string, string, LucideIcon]> = {
   full: ['Admin', 'Tutto: anche persone, dominio e codici di tracciamento', ShieldCheck], design: ['Design', 'Aspetto, pagine, componenti e contenuti', Palette], content: ['Contenuti', 'Testi, voci, immagini e contatti', PenLine],
   seo: ['SEO', 'Titoli, indirizzi, testi alternativi, Google e AI, statistiche', Search], view: ['Sola visione', 'Guarda la bozza, non cambia nulla', Eye] }
@@ -20,7 +21,7 @@ const when = (t: string | number) => new Date(t).toLocaleString('it-IT', { dateS
 
 export function Access() {
   const { role, scelta, sel } = useStudio(), tabs = TABS.filter(t => role === 'full' || !t[3]), tab = tabs.find(t => t[0] === scelta)?.[0] ?? tabs[0][0], [chi, setChi] = useState<Chi>(null)
-  const P = { links: Links, me: Account, log: Log }[tab as 'links'], qui = tab === 'people' ? chi : null
+  const P = { links: Links, me: Account, ai: Assistenti, log: Log }[tab as 'links'], qui = tab === 'people' ? chi : null
   return <section className="settings coll" aria-label="Account e accessi"><nav><h2>Account e accessi</h2>{tabs.map(([t, l, I]) => <button key={t} aria-current={(t === tab && !sel) || undefined} onClick={() => { setChi(null); studio.scegli(t) }}><I size={15} /><span>{l}</span></button>)}</nav><Destra id={tab} titolo={qui?.name ?? tabs.find(t => t[0] === tab)![1]} indietro={qui ? ['Persone', () => setChi(null)] : undefined}>
     {studio.api.demo && <div className="sec"><p className="help">Dati di esempio: nella demo puoi provare tutto, ma nessuno riceve davvero un accesso.</p></div>}{tab === 'people' ? <People chi={chi} vai={setChi} /> : <P />}</Destra></section>
 }

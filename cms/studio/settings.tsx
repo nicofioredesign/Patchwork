@@ -5,6 +5,7 @@ import { MODULES, shown } from '../core/modules.ts'
 import { copy, PLACE, STORE, type SettingsTab as Tab } from './common.ts'
 import { TrackSettings } from './track.tsx'
 import { Backup } from './backup.tsx'
+import { Assistenti } from './assistenti.tsx'
 import { Tecnologie } from './tecnologie.tsx'
 import { Destra } from './destra.tsx'
 import { studio, useStudio } from './state.ts'
@@ -68,10 +69,12 @@ function Hosting() {
 }
 
 function Ai() {
-  const cfg = JSON.stringify({ mcpServers: { cms: { command: 'node', args: ['cms/mcp/server.mjs'], env: { CMS_URL: studio.api.demo ? 'http://localhost:3000' : location.origin, CMS_TOKEN: '${CMS_TOKEN}' } } } }, null, 2)
-  return <><div className="sec form"><h3>Collega l'AI</h3><p className="help">Il progetto contiene già <code>.mcp.json</code>: aprendo Claude Code nella cartella del sito, il server si collega da solo.</p><pre>{cfg}</pre><button className="btn" onClick={() => copy(cfg)}><Copy size={13} />Copia</button></div>
-    <div className="sec form"><h3>Prova a chiedere</h3>{['Crea la pagina Spedizioni e sistema il link rotto nel piè di pagina.', 'Scrivi titoli e descrizioni SEO per tutte le pagine.', 'Traduci tutto il sito in inglese.', 'Fai entrare i prodotti uno dopo l’altro.', 'Controlla il sito e correggi gli errori.'].map(t => <button className="use" key={t} onClick={() => copy(t)}>{t}</button>)}</div>
-    <div className="sec form"><h3>Limiti</h3><p className="help">L'AI lavora in bozza. Non inserisce codice HTML, non ripristina versioni, non gestisce utenti e non pubblica, a meno che tu non imposti <code>CMS_AI_PUBLISH=1</code>. Quello che fa compare qui entro pochi secondi e lo puoi annullare.</p></div></>
+  const { ai } = useStudio()
+  return <><Assistenti />
+    <div className="sec form"><h3>Dal computer del progetto</h3><p className="help">Il progetto contiene già <code>.mcp.json</code>: aprendo Claude Code nella cartella del sito si collega da solo, e può anche caricare file.</p></div>
+    <div className="sec form"><h3>Modello dello studio</h3><p>{ai ? `Traduzioni, testi alternativi e assistente usano ${ai}.` : 'Traduzioni, testi alternativi e assistente dentro lo studio sono spenti: serve una chiave.'}</p><p className="help">Con <code>CMS_AI_KEY</code> si usa Claude. Per OpenAI, Gemini, Mistral o un modello tuo aggiungi <code>CMS_AI_URL</code>, l&apos;indirizzo compatibile con /chat/completions, e <code>CMS_AI_MODEL</code>.</p></div>
+    <div className="sec form"><h3>Prova a chiedere</h3>{['Crea la pagina Spedizioni e sistema il link rotto nel piè di pagina.', 'Scrivi titoli e descrizioni SEO per tutte le pagine.', 'Traduci tutto il sito in inglese.', 'Controlla il sito e correggi gli errori.'].map(t => <button className="use" key={t} onClick={() => copy(t)}>{t}</button>)}</div>
+    <div className="sec form"><h3>Limiti</h3><p className="help">Un assistente collegato lavora in bozza, con i permessi di chi l&apos;ha collegato. Non inserisce codice HTML, non ripristina versioni, non gestisce utenti e non pubblica, a meno che tu non imposti <code>CMS_AI_PUBLISH=1</code>. Quello che fa compare qui entro pochi secondi e lo puoi annullare.</p></div></>
 }
 const KEYS = [['⌘Z / ⇧⌘Z', 'Annulla e ripeti'], ['⌘C / ⌘V / ⌘D', 'Copia, incolla, duplica elemento'], ['Alt ↑ / Alt ↓', 'Sposta prima o dopo'], ['⇧Alt ↓', 'Aggiungi sotto un elemento uguale'], ['Canc', 'Elimina elemento'], ['Esc', 'Seleziona il contenitore'], ['⌘P', 'Anteprima'], ['⇧ clic', 'Seleziona un testo senza scriverci'], ['⌘B / ⌘I / ⌘U', 'Grassetto, corsivo, sottolineato'], ['⌘K', 'Link sul testo selezionato'], ['Invio / ⇧Invio', 'Conferma il testo, vai a capo'], ['↑ ↓ nei numeri', 'Più o meno 1, con ⇧ di 10']]
 const Keys = () => <div className="sec form">{KEYS.map(([k, l]) => <div className="kb" key={k}><span>{l}</span><kbd>{k}</kbd></div>)}</div>

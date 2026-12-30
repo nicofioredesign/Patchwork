@@ -11,15 +11,15 @@ const prod = () => process.env.NODE_ENV === 'production'
 // __Host-: il browser accetta il cookie solo in HTTPS, solo da questo host e non lo passa agli altri sottodomini
 const COOKIE = () => prod() ? '__Host-cms' : 'cms', DEVICE = () => `${COOKIE()}-d`, IDLE = 24 * 36e5, MAX = 14 * 864e5
 export class AuthError extends Error { constructor(m: string, public status = 401) { super(m) } }
-export interface Who { role: Role; id: string; name: string; email: string; /** ospite entrato con un link */ guest?: { exp: number }; publish?: boolean; testi?: boolean; sid?: string }
+export interface Who { role: Role; id: string; name: string; email: string; /** ospite entrato con un link */ guest?: { exp: number }; publish?: boolean; testi?: boolean; sid?: string; /** AI collegata da una persona: non può fare più di lei */ per?: { role: Persona; publish?: boolean; testi?: boolean } }
 const LOCAL: Who = { role: 'full', id: 'local', name: 'In locale', email: '' }
 
 const env = () => ({ email: (process.env.CMS_OWNER_EMAIL || '').trim().toLowerCase(), pw: process.env.CMS_PASSWORD || '' })
-const local = (host: string) => /^(localhost|127\.0\.0\.1|\[::1\]|[\w-]+\.localhost)(:\d+)?$/.test(host)
+export const local = (host: string) => /^(localhost|127\.0\.0\.1|\[::1\]|[\w-]+\.localhost)(:\d+)?$/.test(host)
 /** Senza password lo studio è aperto solo in sviluppo e solo da questo computer. */
 export const isOpen = (host: string) => !prod() && !env().pw && local(host)
 /** Il server di sviluppo risponde anche alla rete locale, e l'intestazione Host si può scrivere a mano: conta da dove arriva davvero la connessione. */
-const here = async () => ((await headers()).get('x-forwarded-for') ?? '').split(',').every(x => /^(::1|(::ffff:)?127\.\d+\.\d+\.\d+)?$/.test(x.trim()))
+export const here = async () => ((await headers()).get('x-forwarded-for') ?? '').split(',').every(x => /^(::1|(::ffff:)?127\.\d+\.\d+\.\d+)?$/.test(x.trim()))
 export const setupProblem = () => accessOn() ? (env().email ? null : 'Imposta CMS_OWNER_EMAIL nelle variabili del progetto.') : !env().email || !env().pw ? 'Imposta CMS_OWNER_EMAIL e CMS_PASSWORD nelle variabili del progetto.' : prod() && passwordProblem(env().pw) ? `CMS_PASSWORD: ${passwordProblem(env().pw)}` : !secretReady() ? 'Imposta CMS_SECRET, lunga almeno 32 caratteri.' : null
 /** Con CMS_HOST lo studio esiste solo lì: sul dominio pubblico risponde "non trovato". */
 const is = (host: string, want?: string) => !!want && host.toLowerCase() === want.toLowerCase()
@@ -31,7 +31,7 @@ export const linksReady = () => accessOn() && !process.env.CMS_GUEST_HOST ? 'acc
 const byEmail = async (email: string) => (await getStore().users()).find(u => u.email === email)
 /** Il titolare è chi sta in CMS_OWNER_EMAIL adesso: se consegni il sito a un'altra persona, chi c'era prima diventa un utente come gli altri. */
 const isOwner = (u: User) => u.email === env().email
-export const publicUser = (u: User) => ({ id: u.id, email: u.email, name: u.name, role: u.role, publish: u.role !== 'view' && u.publish !== false, testi: u.role === 'seo' && !!u.testi, owner: isOwner(u), twoFactor: !!u.totp, lastLogin: u.lastLogin })
+export const publicUser = (u: User) => ({ id: u.id, email: u.email, name: u.name, role: u.role, publish: u.role !== 'view' && u.publish !== false, testi: u.role === 'seo' && !!u.testi, owner: isOwner(u), twoFactor: !!u.totp, lastLogin: u.lastLogin, apps: (u.apps ?? []).filter(a => a.sv === u.sv).map(({ id, name, to, at, last }) => ({ id, name, to, at, last })) })
 
 const jar = (maxAge: number) => ({ httpOnly: true, sameSite: 'strict' as const, secure: prod(), path: '/', maxAge })
 async function start(u: { id: string; sv: number }, iat = Date.now(), until = Infinity, sid = token(9)) {
@@ -228,6 +228,7 @@ async function dropPlans(id: string) { for (const p of await getStore().plans(tr
 export async function account(u: User | undefined, action: string, b: any, host = ''): Promise<unknown> {
   const s = getStore()
   if (!u) throw new AuthError('In locale, senza password, non ci sono utenti da gestire.', 400)
+  if (action === 'app-remove') { const a = u.apps?.find(x => x.id === b.id); await revise(u, cur => ({ apps: cur.apps?.filter(x => x.id !== b.id) })); if (a) await s.log({ who: u.email, what: `Scollegato ${a.name}` }); return { ok: true } }
   if (accessOn() && !/^(user|link)-/.test(action)) throw new AuthError('Password e verifica in due passaggi si gestiscono in Cloudflare Access.', 400)
   if (accessOn() && ['user-reset', 'user-sessions'].includes(action)) throw new AuthError('Password e dispositivi si gestiscono in Cloudflare Access.', 400)
   if (action === 'password') {

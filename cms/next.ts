@@ -25,12 +25,14 @@ export function withCms(config: NextConfig = {}): NextConfig {
     ...(host?.includes('.localhost') ? { allowedDevOrigins: [...(config.allowedDevOrigins ?? []), host.split(':')[0]] } : {}),
     async rewrites() {
       const r = await config.rewrites?.() ?? [], a = Array.isArray(r) ? { beforeFiles: [], afterFiles: r, fallback: [] } : { beforeFiles: r.beforeFiles ?? [], afterFiles: r.afterFiles ?? [], fallback: r.fallback ?? [] }
-      return on ? { ...a, beforeFiles: [{ source: '/', has: on, destination: '/studio' }, ...a.beforeFiles] } : a
+      // come ChatGPT, Claude e gli altri assistenti scoprono da dove si entra
+      const ai = ['protected-resource', 'authorization-server'].map(x => ({ source: `/.well-known/oauth-${x}/:p*`, ...(on ? { has: on } : {}), destination: `/api/cms/oauth/${x === 'protected-resource' ? 'risorsa' : 'server'}` }))
+      return { ...a, beforeFiles: [...ai, ...(on ? [{ source: '/', has: on, destination: '/studio' }] : []), ...a.beforeFiles] }
     },
     async redirects() {
       const r = await config.redirects?.() ?? []
       // sul sottodominio esiste solo lo studio: le pagine del sito restano sul dominio pubblico
-      return on ? [{ source: '/:path((?!studio|cms-preview|cms-studio|api/cms|uploads|_next|__next|favicon).+)', has: on, destination: '/', permanent: false }, ...r] : r
+      return on ? [{ source: '/:path((?!\\.well-known/oauth-|studio|cms-preview|cms-studio|api/cms|uploads|_next|__next|favicon).+)', has: on, destination: '/', permanent: false }, ...r] : r
     },
     async headers() {
       const common = [{ key: 'X-Content-Type-Options', value: 'nosniff' }, { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' }, { key: 'X-Frame-Options', value: 'SAMEORIGIN' }, { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' }]

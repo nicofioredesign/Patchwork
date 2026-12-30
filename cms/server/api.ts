@@ -5,10 +5,12 @@ import { applyOps, CmsError, uid, type Op } from '../core/ops.ts'
 import { problem } from '../core/check.ts'
 import { guard, unsafeSvg, type Role } from '../core/guard.ts'
 import { account, AuthError, enterLink, guestHost, forgot, hostAllowed, isOpen, linksReady, login, logout, mine, publicLink, publicUser, resetPassword, sameOrigin, second, setupProblem, whoIs, type Who } from './auth.ts'
+import { chiMcp, consenso, manca, oauth } from './oauth.ts'
+import { rispondi, strumenti } from '../core/mcp.ts'
 import { accessOn } from './access.ts'
 import { hosting, rete } from './hosting.ts'
 import { mailer } from './mail.ts'
-import { extras, getStore, storage } from './store.ts'
+import { extras, getStore, storage, type User } from './store.ts'
 import { collect, stats, statsMap } from './stats.ts'
 import { report } from '../core/report.ts'
 import { aiModel, aiReady, ask, assist, look as guarda, okMessages } from './ai.ts'
@@ -75,12 +77,12 @@ const lang = (doc: CmsDoc, v: unknown) => doc.site.locales?.find(l => l.code ===
 let queue: Promise<unknown> = Promise.resolve()
 let last = { rev: 0, source: '' }
 /** Una modifica alla volta in questo processo; tra processi diversi vale il controllo di revisione dello store. */
-function mutate(cms: Cms, ops: Op[], { role, testi }: Pick<Who, 'role' | 'testi'>, baseRev?: number): Promise<CmsDoc> {
+function mutate(cms: Cms, ops: Op[], { role, testi, per }: Pick<Who, 'role' | 'testi' | 'per'>, baseRev?: number): Promise<CmsDoc> {
   const run = async () => {
     for (let i = 0; i < 5; i++) {
       const cur = await getStore().draft()
       if (ops.some(o => o.op === 'doc.replace') && baseRev !== cur.rev) throw new CmsError('CONFLICT')
-      const next = applyOps(cur, ops, cms.schema), no = guard(cur, next, role, testi) ?? problem(next, cms.schema)
+      const next = applyOps(cur, ops, cms.schema), no = guard(cur, next, role, testi) ?? (per ? guard(cur, next, per.role, per.testi) : null) ?? problem(next, cms.schema)
       if (no) throw new CmsError(no)
       next.rev = cur.rev + 1
       if (await getStore().save(next, cur.rev)) { last = { rev: next.rev, source: role === 'ai' ? 'mcp' : 'editor' }; return next }
@@ -118,14 +120,36 @@ const settle = (cms: Cms, now = false) => {
 /** Ciò che pubblichi a mano adesso non deve tornare indietro quando scatta una pubblicazione programmata prima. */
 async function trim(done: Set<string> | null) { const s = getStore(); for (const p of await s.plans(true)) { const pick = done ? p.pick.filter(x => !done.has(x)) : []; if (pick.length === p.pick.length) continue; if (pick.length) await s.putPlan({ ...p, pick, names: p.names.filter((_, i) => pick.includes(p.pick[i])) }); else await s.dropPlan(p.id) } }
 
+/** Un errore diventa una risposta che si capisce, senza dettagli del server. */
+async function sicuro(f: () => Promise<Response>): Promise<Response> {
+  try { return await f() } catch (e: any) {
+      if (e instanceof AuthError) return json({ error: e.message }, e.status)
+      if (e instanceof CmsError) return e.message === 'CONFLICT' ? json({ error: 'Il sito è cambiato nel frattempo.' }, 409) : json({ error: e.message }, 422)
+      if (e?.code === 'EROFS' || e?.code === 'EACCES') return json({ error: `Su ${{ vercel: 'Vercel', netlify: 'Netlify' }[hosting() as string] ?? 'questo hosting'} i file sono in sola lettura: per modificare online collega Supabase, oppure pubblica su Cloudflare.` }, 500)
+      console.error('[cms]', e)
+      return json({ error: 'Errore del server. Il dettaglio è nel log.' }, 500)
+  }
+}
+
 export function createCmsApi(cms: Cms) {
-  async function handle(req: Request, { params }: { params: Promise<{ path: string[] }> }) {
+  /** L'indirizzo per ChatGPT, Claude e gli altri: ogni strumento passa dalle stesse regole dello studio. */
+  async function mcp(req: Request, host: string) {
+    if (req.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } })
+    const who = await chiMcp(req, host); if (!who) return accessOn() ? json({ error: 'Accesso negato: serve CMS_TOKEN.' }, 401) : manca(host)
+    const api = async (path: string, b?: unknown) => { const r = await sicuro(() => azione(new Request(`http://studio/api/cms/${path}`, b === undefined ? {} : { method: 'POST', body: JSON.stringify(b) }), path.split('?')[0], host, who)), d: any = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error ?? `Errore ${r.status}`); return d }
+    let m: unknown; try { m = JSON.parse(new TextDecoder().decode(await body(req, LARGE))) } catch (e) { if (e instanceof AuthError) throw e; return json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'JSON non valido.' } }, 400) }
+    const t = strumenti(api, who.per?.role === 'view'), l = (Array.isArray(m) ? m : [m]).slice(0, 20), out: object[] = []
+    for (const x of l) { const a = await rispondi(x, t); if (a) out.push(a) }
+    return out.length ? json(Array.isArray(m) ? out : out[0]) : new Response(null, { status: 202 })
+  }
+  const handle = (req: Request, { params }: { params: Promise<{ path: string[] }> }) => sicuro(async () => {
     const path = (await params).path.join('/'), key = `${req.method} ${path}`
-    try {
       const host = req.headers.get('host') ?? ''
       // arriva dal sito pubblico, che può stare su un dominio diverso dallo studio: ha i suoi controlli
       if (key === 'POST stats') return await collect(req, host, body)
       if (!hostAllowed(host)) return json({ error: 'Non trovato.' }, 404)
+      if (path === 'mcp') return await mcp(req, host)
+      const o = await oauth(key, req, host, async () => new TextDecoder().decode(await body(req, SMALL))); if (o) return o
       if (accessOn() && path.startsWith('login') && path !== 'login-link') return json({ error: 'Qui si entra con Cloudflare Access.' }, 403)
       if (['POST login', 'POST login-code', 'POST login-link', 'POST login-forgot', 'POST login-reset'].includes(key)) {
         if (!sameOrigin(req, host)) return json({ error: 'Richiesta non valida.' }, 403)
@@ -140,14 +164,18 @@ export function createCmsApi(cms: Cms) {
       const who = await whoIs(req)
       if (!who && guestHost(host)) return json({ error: 'Qui si entra solo con un link temporaneo valido. Se il tuo è scaduto, chiedine uno nuovo.' }, 403)
       if (!who) return accessOn() && !setupProblem() ? json({ error: 'Il tuo indirizzo non è tra gli utenti di questo studio. Chiedi al titolare di aggiungerti in Account e accessi.' }, 403) : json({ error: setupProblem() && !isOpen(host) ? setupProblem() : 'Accesso richiesto.' }, 401)
-      const role: Role = who.role, publish = role === 'full' || (['design', 'content', 'seo'].includes(role) && who.publish !== false) || (role === 'ai' && process.env.CMS_AI_PUBLISH === '1')
-      if (role === 'view' && req.method !== 'GET' && !['logout', 'account', 'here'].includes(path)) return json({ error: 'Hai un accesso in sola visione.' }, 403)
+      return azione(req, path, host, who)
+  })
+  async function azione(req: Request, path: string, host: string, who: Who & { user?: User }): Promise<Response> {
+      const key = `${req.method} ${path}`
+      const role: Role = who.role, publish = role === 'full' || (['design', 'content', 'seo'].includes(role) && who.publish !== false) || (role === 'ai' && process.env.CMS_AI_PUBLISH === '1' && (!who.per || (who.per.role !== 'view' && who.per.publish !== false)))
+      if ((who.per?.role ?? role) === 'view' && req.method !== 'GET' && !['logout', 'account', 'here', 'oauth/consenso', 'i18n-list'].includes(path)) return json({ error: 'Hai un accesso in sola visione.' }, 403)
       const store = getStore()
       if (['GET doc', 'GET rev', 'POST here', 'GET plans', 'POST publish'].includes(key)) await settle(cms, key === 'POST publish')
       switch (key) {
         case 'GET stats': {
           if (who.guest) return json({ error: 'Con un link temporaneo le statistiche non si vedono.' }, 403)
-          return json(await stats(new URL(req.url).searchParams, role === 'ai' ? role : role === 'full' || role === 'seo' ? 'full' : 'brief', cms.schema))
+          return json(await stats(new URL(req.url).searchParams, role === 'ai' && (!who.per || ['full', 'seo'].includes(who.per.role)) ? 'ai' : role === 'full' || role === 'seo' ? 'full' : 'brief', cms.schema))
         }
         case 'GET stats-map': if ((role !== 'full' && role !== 'seo') || who.guest) return json({ error: 'Non consentito.' }, 403); return json(await statsMap(new URL(req.url).searchParams))
         case 'POST mine': if (role === 'ai') return json({ error: 'Non consentito.' }, 403); return json({ mine: await mine((await read(req)).on !== false) })
@@ -162,6 +190,7 @@ export function createCmsApi(cms: Cms) {
           const all = await store.here({ tab, who: who.id, name: who.name, at: now, view: t(b.view), sel: t(b.sel), inner: t(b.inner), path: t(b.path, 200), writing: !!b.writing }, now - 15_000), rev = await store.rev()
           return json({ rev, source: last.rev === rev ? last.source : '', others: all.filter(p => p.tab !== tab || p.who !== who.id).map(({ who: w, ...p }) => ({ ...p, me: w === who.id })) })
         }
+        case 'POST oauth/consenso': return json(await consenso(who, await read(req, SMALL), host))
         case 'GET users': if (role !== 'full') return json({ error: 'Non consentito.' }, 403); return json((await store.users()).map(publicUser))
         case 'GET links': if (role !== 'full') return json({ error: 'Non consentito.' }, 403); return json((await store.links()).sort((a, b) => b.at.localeCompare(a.at)).map(publicLink))
         case 'GET log': if (role !== 'full') return json({ error: 'Non consentito.' }, 403); return json(await store.logs())
@@ -292,13 +321,6 @@ export function createCmsApi(cms: Cms) {
         }
       }
       return json({ error: 'Non trovato.' }, 404)
-    } catch (e: any) {
-      if (e instanceof AuthError) return json({ error: e.message }, e.status)
-      if (e instanceof CmsError) return e.message === 'CONFLICT' ? json({ error: 'Il sito è cambiato nel frattempo.' }, 409) : json({ error: e.message }, 422)
-      if (e?.code === 'EROFS' || e?.code === 'EACCES') return json({ error: `Su ${{ vercel: 'Vercel', netlify: 'Netlify' }[hosting() as string] ?? 'questo hosting'} i file sono in sola lettura: per modificare online collega Supabase, oppure pubblica su Cloudflare.` }, 500)
-      console.error('[cms]', e)
-      return json({ error: 'Errore del server. Il dettaglio è nel log.' }, 500)
-    }
   }
   return { GET: handle, POST: handle }
 }
