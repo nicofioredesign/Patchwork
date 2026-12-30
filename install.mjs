@@ -112,7 +112,7 @@ if (stack.tailwind >= 4 && F.css) {
   if (!ok) todo.push(`Nella configurazione di Tailwind aggiungi a content: ${want.join(', ')}`)
 }
 if (stack.strict) for (const f of await all(engine)) if (/\.tsx?$/.test(f)) { const t = await readFile(join(engine, f), 'utf8'); if (!t.startsWith('// @ts-nocheck')) await writeFile(join(engine, f), `// @ts-nocheck\n${t}`) }
-await writeFile(join(engine, 'stack.json'), JSON.stringify({ list: stack.list, notes: stack.notes }, null, 1) + '\n')
+await writeFile(join(engine, 'stack.json'), JSON.stringify({ list: stack.list, servizi: stack.servizi, notes: stack.notes }, null, 1) + '\n')
 
 // si adatta all'hosting: se il sito va su Cloudflare, prepara anche database e file
 let wrangler = process.argv.includes('--cloudflare')

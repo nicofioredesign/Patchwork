@@ -16,7 +16,7 @@ export interface Version { id: string; at: string; rev: number }
 export interface Adapter {
   demo?: boolean
   previewUrl: string
-  load(): Promise<{ doc: CmsDoc; publishedRev: number; role: Role; /** ruolo SEO: può cambiare anche i testi */ testi?: boolean; me?: Me | null; host?: string | null; hosting?: string; stack?: import('./state.ts').Stack | null; storage?: string; access?: boolean; canPublish?: boolean; guest?: { name: string; exp: number } | null; links?: string | null; /** le visite di questo browser non si contano */ mine?: boolean; /** modello che traduce, vuoto se non c'è */ ai?: string }>
+  load(): Promise<{ doc: CmsDoc; publishedRev: number; role: Role; /** ruolo SEO: può cambiare anche i testi */ testi?: boolean; me?: Me | null; host?: string | null; hosting?: string; stack?: import('./state.ts').Stack | null; tecnica?: import('./state.ts').Tecnica | null; storage?: string; access?: boolean; canPublish?: boolean; guest?: { name: string; exp: number } | null; links?: string | null; /** le visite di questo browser non si contano */ mine?: boolean; /** modello che traduce, vuoto se non c'è */ ai?: string }>
   ops(ops: Op[], baseRev: number): Promise<{ rev: number }>
   rev(): Promise<{ rev: number; source: string }>
   /** dice cosa stai guardando e riceve cosa fanno gli altri */

@@ -10,6 +10,8 @@ async function binding(): Promise<Sender | null> {
 const from = () => (process.env.CMS_MAIL_FROM || '').trim(), key = () => process.env.CMS_MAIL_KEY || '', own = () => process.env.CMS_MAIL_URL || ''
 const okUrl = (u: string) => /^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(u)
 export const mailReady = async () => !!from() && (!!key() || (!!own() && okUrl(own())) || !!(await binding()))
+/** Il servizio che le invia, per nome. */
+export const mailer = async () => !(await mailReady()) ? '' : own() && okUrl(own()) ? 'Servizio email tuo' : key() ? 'Resend' : 'Cloudflare Email'
 
 const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 /** Testo semplice con, al massimo, un pulsante. Niente immagini né tracciamento. */

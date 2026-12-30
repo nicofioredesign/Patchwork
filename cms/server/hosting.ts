@@ -8,6 +8,8 @@ export function hosting(): Hosting {
   if (process.env.NETLIFY) return 'netlify'
   return process.env.NODE_ENV === 'production' ? 'server' : 'locale'
 }
+/** Chi sta davanti al sito, dalle intestazioni che aggiunge alla richiesta. */
+export const rete = (req: Request) => { const h = req.headers; return h.has('cf-ray') ? 'Cloudflare' : h.has('x-vercel-id') ? 'Vercel' : h.has('x-nf-request-id') ? 'Netlify' : h.has('x-amz-cf-id') ? 'CloudFront' : h.has('fly-request-id') ? 'Fly.io' : '' }
 export const building = () => process.env.NEXT_PHASE === 'phase-production-build'
 
 /* Solo le parti di D1 e R2 che servono, così il kit non dipende dai tipi di Cloudflare. */

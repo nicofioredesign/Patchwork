@@ -2,6 +2,13 @@
 
 La versione installata in un sito è in `cms/versione.json`. Per aggiornarlo: `/patchwork aggiorna` in Claude Code.
 
+## 0.9.0
+
+- **Tecnologie**, in Impostazioni: hosting e archivio di adesso, servizi esterni (statistiche, pixel, video, mappe, font, pagamenti), framework, stile, animazioni e 3D con le versioni. L'elenco si copia.
+- Per ogni servizio dice dove l'ha trovato (codice, pagine, impostazioni) e se **riceve dati da chi visita**, quindi va nell'informativa.
+- Le librerie **installate ma non usate** sono a parte, e quelle che servono solo allo studio sono segnate.
+- La vedono Admin e Design.
+
 ## 0.8.0
 
 - **Cinque ruoli**: Admin, Design, Contenuti, SEO, Sola visione. Ognuno vede solo le sue icone, e il server rifiuta il resto anche a chi prova ad aggirare lo studio.

@@ -35,7 +35,7 @@ Da quel momento, nella cartella di qualsiasi sito, `/patchwork` riconosce lo sta
 
 ### Lo stack
 
-`npm run cms:stack` dice con cosa è fatto il sito. Lo stesso elenco è in Impostazioni, Hosting e dominio. L'installazione si adatta da sola:
+`npm run cms:stack` dice con cosa è fatto il sito. Lo stesso elenco è in Impostazioni, Tecnologie, insieme a hosting, archivio e servizi esterni (statistiche, pixel, video, mappe, font, pagamenti): per ognuno dice da dove arriva e se riceve dati da chi visita. Lo vedono Admin e Design. L'elenco dei servizi è in `cms/core/servizi.json`. L'installazione si adatta da sola:
 
 | Nel sito | Cosa fa Patchwork |
 |---|---|
