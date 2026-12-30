@@ -1,6 +1,6 @@
 import { elenchi } from '../core/elenchi.ts'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Bot, ChartNoAxesColumn, Contact, ALargeSmall, Blocks, SquareSplitHorizontal, Languages as LanguagesIcon, Database, Moon, Sun, UsersRound, ArrowLeft, Lock, LockOpen, Component as ComponentIcon, FileText, Images, FolderOpen, History as HistoryIcon, Link2, ListTree, Monitor, Palette as PaletteIcon, Play, Plus, Puzzle, Redo2, Search, Settings, SlidersHorizontal, Smartphone, Square, Tablet, ShieldCheck, Tv, Undo2, Ruler, type LucideIcon } from 'lucide-react'
+import { ChevronDown, Bot, ChartNoAxesColumn, Contact, ALargeSmall, Blocks, SquareSplitHorizontal, Languages as LanguagesIcon, Database, Moon, Sun, UsersRound, ArrowLeft, Lock, LockOpen, Component as ComponentIcon, FileText, Images, FolderOpen, History as HistoryIcon, Link2, ListTree, Monitor, Palette as PaletteIcon, Play, Plus, Puzzle, Redo2, Search, Settings, SlidersHorizontal, Smartphone, Square, Tablet, ShieldCheck, Tv, Undo2, Ruler, type LucideIcon } from 'lucide-react'
 import { BREAKPOINTS } from '../core/types.ts'
 import { find } from '../core/ops.ts'
 import { openSettings, until } from './common.ts'
@@ -89,8 +89,8 @@ function Top() {
       {s.guest && <span className="guest">{s.guest.name}, {until(s.guest.exp)}</span>}{s.guest && studio.api.asGuest && <button className="btn" onClick={() => studio.api.asGuest!(null)}>Torna al tuo accesso</button>}
       {s.role !== 'view' && <span className="save" data-s={s.save}>{{ saved: studio.api.demo ? 'Demo' : 'Bozza salvata', saving: 'Salvo…', error: 'Non salvato, riprovo' }[s.save]}</span>}
       {s.role !== 'view' && <><button className="ic" aria-label="Annulla" data-tip="Annulla ⌘Z" disabled={!s.undo.length || !!(s.compare || s.heat)} onClick={studio.undo}><Undo2 size={16} /></button><button className="ic" aria-label="Ripeti" data-tip="Ripeti ⇧⌘Z" disabled={!s.redo.length || !!(s.compare || s.heat)} onClick={studio.redo}><Redo2 size={16} /></button></>}
-      <button className="btn" disabled={!!(s.compare || s.heat)} aria-pressed={play} onClick={() => studio.set({ mode: play ? 'edit' : 'play' })}>{play ? <Square size={12} /> : <Play size={13} />}<span>{play ? 'Torna a modificare' : 'Anteprima'}</span></button>
-      {s.canPublish && <button className="btn pri" disabled={!dirty} onClick={() => setAsk(!ask)}>{dirty ? 'Pubblica' : 'Pubblicato'}</button>}
+      <button className="btn sq" disabled={!!(s.compare || s.heat)} aria-pressed={play} aria-label={play ? 'Torna a modificare' : 'Anteprima'} data-tip={play ? 'Torna a modificare' : 'Anteprima'} onClick={() => studio.set({ mode: play ? 'edit' : 'play' })}>{play ? <Square size={12} /> : <Play size={13} />}</button>
+      {s.canPublish && <button className="btn pri" disabled={!dirty} aria-expanded={ask} onClick={() => setAsk(!ask)}>{dirty ? 'Pubblica' : 'Pubblicato'}{dirty && <ChevronDown size={12} />}</button>}
       {!play && <button className="ic" aria-label="Pannello proprietà" aria-pressed={s.inspector} onClick={() => studio.set({ inspector: !s.inspector })}><SlidersHorizontal size={16} /></button>}
     </div>
     {ask && <Boundary fallback={(e, again) => <div className="pop" role="dialog" aria-label="Pubblica"><Oops e={e} again={again} /></div>}><Suspense><Publish close={() => setAsk(false)} /></Suspense></Boundary>}
