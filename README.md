@@ -94,13 +94,18 @@ Ciò che nasce solo dal codice, come una scena 3D o un disegno su canvas, contin
 4. Tutto si salva da solo **in bozza**. Con Cmd+Z annulli.
 5. **Pubblica** manda online tutto, solo ciò che scegli, oppure a un orario preciso. In **Versioni** torni a una pubblicazione precedente.
 
-Le altre parti, dalla barra a sinistra:
+**A sinistra scegli, a destra lavori.** La barra a sinistra resta ferma con il suo elenco; la colonna di destra mostra ciò che hai scelto. Se clicchi un elemento nella pagina, la destra segue quello.
 
+Le parti, dalla barra a sinistra:
+
+- **Pagine**: a destra trovi nome, indirizzo, anteprima di Google e vecchi indirizzi. Se cambi un indirizzo, quello di prima porta da solo al nuovo.
 - **Immagini**: tutte le foto con testo alternativo, peso e pagine in cui compaiono. Il testo si scrive una volta e vale ovunque; una foto si sostituisce in tutto il sito in un colpo.
 - **Palette**, **Tipografia**, **Griglia**: cambi un colore o uno stile una volta e cambia dappertutto.
 - **Collezioni**: progetti, articoli, prodotti, ognuno con la sua pagina. Per aggiungerne uno premi **+** in alto a destra: nasce in fondo, in bozza e con i segnaposto da sostituire; quando è pronto, accendi *Sul sito* e poi *Pubblica*. In fondo all'elenco puoi trascinare più foto, e nasce una voce per ognuna, o incollare un elenco. Sotto *Nelle pagine* trovi gli elenchi che stanno dentro una sezione: si gestiscono allo stesso modo, ma non hanno bozze né una pagina propria.
 - **Lingue**: il sito in altre lingue, con indirizzi propri.
-- **SEO, AEO e GEO** e **Controllo**: titoli, descrizioni, link rotti, foto senza testo.
+- **Link**: tutte le destinazioni del sito. Ne cambi una e cambia in ogni punto.
+- **SEO, AEO e GEO**: titoli, descrizioni e immagini di condivisione, pagina per pagina.
+- **Controllo**: l'elenco di ciò che non va. Scegli un avviso e a destra trovi solo il campo che lo sistema.
 - **Statistiche**: visite senza cookie.
 - **Account e accessi**: persone con ruoli diversi e link temporanei per i clienti.
 - **Impostazioni, Sito**: nome, dominio, favicon. Qui riaccendi anche il tondo di Next.js in basso a sinistra, spento di partenza; si vede solo in sviluppo.

@@ -4,6 +4,7 @@ import { renderSVG } from 'uqr'
 import type { GuestLink, Me } from './adapter.ts'
 import { Check } from './fields.tsx'
 import { copy, until } from './common.ts'
+import { Destra } from './destra.tsx'
 import { studio, useStudio } from './state.ts'
 
 type Tab = 'people' | 'links' | 'me' | 'log'
@@ -12,10 +13,10 @@ export const ROLES = { full: ['Accesso completo', 'Design, contenuti, pubblicazi
 const when = (t: string | number) => new Date(t).toLocaleString('it-IT', { dateStyle: 'medium', timeStyle: 'short' })
 
 export function Access() {
-  const { role } = useStudio(), tabs = TABS.filter(t => role === 'full' || !t[3]), [tab, setTab] = useState<Tab>(tabs[0][0])
+  const { role, scelta, sel } = useStudio(), tabs = TABS.filter(t => role === 'full' || !t[3]), tab = tabs.find(t => t[0] === scelta)?.[0] ?? tabs[0][0]
   const P = { people: People, links: Links, me: Account, log: Log }[tab]
-  return <section className="settings" aria-label="Account e accessi"><nav><h2>Account e accessi</h2>{tabs.map(([t, l, I]) => <button key={t} aria-current={t === tab || undefined} onClick={() => setTab(t)}><I size={15} />{l}</button>)}</nav><div className="scroll"><h3 className="big">{tabs.find(t => t[0] === tab)![1]}</h3>
-    {studio.api.demo && <div className="sec"><p className="help">Dati di esempio: nella demo puoi provare tutto, ma nessuno riceve davvero un accesso.</p></div>}<P /></div></section>
+  return <section className="settings coll" aria-label="Account e accessi"><nav><h2>Account e accessi</h2>{tabs.map(([t, l, I]) => <button key={t} aria-current={(t === tab && !sel) || undefined} onClick={() => studio.scegli(t)}><I size={15} /><span>{l}</span></button>)}</nav><Destra id={tab} titolo={tabs.find(t => t[0] === tab)![1]}>
+    {studio.api.demo && <div className="sec"><p className="help">Dati di esempio: nella demo puoi provare tutto, ma nessuno riceve davvero un accesso.</p></div>}<P /></Destra></section>
 }
 const Local = ({ what }: { what: string }) => <div className="sec form"><p>Stai lavorando in locale, senza password: {what}</p><p className="help">Per provarlo qui scrivi in <code>.env.local</code>:</p><pre>{'CMS_OWNER_EMAIL=tu@example.com\nCMS_PASSWORD=una password di almeno 12 caratteri'}</pre></div>
 const Face = ({ name }: { name: string }) => <i className="face" aria-hidden="true">{name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase()}</i>

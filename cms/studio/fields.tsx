@@ -63,7 +63,7 @@ export function ColorInput({ value, placeholder, onChange, label }: { value: str
   </div>
 }
 
-export function LinkInput({ value, onChange }: { value: LinkValue; onChange: (v: LinkValue) => void }) {
+export function LinkInput({ value, onChange, solo }: { /** solo la destinazione, senza le opzioni del singolo link */ solo?: boolean; value: LinkValue; onChange: (v: LinkValue) => void }) {
   const { doc } = useStudio(), href = value?.href ?? ''
   const kind = href.startsWith('contact:') ? 'contact' : href.startsWith('item:') ? 'item' : href.startsWith('page:') ? 'page' : href.startsWith('#') && href !== '#' ? 'anchor' : href.startsWith('mailto:') ? 'mail' : href.startsWith('tel:') ? 'tel' : 'url'
   const [k, setK] = useState(kind)
@@ -82,8 +82,8 @@ export function LinkInput({ value, onChange }: { value: LinkValue; onChange: (v:
     {k === 'mail' && <Txt label="Email" commit placeholder="nome@dominio.it" value={href.replace(/^mailto:|^#$/, '')} onChange={v => put(v ? 'mailto:' + v : '#')} />}
     {k === 'tel' && <Txt label="Telefono" commit placeholder="+39…" value={href.replace(/^tel:|^#$/, '')} onChange={v => put(v ? 'tel:' + v.replace(/\s/g, '') : '#')} />}
     {bad === 'rotto' && <p className="help bad">{k === 'contact' ? 'Il contatto manca o non è completo.' : k === 'item' ? 'La voce è in bozza o non esiste.' : 'Questa pagina non esiste.'}</p>}
-    <Check label="Apri in una nuova scheda" value={!!value?.newTab} onChange={v => onChange({ ...value, newTab: v || undefined })} />
-    <details className="more" open={value?.nofollow || value?.download}><summary>Altre opzioni</summary><Check label="Nofollow: non passare autorevolezza SEO" value={!!value?.nofollow} onChange={v => onChange({ ...value, nofollow: v || undefined })} /><Check label="Scarica il file invece di aprirlo" value={!!value?.download} onChange={v => onChange({ ...value, download: v || undefined })} /></details>
+    {!solo && <><Check label="Apri in una nuova scheda" value={!!value?.newTab} onChange={v => onChange({ ...value, newTab: v || undefined })} />
+    <details className="more" open={value?.nofollow || value?.download}><summary>Altre opzioni</summary><Check label="Nofollow: non passare autorevolezza SEO" value={!!value?.nofollow} onChange={v => onChange({ ...value, nofollow: v || undefined })} /><Check label="Scarica il file invece di aprirlo" value={!!value?.download} onChange={v => onChange({ ...value, download: v || undefined })} /></details></>}
   </div>
 }
 

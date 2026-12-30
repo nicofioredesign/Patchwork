@@ -19,7 +19,8 @@ import { Unit } from './languages.tsx'
 import { MotionTab } from './motion.tsx'
 import { PartPick } from './parts.tsx'
 import { panelOf, Tabs } from './keys.tsx'
-import { studio, useStudio } from './state.ts'
+import { postoDestra } from './destra.tsx'
+import { IN_DUE, studio, useStudio } from './state.ts'
 import { fonti, scelta } from './vicine.ts'
 
 const Qui = lazy(() => import('./qui.tsx').then(m => ({ default: m.QuiVoci })))
@@ -32,6 +33,8 @@ export function Inspector() {
   const s = useStudio(), hit = studio.selected(), [lato, setLato] = useState<{ view: unknown; sel: string | null; v: 'content' | 'page' } | null>(null)
   // in Contenuto si va dritti al campo della parte scelta
   useEffect(() => { if (s.tab === 'content') document.querySelector('.right [data-cur]')?.scrollIntoView({ block: 'nearest' }) }, [s.sel, s.inner, s.path, s.tab])
+  // la voce scelta a sinistra ha qui il suo dettaglio: lo riempie il pannello stesso
+  if (studio.aDestra && s.panel !== 'collections') return <aside key="det" className="right det" aria-label="Dettaglio" data-largo={(s.panel && IN_DUE.includes(s.panel)) || undefined} ref={postoDestra} />
   if (s.panel === 'files' && s.files?.some(id => s.doc!.assets.some(a => a.id === id))) return <Suspense fallback={<aside className="right" />}><FileInspector /></Suspense>
   if (s.role === 'view') return <aside className="right"><div className="empty"><p>Stai guardando la bozza.</p><p>Con questo accesso non puoi cambiare nulla.</p></div></aside>
   // la pagina mostra dei progetti: senza niente di scelto si vede l'elenco, con un loro testo o una loro foto scelta quel progetto
@@ -41,8 +44,8 @@ export function Inspector() {
   const nudo = libera ? hit?.node : undefined, elenco = l.length > 0 && libera, suLato = (v: 'content' | 'page', sel = s.sel) => setLato({ view: s.view, sel, v }), /* la pagina di una collezione apre le sue voci, le altre indirizzo e SEO; un clic nella pagina porta al contenuto */ suPagina = (lato && lato.view === s.view && lato.sel === s.sel ? lato.v : hit || pagina?.kind === 'collection' ? 'content' : 'page') === 'page'
   let tutta: CmsNode | undefined = nudo; if (!tutta && pagina) walk(pagina.root, n => { if (!tutta && studio.block(n.type)?.intero) tutta = n })
   const campi = tutta && studio.block(tutta.type)?.fields, resto = campi && Object.keys(s.lock ? content(campi) : campi).some(k => k !== 'cmsSlug') ? <Content node={tutta!} canComponent={false} /> : undefined
-  // la pagina ha un posto suo, accanto al suo contenuto. Con SEO aperto gli stessi campi sono già a sinistra
-  const conPagina = !!pagina && !s.locale && s.mode === 'edit' && s.panel !== 'seo', testa = conPagina && (elenco || nudo) ? <Tabs id="lato" label="Che cosa vedi" value={suPagina ? 'page' : 'content'} onChange={t => suLato(t)} list={[['content', elenco && l.length === 1 ? l[0].c?.name ?? l[0].e!.label : 'Contenuto'], ['page', 'Pagina']] as const} /> : undefined
+  // la pagina ha un posto suo, accanto al suo contenuto
+  const conPagina = !!pagina && !s.locale && s.mode === 'edit', testa = conPagina && (elenco || nudo) ? <Tabs id="lato" label="Che cosa vedi" value={suPagina ? 'page' : 'content'} onChange={t => suLato(t)} list={[['content', elenco && l.length === 1 ? l[0].c?.name ?? l[0].e!.label : 'Contenuto'], ['page', 'Pagina']] as const} /> : undefined
   if (conPagina && (testa ? suPagina && !s.dentro : !hit)) return <Suspense fallback={<aside className="right" />}><PaginaQui p={pagina!} testa={testa} resto={testa ? undefined : resto} /></Suspense>
   if (elenco || (l.length && presa && s.tab === 'content' && l.some(x => x.id === presa.fonte))) return <Suspense fallback={<aside className="right" />}><Qui l={l} presa={presa} testa={testa} indietro={() => suLato('content', null)} tabs={!libera && !s.lock ? <Schede list={['content', 'style', ...(allowed(s.doc!, 'motion') && studio.block(hit!.node.type)?.area !== 'shell' ? ['motion' as const] : [])]} tab="content" /> : undefined} resto={resto} /></Suspense>
   if (!hit) return <aside className="right"><div className="empty"><p>Clicca un elemento nella pagina per modificarlo.</p><p>Su un testo il cursore entra subito: scrivi e premi Invio.</p></div></aside>

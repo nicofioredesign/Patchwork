@@ -3,29 +3,29 @@ import { BookText, Bot, Check as Tick, Eye, Globe, Plus, Square, Trash2, Undo2 }
 import { langName, progress, rows, wrong, type Row as R } from '../core/i18n.ts'
 import { Check, Pct, Switch, Txt } from './fields.tsx'
 import { copy } from './common.ts'
+import { Destra } from './destra.tsx'
 import { studio, useStudio } from './state.ts'
 
 const COMMON = ['en', 'fr', 'de', 'es', 'pt', 'nl', 'pl', 'sq', 'ro', 'el', 'ar', 'zh', 'ja', 'ru', 'uk', 'sv', 'da', 'cs', 'hr', 'sl', 'hu', 'tr', 'ko', 'he', 'it']
 type View = 'todo' | 'old' | 'all'
 export function LanguagesPanel() {
-  const { doc, schema, lock } = useStudio(), slow = useDeferredValue(doc!), list = doc!.site.locales ?? [], [at, setAt] = useState(studio.s.locale || list[0]?.code || 'nuova'), cur = list.find(l => l.code === at), stat = useMemo(() => new Map((slow.site.locales ?? []).map(l => [l.code, progress(slow, schema, l.code)])), [slow, schema])
+  const { doc, schema, lock, scelta, locale, sel } = useStudio(), slow = useDeferredValue(doc!), list = doc!.site.locales ?? [], at = scelta ?? (locale || list[0]?.code || 'nuova'), setAt = (c: string) => studio.scegli(c), cur = list.find(l => l.code === at), stat = useMemo(() => new Map((slow.site.locales ?? []).map(l => [l.code, progress(slow, schema, l.code)])), [slow, schema])
   const page = cur ? 'lang' : at === 'glossario' && !lock ? 'glossary' : 'new'
   return <section className="settings coll" aria-label="Lingue"><nav><h2>Lingue</h2>
     <button disabled><Globe size={15} /><span>{langName(doc!.site.lang)}</span><small>principale</small></button>
-    {list.map(l => <button key={l.code} aria-current={l.code === at || undefined} onClick={() => { setAt(l.code); studio.set({ locale: l.code }) }}><Globe size={15} /><span>{langName(l.code)}</span><small>{stat.get(l.code)?.pct ?? 0}%</small></button>)}
+    {list.map(l => <button key={l.code} aria-current={(l.code === at && !sel) || undefined} onClick={() => { studio.scegli(l.code); studio.set({ locale: l.code }) }}><Globe size={15} /><span>{langName(l.code)}</span><small>{stat.get(l.code)?.pct ?? 0}%</small></button>)}
     {!lock && <><button aria-current={page === 'new' || undefined} onClick={() => setAt('nuova')}><Plus size={15} />Aggiungi</button><button aria-current={page === 'glossary' || undefined} onClick={() => setAt('glossario')}><BookText size={15} />Glossario e tono</button></>}</nav>
-    <div className="scroll">{page === 'lang' ? <Lang key={at} code={at} back={() => setAt('nuova')} /> : page === 'glossary' ? <Glossary /> : lock ? <div className="sec"><p>Il sito ha una sola lingua.</p></div> : <New done={setAt} />}</div></section>
+    <Destra id={at} titolo={page === 'lang' ? langName(at) : page === 'glossary' ? 'Glossario e tono' : lock ? 'Lingue' : 'Aggiungi una lingua'} sotto={page === 'lang' ? `/${at}` : undefined}>{page === 'lang' ? <Lang key={at} code={at} back={() => setAt('nuova')} /> : page === 'glossary' ? <Glossary /> : lock ? <div className="sec"><p>Il sito ha una sola lingua.</p></div> : <New done={setAt} />}</Destra></section>
 }
 function New({ done }: { done: (c: string) => void }) {
   const { doc } = useStudio(), have = [doc!.site.lang, ...(doc!.site.locales ?? []).map(l => l.code)], [other, setOther] = useState('')
   const add = (code: string) => { if (studio.run([{ op: 'locale.set', locale: { code } }])) { studio.set({ locale: code }); done(code) } }
-  return <><h3 className="big">Aggiungi una lingua</h3>
-    <div className="sec"><p className="help">Traduci solo i testi: design, immagini e link restano unici per tutte le lingue. Ogni lingua ha i suoi indirizzi, es. <code>/en/…</code>, e resta nascosta finché non la metti online.</p><div className="chips">{COMMON.filter(c => !have.includes(c)).map(c => <button key={c} onClick={() => add(c)}>{langName(c)}</button>)}</div></div>
+  return <><div className="sec"><p className="help">Traduci solo i testi: design, immagini e link restano unici per tutte le lingue. Ogni lingua ha i suoi indirizzi, es. <code>/en/…</code>, e resta nascosta finché non la metti online.</p><div className="chips">{COMMON.filter(c => !have.includes(c)).map(c => <button key={c} onClick={() => add(c)}>{langName(c)}</button>)}</div></div>
     <form className="sec form" onSubmit={e => { e.preventDefault(); add(other.trim().toLowerCase()) }}><label><span className="lab">Un'altra, con il suo codice</span><input placeholder="es. fi, oppure en-gb" value={other} onChange={e => setOther(e.target.value)} /></label><button className="btn" disabled={!/^[a-z]{2}(-[a-z]{2})?$/i.test(other.trim()) || have.includes(other.trim().toLowerCase())}>Aggiungi {/^[a-z]{2}/i.test(other) ? langName(other.trim().toLowerCase()) : ''}</button></form></>
 }
 function Glossary() {
   const site = useStudio().doc!.site
-  return <><h3 className="big">Glossario e tono</h3><div className="sec coll-e gloss"><p className="help">Vale per tutte le lingue. Lo segue sia la traduzione da qui sia quella con Claude Code.</p><Txt label="Glossario e tono" area value={site.glossary ?? ''} placeholder={'Diamo del tu, frasi brevi.\nMira, Orsa e Vela sono nomi di lampade: non tradurli.\npreventivo → quote (non estimate)'} onChange={glossary => studio.run([{ op: 'site.update', site: { glossary: glossary || undefined } }], 'gloss')} /></div></>
+  return <><div className="sec coll-e gloss"><p className="help">Vale per tutte le lingue. Lo segue sia la traduzione da qui sia quella con Claude Code.</p><Txt label="Glossario e tono" area value={site.glossary ?? ''} placeholder={'Diamo del tu, frasi brevi.\nMira, Orsa e Vela sono nomi di lampade: non tradurli.\npreventivo → quote (non estimate)'} onChange={glossary => studio.run([{ op: 'site.update', site: { glossary: glossary || undefined } }], 'gloss')} /></div></>
 }
 function Lang({ code, back }: { code: string; back: () => void }) {
   const { doc: now, schema, lock, tr, ai, locale } = useStudio(), doc = useDeferredValue(now!), l = now!.site.locales!.find(x => x.code === code)!, name = langName(code), all = useMemo(() => rows(doc, schema, code), [doc, schema, code]), p = useMemo(() => progress(doc, schema, code), [doc, schema, code])
@@ -33,7 +33,7 @@ function Lang({ code, back }: { code: string; back: () => void }) {
   const hit = (u: R) => (view === 'all' || (view === 'old' ? u.state === 'old' : u.state !== 'ok')) && (!q || `${u.text} ${u.t}`.toLowerCase().includes(q.toLowerCase())), shown = all.map(g => ({ ...g, units: g.units.filter(hit) })).filter(g => g.units.length), need = { all: p.total, todo: left, old: p.old }
   const ready = !!studio.api.translate && !!ai
   return <>
-    <div className="coll-h"><h3 className="big">{name}</h3><div className="btns"><button className="btn" aria-pressed={locale === code} onClick={() => studio.set({ locale: locale === code ? '' : code })}><Eye size={13} />{locale === code ? `Torna a ${langName(now!.site.lang).toLowerCase()}` : 'Vedi nella pagina'}</button>{!lock && <button className="ic" title="Elimina" aria-label={`Elimina ${name}`} onClick={() => setAsk(true)}><Trash2 size={14} /></button>}</div></div>
+    <div className="coll-h"><div className="btns"><button className="btn" aria-pressed={locale === code} onClick={() => studio.set({ locale: locale === code ? '' : code })}><Eye size={13} />{locale === code ? `Torna a ${langName(now!.site.lang).toLowerCase()}` : 'Vedi nella pagina'}</button>{!lock && <button className="ic" title="Elimina" aria-label={`Elimina ${name}`} onClick={() => setAsk(true)}><Trash2 size={14} /></button>}</div></div>
     {ask && <div className="sec"><div className="ask"><p>Eliminare {name.toLowerCase()} e le sue {p.ok + p.old} traduzioni? Puoi sempre annullare.</p><div className="btns"><button className="btn" onClick={() => setAsk(false)}>Annulla</button><button className="btn pri" onClick={() => { if (studio.run([{ op: 'locale.delete', code }])) back() }}>Elimina</button></div></div></div>}
     <div className="sec coll-e"><Pct v={busy ? tr!.done / tr!.total : p.total ? p.ok / p.total : 1} label={busy ? `${tr!.done} di ${tr!.total}: ${tr!.now}` : left ? `${p.ok} testi tradotti su ${p.total}${p.old ? `, ${p.old} da rivedere` : ''}` : 'Tutto tradotto'} />
       {ready ? <><div className="btns">{busy ? <button className="btn" onClick={() => studio.stopTranslate()}><Square size={11} />Ferma</button> : <button className="btn pri" disabled={!left || !!tr} onClick={() => studio.translate(code, undefined, review)}><Bot size={14} />{left ? p.ok ? left === 1 ? 'Traduci 1 testo' : `Traduci ${left} testi` : 'Traduci tutto il sito' : 'Niente da tradurre'}</button>}</div>

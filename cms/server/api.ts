@@ -217,6 +217,10 @@ export function createCmsApi(cms: Cms) {
           return json(await scrivi(guarda, doc, b.items, `${langName(doc.site.lang, 'en')} (${doc.site.lang})`).catch(e => { if (e instanceof AuthError) throw e; throw new AuthError('Il modello ha dato una risposta che non riesco a leggere. Riprova.', 502) }))
         }
         case 'GET history': return json(await store.history())
+        case 'GET version': {
+          if (role !== 'full') return json({ error: 'Non consentito.' }, 403)
+          const doc = await store.version(new URL(req.url).searchParams.get('id') ?? ''); return doc ? json(doc) : json({ error: 'Versione non trovata.' }, 404)
+        }
         case 'POST assist': {
           // un passo dell'assistente. Qui non si modifica nulla: le modifiche passano da ops, con i permessi di chi sta usando lo studio
           if (role === 'ai' || role === 'view' || who.guest) return json({ error: 'Questa funzione usa il credito AI del sito: serve un account che può modificare.' }, 403)

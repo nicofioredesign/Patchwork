@@ -26,6 +26,10 @@ import { presetOf, screenOf } from '../core/devices.ts'
 import { prepare, vista } from './media.ts'
 
 export type Panel = 'add' | 'pages' | 'tree' | 'components' | 'palette' | 'type' | 'grid' | 'files' | 'images' | 'contacts' | 'links' | 'seo' | 'collections' | 'languages' | 'check' | 'plugins' | 'history' | 'access' | 'settings' | 'assistant' | 'stats'
+/** Pannelli che a sinistra hanno solo le voci: aprendoli, a destra c'è già la prima. */
+export const IN_DUE: Panel[] = ['collections', 'settings', 'access', 'languages']
+/** Questi hanno sempre qualcosa da mostrare a destra, anche prima di scegliere. */
+export const SEMPRE: Panel[] = ['settings', 'access', 'languages', 'seo', 'images']
 export type { Device }
 export type Theme = 'auto' | 'light' | 'dark'
 const dark = matchMedia('(prefers-color-scheme: dark)')
@@ -38,7 +42,7 @@ export interface S {
   view: { kind: 'page' | 'component'; id: string }; sel: string | null
   /** testo preciso: id dell'elemento dentro un componente e campo dentro una sezione a codice */
   inner: string | null; path: string | null; computed: Record<string, string | number> | null; pickFont: number
-  panel: Panel | null; inspector: boolean; tab: 'content' | 'style' | 'motion'; /** interazione in prova adesso nella pagina */ playing?: { id: string; n: number }; /** misure dei posti per le foto nell'elemento scelto */ slots?: Record<string, Slot>; /** file scelti nel pannello File: a destra se ne vedono i dettagli */ files?: string[]; /** colonne e margini letti dalla pagina, con la guida accesa */ grid?: { cols: number; gap: number; left: number; width: number; found: boolean }; /** colonne degli elenchi nella sezione scelta */ lists?: Record<string, number>
+  panel: Panel | null; inspector: boolean; /** la voce scelta nell'elenco di sinistra: a destra c'è il suo dettaglio */ scelta: string | null; tab: 'content' | 'style' | 'motion'; /** interazione in prova adesso nella pagina */ playing?: { id: string; n: number }; /** misure dei posti per le foto nell'elemento scelto */ slots?: Record<string, Slot>; /** file scelti nel pannello File: a destra se ne vedono i dettagli */ files?: string[]; /** colonne e margini letti dalla pagina, con la guida accesa */ grid?: { cols: number; gap: number; left: number; width: number; found: boolean }; /** colonne degli elenchi nella sezione scelta */ lists?: Record<string, number>
   device: Device; state: StateKey | null; mode: 'edit' | 'play'
   role: Role; lock: boolean; theme: Theme
   save: 'saved' | 'saving' | 'error'; login: boolean; fatal: string
@@ -61,7 +65,7 @@ export { deviceAt }
 type Drag = { node: () => CmsNode; label: string }
 
 export class Studio {
-  s: S = { ordine: {}, visti: {}, chat: NO_CHAT, doc: null, schema: { /* gli elementi base ci sono sempre; quelli del sito arrivano con la pagina */ blocks: PRIMITIVES, plugins: [] }, rev: 0, publishedRev: 0, view: { kind: 'page', id: '' }, sel: null, inner: null, path: null, computed: null, pickFont: 0, panel: 'add', inspector: true, tab: 'style', device: 'base', state: null, mode: 'edit', role: 'full', lock: false, theme: savedTheme(), save: 'saved', login: false, fatal: '', toast: null, alt: null, undo: [], redo: [], peers: [], item: {}, coll: null, dentro: null, canvas: loadView(), domIssues: null, checking: false, jobs: [], me: null, host: null, hosting: '', stack: null, storage: '', access: false, canPublish: true, ai: '', mine: true, span: { days: 30, dev: '', vs: true }, heat: null, banner: false, compare: null, plansAt: 0, locale: '', tr: null, guest: null, linksWhy: null }
+  s: S = { ordine: {}, visti: {}, chat: NO_CHAT, doc: null, schema: { /* gli elementi base ci sono sempre; quelli del sito arrivano con la pagina */ blocks: PRIMITIVES, plugins: [] }, rev: 0, publishedRev: 0, view: { kind: 'page', id: '' }, sel: null, inner: null, path: null, computed: null, pickFont: 0, panel: 'add', scelta: null, inspector: true, tab: 'style', device: 'base', state: null, mode: 'edit', role: 'full', lock: false, theme: savedTheme(), save: 'saved', login: false, fatal: '', toast: null, alt: null, undo: [], redo: [], peers: [], item: {}, coll: null, dentro: null, canvas: loadView(), domIssues: null, checking: false, jobs: [], me: null, host: null, hosting: '', stack: null, storage: '', access: false, canPublish: true, ai: '', mine: true, span: { days: 30, dev: '', vs: true }, heat: null, banner: false, compare: null, plansAt: 0, locale: '', tr: null, guest: null, linksWhy: null }
   frame: HTMLIFrameElement | null = null
   zoom = 1
   drag: Drag | null = null
@@ -95,19 +99,25 @@ export class Studio {
   subscribe = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f) } }
   get = () => this.s
   set(p: Partial<S>) {
-    // le collezioni stanno in due colonne: aprendole serve anche la destra, che sugli schermi stretti si richiude uscendo
-    if (p.panel !== undefined && p.panel !== this.s.panel) { if (p.panel === 'collections') p = { sel: null, inspector: true, ...p }; else if (this.s.panel === 'collections' && innerWidth < 1100) p = { inspector: false, ...p } }
+    // i pannelli in due colonne aprono anche la destra, che sugli schermi stretti si richiude uscendo
+    if (p.panel !== undefined && p.panel !== this.s.panel) { const due = p.panel && IN_DUE.includes(p.panel); p = { scelta: null, ...(due ? { sel: null, inspector: true } : { ...(p.panel && SEMPRE.includes(p.panel) ? { sel: null } : {}), ...(innerWidth < 1100 && this.aDestra ? { inspector: false } : {}) }), ...p } }
+    // un clic nella pagina porta a destra l'elemento cliccato
+    if (p.sel && !('scelta' in p)) p = { ...p, scelta: null }
     if ('sel' in p && !('inner' in p)) p = { ...p, inner: null, path: null, computed: null }
     if (p.view && !('dentro' in p)) p = { ...p, dentro: null }
     // uno stato (hover…) riguarda l'elemento su cui l'hai scelto
     if ('sel' in p && !('state' in p) && (p.sel !== this.s.sel || (p.path ?? null) !== this.s.path || (p.inner ?? null) !== this.s.inner)) p = { ...p, state: null }
-    if (this.s.files?.length && !p.files && (p.sel || (p.panel !== undefined && p.panel !== 'files'))) p = { ...p, files: [] }
+    if (this.s.files?.length && !p.files && (p.sel || (p.panel !== undefined && p.panel !== this.s.panel))) p = { ...p, files: [] }
     this.s = { ...this.s, ...p }
     if (this.s.locale && this.s.doc && !this.s.doc.site.locales?.some(l => l.code === this.s.locale)) this.s.locale = ''
     if (this.s.doc && this.s.sel && !find(this.s.doc, this.s.sel)) this.s = { ...this.s, sel: null, inner: null, path: null }
     this.subs.forEach(f => f())
     if (p.doc || p.view || 'sel' in p || 'path' in p || p.mode || 'lock' in p || p.peers || p.item || p.canvas || 'state' in p || 'locale' in p || 'compare' in p || 'heat' in p || 'banner' in p) this.push()
   }
+  /** Con questo pannello, e senza niente di scelto nella pagina, la destra è del pannello. */
+  get aDestra() { const { panel, scelta, sel } = this.s; return !!panel && !sel && (scelta !== null || SEMPRE.includes(panel) || panel === 'collections') }
+  /** Sceglie una voce nell'elenco di sinistra. null = nessuna: a destra torna la pagina. */
+  scegli(id: string | null) { this.set(id === null ? { scelta: null, ...(innerWidth < 1100 ? { inspector: false } : {}) } : { scelta: id, sel: null, inspector: true }) }
   toast(text: string, bad = false) {
     const n = Date.now(); this.set({ toast: { text, bad, n } })
     setTimeout(() => { if (this.s.toast?.n === n) this.set({ toast: null }) }, bad ? 6000 : 3000)

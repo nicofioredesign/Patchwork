@@ -25,6 +25,7 @@ export type Op =
   | { op: 'page.move'; id: string; index: number }
   | { op: 'page.nest'; id: string; /** null = primo livello */ parentId: string | null; /** pagina prima della quale metterla */ before?: string }
   | { op: 'page.delete'; id: string; /** anche le sottopagine */ deep?: boolean }
+  | { op: 'redirect.set'; /** vecchio indirizzo, es. /vecchia-pagina */ from: string; /** pagina a cui porta. null = toglilo */ to: string | null }
   | { op: 'collection.create'; collection: Collection; /** pagina modello delle voci */ page?: CmsPage }
   | { op: 'collection.update'; id: string; name?: string; singular?: string; slug?: string; fields?: CField[] }
   | { op: 'collection.delete'; id: string }
@@ -328,6 +329,15 @@ function apply(doc: CmsDoc, o: Op, schema?: Schema): CmsDoc {
       if (i < 0) fail('Pagina non trovata.')
       doc.pages.splice(o.index, 0, ...doc.pages.splice(i, 1))
       return doc
+    }
+    case 'redirect.set': {
+      const from = '/' + String(o.from ?? '').trim().replace(/^https?:\/\/[^/]+/, '').replace(/^\/+|\/+$/g, '')
+      if (o.to === null) { doc.redirects = doc.redirects.filter(r => r.from !== from); return doc }
+      const to = String(o.to ?? ''), vivo = (s: string) => doc.pages.some(p => p.slug === s && !p.kind) || !!matchItem(doc, s)
+      if (!/^\/[\w-]+(\/[\w-]+)*$/.test(from)) fail('Un indirizzo ha solo lettere, numeri, trattini e barre: es. /vecchia-pagina.')
+      if (vivo(from)) fail('A questo indirizzo c\'è già una pagina.')
+      if (!vivo(to)) fail('Scegli una pagina di arrivo che esiste.')
+      doc.redirects = [...doc.redirects.filter(r => r.from !== from), { from, to }]; return doc
     }
     case 'page.delete': {
       const p = doc.pages.find(x => x.id === o.id) ?? fail('Pagina non trovata.') as never

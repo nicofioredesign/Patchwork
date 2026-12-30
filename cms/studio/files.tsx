@@ -1,12 +1,12 @@
 import { type CSSProperties, type DragEvent, type ReactNode, useMemo, useRef, useState } from 'react'
-import { Check, ChevronRight, Folder as FolderIcon, FolderPlus, Images, LayoutGrid, List, Pencil, Trash2, TriangleAlert, Upload, X } from 'lucide-react'
+import { Check, ChevronRight, Folder as FolderIcon, FolderPlus, Images, LayoutGrid, List, Pencil, Trash2, TriangleAlert, X, Replace } from 'lucide-react'
 import type { Asset, BlockSchema } from '../core/types.ts'
 import { FOLDER_NAME, folderList, folderTree, loose, type FolderNode } from '../core/folders.ts'
 import { uid, usesAsset } from '../core/ops.ts'
 import { Grip, useDrag } from './drag.tsx'
 import { Area, Focus, Row, Sel, thumb, Txt } from './fields.tsx'
 import { useTree } from './keys.tsx'
-import { immagini } from '../core/images.ts'
+import { immagini, type Uso } from '../core/images.ts'
 import { AltEdit } from './alt.tsx'
 import { dragProps } from './left.tsx'
 import { studio, useStudio } from './state.ts'
@@ -18,7 +18,7 @@ const many = (n: number) => n === 1 ? '1 file' : `${n} file`
 const moveFiles = (ids: string[], folder: string) => { const doc = studio.s.doc!, l = ids.filter(id => (doc.assets.find(a => a.id === id)?.folder ?? '') !== folder); if (l.length && studio.run([{ op: 'asset.move', ids: l, folder: folder || null }])) studio.toast(`${many(l.length)} in ${doc.folders?.find(f => f.id === folder)?.name ?? 'Senza cartella'}.`) }
 /** A destra, come per gli elementi della pagina: i dettagli del file scelto, o le azioni su più file insieme. */
 export function FileInspector() {
-  const { doc: d, files = [], role } = useStudio(), doc = d!, chosen = doc.assets.filter(a => files.includes(a.id)), one = chosen.length === 1 ? chosen[0] : null, flat = folderList(doc), uses = one ? usesAsset(doc, one.url) : 0, known = one && flat.some(n => n.folder.id === one.folder)
+  const { doc: d, files = [], role } = useStudio(), doc = d!, chosen = doc.assets.filter(a => files.includes(a.id)), one = chosen.length === 1 ? chosen[0] : null, flat = folderList(doc)
   const places = [{ value: '', label: 'Senza cartella' }, ...flat.map(n => ({ value: n.folder.id, label: `${'\u2003'.repeat(n.depth)}${n.folder.name}` }))]
   const drop = () => { // quelli usati nelle pagine restano
     const l = chosen.filter(a => !usesAsset(doc, a.url)), kept = chosen.length - l.length
@@ -28,14 +28,29 @@ export function FileInspector() {
   const head = <header className="sel-h"><strong>{one ? one.name : `${chosen.length} file scelti`}</strong><button className="ic" aria-label="Togli la selezione" title="Togli la selezione" onClick={() => studio.set({ files: [] })}><X size={14} /></button></header>
   if (role === 'view') return <aside className="right">{head}</aside>
   if (!one) return <aside className="right">{head}<div className="scroll"><div className="sec">{flat.length > 0 && <Row label="Sposta in" stack><Sel label="Sposta in" value="?" onChange={v => moveFiles(files, v)} options={[{ value: '?', label: 'Scegli una cartella' }, ...places]} /></Row>}<button className="btn" onClick={drop}><Trash2 size={13} />Togli dalla libreria</button></div></div></aside>
-  return <aside className="right">{head}<div className="scroll" key={one.id}>
-    <div className="sec">{(one.type === 'image' || one.poster) && <img className="fi-big" src={thumb(one)} alt="" />}<p className="help">{kb(one.size)}{one.from ? ` (era ${kb(one.from)})` : ''}{one.width ? `, ${one.width} × ${one.height}` : ''}{one.variants?.length ? `, ${one.variants.length} versioni più piccole` : ''}{one.fallback ? ', con MP4 di riserva' : ''}. {uses ? `Usato ${uses === 1 ? 'una volta' : `${uses} volte`}.` : one.type === 'font' ? 'Lo trovi tra i font dello Stile.' : 'Non è usato in nessuna pagina.'}</p></div>
+  return <aside className="right">{head}<div className="scroll" key={one.id}><FileDetail one={one} /></div></aside>
+}
+const apri = (u: Uso) => { if (u.voce) studio.openItem(u.voce.collection, u.voce.item); else if (u.view) { studio.set({ view: u.view, sel: null, mode: 'edit' }); if (u.nodeId) studio.select(u.nodeId, true) } }
+/** Le pagine in cui compare, una volta ciascuna. */
+function Dove({ usi }: { usi: Uso[] }) {
+  const [tutti, setTutti] = useState(false), l = [...new Map(usi.map(u => [u.dove, u])).values()], q = tutti ? l : l.slice(0, 6)
+  if (!l.length) return <p className="help">Nessun campo la usa. Può comparire dal codice.</p>
+  return <>{q.map(u => u.view || u.voce ? <button className="use" key={u.dove} title="Aprila nello studio" onClick={() => apri(u)}>{u.dove}</button> : <span className="use" key={u.dove}>{u.dove}</span>)}{l.length > q.length && <button className="mini" onClick={() => setTutti(true)}>e altre {l.length - q.length}</button>}</>
+}
+/** Un file nella colonna di destra: lo stesso dettaglio da File e da Immagini. */
+export function FileDetail({ one }: { one: Asset }) {
+  const doc = useStudio().doc!, flat = folderList(doc), uses = usesAsset(doc, one.url), known = flat.some(n => n.folder.id === one.folder), foto = useMemo(() => one.type === 'image' ? immagini(doc).find(f => f.a.id === one.id || f.misure.some(m => m.id === one.id)) : undefined, [doc, one.id])
+  const cambia = async (file: File) => { const [a] = await studio.upload([file], one.folder); if (!a) return; if (a.type !== 'image') return studio.toast('Serve un\'immagine.', true); if (studio.run([foto!.a, ...foto!.misure].map(x => ({ op: 'asset.replace' as const, id: x.id, by: a.id })))) { studio.toast(`Sostituita ${foto!.usi.length === 1 ? 'in un posto' : `in ${foto!.usi.length} posti`}. Quella di prima resta nei file.`); studio.set({ files: [a.id] }) } }
+  return <>
+    <div className="sec">{(one.type === 'image' || one.poster) && <img className="fi-big" src={thumb(one)} alt="" />}<p className="help">{kb(one.size)}{one.from ? ` (era ${kb(one.from)})` : ''}{one.width ? `, ${one.width} × ${one.height}` : ''}{one.variants?.length ? `, ${one.variants.length} versioni più piccole` : ''}{one.fallback ? ', con MP4 di riserva' : ''}.{one.type === 'font' ? ' Lo trovi tra i font dello Stile.' : one.type !== 'image' && !uses ? ' Non è usato in nessuna pagina.' : ''}{one.type === 'image' && one.size > 5e5 ? ' È pesante: sostituiscila con una più leggera.' : ''}</p>
+      {foto && <label className="btn"><Replace size={13} />Sostituisci{foto.usi.length > 1 ? ' ovunque' : ''}<input type="file" accept="image/*" hidden onChange={e => { const x = e.target.files?.[0]; e.target.value = ''; if (x) cambia(x) }} /></label>}</div>
+    {one.type === 'image' && <div className="sec"><Row label="Testo alternativo" stack help="Vale in ogni punto del sito in cui compare questa foto."><AltEdit a={one} /></Row>{!one.deco && foto && (n => n > 0 && <p className="help">{n === 1 ? 'Un posto ha un testo suo' : `${n} posti hanno un testo loro`}: lì vale quello.</p>)(foto.usi.filter(u => u.alt).length)}</div>}
+    {foto && <div className="sec"><h3>Dove compare</h3><Dove usi={foto.usi} /></div>}
     {one.type === 'image' && <div className="sec"><Focus url={one.url} open /></div>}
     <div className="sec"><Row label="Nome" stack><Txt label="Nome del file" commit value={one.name} onChange={v => v.trim() && studio.run([{ op: 'asset.update', id: one.id, name: v.trim() }])} /></Row>
-      {flat.length > 0 && <Row label="Cartella" stack><Sel label="Cartella" value={known ? one.folder! : ''} onChange={v => moveFiles([one.id], v)} options={places} /></Row>}
-      {one.type === 'image' && <Row label="Testo alternativo" stack help="Vale in ogni punto del sito in cui compare questa foto."><AltEdit a={one} /></Row>}</div>
-    <div className="sec"><button className="btn" disabled={uses > 0} title={uses ? 'Prima toglilo dalle pagine' : ''} onClick={drop}><Trash2 size={13} />Togli dalla libreria</button></div>
-  </div></aside>
+      {flat.length > 0 && <Row label="Cartella" stack><Sel label="Cartella" value={known ? one.folder! : ''} onChange={v => moveFiles([one.id], v)} options={[{ value: '', label: 'Senza cartella' }, ...flat.map(n => ({ value: n.folder.id, label: `${'\u2003'.repeat(n.depth)}${n.folder.name}` }))]} /></Row>}</div>
+    <div className="sec"><button className="btn" disabled={uses > 0} title={uses ? 'Prima toglilo dalle pagine' : ''} onClick={() => { if (studio.run([{ op: 'asset.delete', id: one.id }])) { studio.set({ files: [] }); studio.toast('1 file tolto dalla libreria. ⌘Z per annullare.') } }}><Trash2 size={13} />Togli dalla libreria</button></div>
+  </>
 }
 export function Files() {
   const keys = useTree(), s = useStudio(), doc = s.doc!, picks = s.files ?? [], setPicks = (files: string[]) => studio.set({ files }), free = s.role !== 'view', [at, setAt] = useState(ALL), [shut, setShut] = useState<Set<string>>(new Set()), [edit, setEdit] = useState<{ id: string; parent?: string } | null>(null)

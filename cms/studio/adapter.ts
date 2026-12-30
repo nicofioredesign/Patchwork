@@ -44,6 +44,7 @@ export interface Adapter {
   forgot?(email: string): Promise<unknown>
   reset?(code: string, password: string): Promise<{ email: string; twoFactor: boolean }>
   history(): Promise<Version[]>
+  /** il sito com'era in quella versione, per dire che cosa cambia tornandoci */ version?(id: string): Promise<CmsDoc>
   restore(id: string): Promise<unknown>
   upload(f: File, onProgress?: (p: number) => void): Promise<Asset>
   login?(email: string, password: string): Promise<{ ticket?: string }>
@@ -69,7 +70,7 @@ export function httpAdapter(base = '/api/cms'): Adapter {
   }
   return {
     previewUrl: '/cms-preview',
-    load: () => call('doc'), rev: () => call('rev'), history: () => call('history'),
+    load: () => call('doc'), rev: () => call('rev'), history: () => call('history'), version: id => call(`version?id=${encodeURIComponent(id)}`),
     ops: (ops, baseRev) => call('ops', { ops, baseRev }),
     here: p => call('here', p), bye: tab => { void fetch(`${base}/here`, { method: 'POST', keepalive: true, headers: { 'x-cms': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ tab, bye: true }) }).catch(() => {}) },
     alt: (items, signal) => call('alt', { items }, signal),

@@ -15,6 +15,7 @@ import { hiddenBefore, motionItems } from '../runtime/motion-engine.ts'
 import { barsOf, bezOf, bezText, CURVES, easeFn, nearBez } from './ease.ts'
 import { guard, unsafeSvg } from './guard.ts'
 import { PRIMITIVES } from './blocks.ts'
+import { auditPage } from './audit.ts'
 import { apply, changes, compose, expand, notes } from './publish.ts'
 import { below, beside, columnsOf, columnStyles, gridOf, moveTo, repeatable, sideways } from './arrange.ts'
 import { parseList, pasteList } from './paste.ts'
@@ -266,6 +267,19 @@ test('pubblicazione: solo la pagina scelta va online, il resto resta in bozza', 
   assert.deepEqual(ids(on, d), ['p:chi', 'p:home']); const n = compose(on, d, ['p:chi'])
   assert.equal(n.pages[1].title, 'Chi siamo'); assert.equal(find(n, 'h')!.node.props.text, 'Ciao'); assert.equal(n.rev, on.rev); assert.equal(problem(n, schema), null); assert.deepEqual(ids(n, d), ['p:home'])
   assert.equal(compose(on, d, ['p:chi', 'p:home']).rev, d.rev); assert.deepEqual(compose(on, d, null), d)
+})
+test('vecchi indirizzi scritti a mano: si aggiungono, si tolgono e si pubblicano', () => {
+  const on = base(), d = applyOps(on, [{ op: 'redirect.set', from: 'https://vecchio.it/storia/', to: '/chi' }], schema); assert.deepEqual(d.redirects, [{ from: '/storia', to: '/chi' }]); assert.equal(problem(d, schema), null)
+  for (const [from, to] of [['/chi', '/'], ['/storia', '/non-c-e'], ['/', '/chi'], ['/a b', '/chi'], ['//altro.it', 'https://altro.it']]) assert.throws(() => applyOps(on, [{ op: 'redirect.set', from, to }], schema))
+  assert.ok(guard(on, d, 'content')); assert.deepEqual(ids(on, d), ['redirects'])
+  // pubblicando altro resta in bozza, scegliendolo va online; toglierlo è una modifica anche lei
+  const e = applyOps(d, [{ op: 'page.update', id: 'home', title: 'Casa' }, { op: 'page.update', id: 'chi', title: 'Noi' }], schema); assert.deepEqual(compose(on, e, ['p:chi']).redirects, []); assert.deepEqual(compose(on, e, ['redirects']).redirects, d.redirects)
+  const f = applyOps(e, [{ op: 'redirect.set', from: '/storia', to: null }], schema); assert.ok(ids(e, f).includes('redirects')); assert.deepEqual(compose(e, applyOps(f, [{ op: 'page.update', id: 'chi', title: 'Loro' }], schema), ['redirects']).redirects, []); assert.equal(compose(e, applyOps(f, [{ op: 'page.update', id: 'chi', title: 'Loro' }], schema), ['p:chi']).redirects.length, 1)
+  // spostare una pagina non conta come modifica a mano, nemmeno se un vecchio indirizzo la segue
+  assert.deepEqual(ids(on, applyOps(on, [{ op: 'page.update', id: 'chi', slug: '/chi-siamo' }], schema)), ['p:chi']); assert.deepEqual(ids(d, applyOps(d, [{ op: 'page.update', id: 'chi', slug: '/chi-siamo' }], schema)), ['p:chi'])
+})
+test('controllo: ogni avviso dice quale campo lo sistema, e gli indirizzi provvisori si vedono', () => {
+  const on = base(), d = applyOps(on, [{ op: 'page.update', id: 'chi', slug: '/chi-copia' }], schema), l = auditPage(d, d.pages[1]); assert.ok(l.some(i => i.fix === 'slug')); assert.ok(l.some(i => i.fix === 'description')); assert.ok(!auditPage(on, on.pages[1]).some(i => i.fix === 'slug'))
 })
 test('pubblicazione: indirizzi scambiati e componenti nuovi viaggiano insieme', () => {
   const on = base(); let d = structuredClone(on); d.rev = 2; d.pages.push({ id: 'z', title: 'Z', slug: '/chi', seo: {}, root: { id: 'rz', type: 'stack', props: {}, children: [{ id: 'kk', type: 'component', props: { ref: 'k1' } }] } }); d.pages[1].slug = '/altro'; d.components = [{ id: 'k1', name: 'Scheda', root: { id: 'kr', type: 'stack', props: {}, children: [] } }] as any

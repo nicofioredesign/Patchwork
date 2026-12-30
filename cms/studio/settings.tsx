@@ -3,9 +3,10 @@ import { ChartNoAxesColumn, Archive, Blocks, SunMoon, Bot, Copy, Globe, Image as
 import { MEDIA_DEFAULT, type CmsDoc } from '../core/types.ts'
 import { Check, FilePick, Row, Switch, Txt } from './fields.tsx'
 import { MODULES, shown } from '../core/modules.ts'
-import { copy, settingsTab, type SettingsTab as Tab } from './common.ts'
+import { copy, type SettingsTab as Tab } from './common.ts'
 import { TrackSettings } from './track.tsx'
 import { Backup } from './backup.tsx'
+import { Destra } from './destra.tsx'
 import { studio, useStudio } from './state.ts'
 
 const TABS: [Tab, string, LucideIcon, boolean][] = [['site', 'Sito', Globe, true], ['modules', 'Moduli', Blocks, true], ['track', 'Google e Pixel', ChartNoAxesColumn, true], ['media', 'Immagini e video', ImageIcon, true], ['domain', 'Hosting e dominio', Waypoints, true], ['backup', 'Backup', Archive, true], ['ai', 'AI e MCP', Bot, true], ['look', 'Aspetto', SunMoon, false], ['keys', 'Scorciatoie', Keyboard, false]]
@@ -15,9 +16,9 @@ function Look() {
   return <div className="sec"><div className="chips" role="group" aria-label="Tema dello studio">{([['dark', 'Scuro'], ['light', 'Chiaro'], ['auto', 'Come il sistema']] as const).map(([t, l]) => <button key={t} aria-pressed={theme === t} onClick={() => studio.setTheme(t)}>{l}</button>)}</div><p className="help">Cambia solo lo studio, in questo browser. Il sito resta com'è.</p></div>
 }
 export function Settings() {
-  const { lock } = useStudio(), tabs = TABS.filter(t => !lock || !t[3]), [tab, setTab] = useState<Tab>(() => { const t = settingsTab.first || tabs[0][0]; settingsTab.first = ''; return t }), cur = tabs.some(t => t[0] === tab) ? tab : tabs[0][0]
+  const { lock, scelta, sel } = useStudio(), tabs = TABS.filter(t => !lock || !t[3]), cur = tabs.find(t => t[0] === scelta)?.[0] ?? tabs[0][0]
   const P = { track: TrackSettings, look: Look, site: Site, modules: Modules, media: Media, domain: Hosting, backup: Backup, ai: Ai, keys: Keys }[cur]
-  return <section className="settings" aria-label="Impostazioni"><nav><h2>Impostazioni</h2>{tabs.map(([t, l, I]) => <button key={t} aria-current={t === cur || undefined} onClick={() => setTab(t)}><I size={15} />{l}</button>)}</nav><div className="scroll"><h3 className="big">{tabs.find(t => t[0] === cur)![1]}</h3><P /></div></section>
+  return <section className="settings coll" aria-label="Impostazioni"><nav><h2>Impostazioni</h2>{tabs.map(([t, l, I]) => <button key={t} aria-current={(t === cur && !sel) || undefined} onClick={() => studio.scegli(t)}><I size={15} /><span>{l}</span></button>)}</nav><Destra id={cur} titolo={tabs.find(t => t[0] === cur)![1]}><P /></Destra></section>
 }
 
 function Site() {

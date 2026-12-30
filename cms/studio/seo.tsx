@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react'
-import { TriangleAlert, Check as Tick, Copy, ExternalLink, Plus, X } from 'lucide-react'
+import { TriangleAlert, Bot, Check as Tick, Copy, ExternalLink, FileText, LayoutTemplate, Map as MapIcon, Plus, Search, X } from 'lucide-react'
 import type { Bots, CmsPage, Entity, PageSchema } from '../core/types.ts'
-import { seoTitle } from '../core/audit.ts'
+import { auditPage, seoTitle } from '../core/audit.ts'
 import { fillText, itemUrl } from '../core/collections.ts'
 import { langName, publicLangs } from '../core/i18n.ts'
 import { answers, BOTS, jsonLd, llmsTxt, robotsTxt, siteChecks, sitemapEntries, type Check as C } from '../core/visibility.ts'
 import { uid } from '../core/ops.ts'
+import { pageOptions } from '../core/pages.ts'
+import { Destra, Riga } from './destra.tsx'
 import { Check, FilePick, Row, Sel, Switch, Txt } from './fields.tsx'
 import { openSettings } from './common.ts'
 import { PageOnGoogle } from './track.tsx'
@@ -13,20 +15,28 @@ import { Tabs } from './keys.tsx'
 import { studio, useStudio } from './state.ts'
 
 type Tab = 'page' | 'answers' | 'ai' | 'files'
-const TABS: [Tab, string][] = [['page', 'Google'], ['answers', 'Risposte'], ['ai', 'AI'], ['files', 'Sitemap']]
-let last: Tab = 'page'
+let last: 'page' | 'answers' = 'page'
 const copy = (t: string) => navigator.clipboard?.writeText(t).then(() => studio.toast('Copiato.'), () => studio.toast('Copia non riuscita: seleziona il testo a mano.', true))
 
+/** A sinistra le pagine, con quello che manca, e ciò che vale per tutto il sito. A destra i campi. */
 export function SeoPanel() {
-  const { lock, locale } = useStudio(), [tab, set] = useState<Tab>(last), go = (t: Tab) => { last = t; set(t) }
-  return <><Tabs id="seo" label="SEO, AEO e GEO" value={tab} onChange={go} list={TABS} />
-    {locale && tab === 'page' && <div className="sec"><p className="help">Qui scrivi in {langName(studio.s.doc!.site.lang).toLowerCase()}. Titoli e descrizioni in {langName(locale).toLowerCase()} stanno nel pannello Lingue.</p></div>}
-    {tab === 'page' ? <Page /> : tab === 'answers' ? <Answers go={go} /> : tab === 'ai' ? <Ai lock={lock} go={go} /> : <Files lock={lock} />}</>
+  const { doc: d, lock, locale, view, scelta, sel } = useStudio(), doc = d!, [tab, set] = useState<'page' | 'answers'>(last), sito = scelta === 'ai' || scelta === 'files', p = studio.page
+  const go = (t: Tab) => { if (t === 'page' || t === 'answers') { last = t; set(t); if (sito) studio.scegli('page') } else studio.scegli(t) }
+  const riga = (p: CmsPage, depth: number) => { const l = auditPage(doc, p).filter(i => i.area === 'SEO'), qui = !sito && !sel && view.kind === 'page' && view.id === p.id, c = p.kind === 'collection' ? doc.collections?.find(x => x.id === p.collection) : undefined
+    return <div className="line" key={p.id} aria-current={qui || undefined} style={{ paddingLeft: 8 + depth * 16 }}><button className="grow" onClick={() => { studio.open({ kind: 'page', id: p.id }); studio.scegli('page') }}>{p.kind === 'collection' ? <LayoutTemplate size={14} /> : p.utility ? <Search size={14} /> : <FileText size={14} />}<span>{c?.name ?? p.title}<small>{p.seo.noindex ? 'Nascosta ai motori di ricerca' : l.length ? `Da fare: ${l.map(i => i.fix ? MANCA[i.fix] : 'titoli').filter((x, k, a) => a.indexOf(x) === k).join(', ')}` : 'A posto'}</small></span></button>{!p.seo.noindex && (l.length ? <TriangleAlert className="warn" size={13} aria-label="Da sistemare" /> : <Tick className="ok-i" size={13} aria-label="A posto" />)}</div> }
+  return <>
+    <h3 className="pgs-h">Pagine</h3><div className="rows">{pageOptions(doc).map(({ page, depth }) => riga(page, depth))}{doc.pages.filter(p => p.kind === 'collection' || p.utility === 'search').map(p => riga(p, 0))}</div>
+    <h3 className="pgs-h">Tutto il sito</h3><div className="rows"><Riga id="ai" icona={<Bot size={14} />} nome="Per le AI" sotto="Chi siete, chi può leggere, llms.txt" /><Riga id="files" icona={<MapIcon size={14} />} nome="Sitemap e robots" sotto="Cosa trovano i motori di ricerca" /></div>
+    {!sito ? <Destra id={`${tab}${p?.id}`} titolo={p?.title ?? 'SEO'} sotto={p && !p.kind ? p.slug : undefined} chiudi={innerWidth < 1100 ? () => studio.scegli(null) : undefined}><Tabs id="seo" label="SEO della pagina" value={tab} onChange={go} list={[['page', 'Google'], ['answers', 'Risposte']] as const} />
+      {locale && tab === 'page' && <div className="sec"><p className="help">Qui scrivi in {langName(doc.site.lang).toLowerCase()}. Titoli e descrizioni in {langName(locale).toLowerCase()} stanno nel pannello Lingue.</p></div>}{tab === 'page' ? <Page /> : <Answers go={go} />}</Destra>
+      : <Destra id={scelta!} titolo={scelta === 'ai' ? 'Per le AI' : 'Sitemap e robots'} sotto="Tutto il sito" chiudi={() => studio.scegli(null)}>{scelta === 'ai' ? <Ai lock={lock} go={go} /> : <Files lock={lock} />}</Destra>}
+  </>
 }
+const MANCA = { title: 'titolo lungo', description: 'descrizione', image: 'immagine', slug: 'indirizzo', alt: 'foto', link: 'link' }
 
 const KINDS: { value: PageSchema | ''; label: string }[] = [{ value: '', label: 'Automatico' }, { value: 'page', label: 'Pagina normale' }, { value: 'about', label: 'Chi siamo' }, { value: 'contact', label: 'Contatti' }, { value: 'article', label: 'Articolo' }, { value: 'service', label: 'Servizio' }, { value: 'product', label: 'Prodotto' }]
 /** breve = nella colonna di destra: anteprima, titolo, descrizione, immagine e se si trova su Google. Il resto sta nel pannello SEO. */
-export function Page({ breve }: { breve?: boolean }) {
+export function Page({ breve, solo }: { breve?: boolean; /** un campo solo: la correzione aperta da Controllo */ solo?: 'title' | 'description' | 'image' }) {
   const { doc, schema, lock } = useStudio(), p = studio.page, site = doc!.site
   if (!p) return <div className="sec"><p className="help">Apri una pagina per vederne la SEO.</p></div>
   const put = (seo: CmsPage['seo'], k: string) => studio.run([{ op: 'page.update', id: p.id, seo }], p.id + k)
@@ -34,16 +44,16 @@ export function Page({ breve }: { breve?: boolean }) {
   const count = (n: number, max: number) => <small className={n > max ? 'bad' : ''}>{n} di {max}</small>, hold = (l: string[]) => l.map(k => <code key={k}>{`{${k}}`}</code>), ld = jsonLd(doc!, schema, p, ref)
   return <>
     <div className="sec"><div className="serp"><small>{site.url.replace(/^https?:\/\//, '').replace(/\/$/, '')}{path === '/' ? '' : ' › ' + path.slice(1).replaceAll('/', ' › ')}</small><strong>{name}</strong><p>{show(p.seo.description ?? '') || site.description || 'Senza descrizione Google sceglie da sola un pezzo di pagina.'}</p></div></div>
-    <div className="sec">{!breve && <h3>{p.title}</h3>}
-      <Row label="Titolo" stack><Txt label="Titolo SEO" value={p.seo.title ?? ''} placeholder={c ? '{$name}' : seoTitle(doc!, { ...p, seo: {} })} onChange={title => put({ title }, 'st')} />{count(name.length, 60)}</Row>
-      <Row label="Descrizione" stack><Txt label="Descrizione SEO" area value={p.seo.description ?? ''} onChange={description => put({ description }, 'sd')} />{count(show(p.seo.description ?? '').length, 160)}</Row>
+    <div className="sec">
+      {(!solo || solo === 'title') && <Row label="Titolo" stack><Txt label="Titolo SEO" value={p.seo.title ?? ''} placeholder={c ? '{$name}' : seoTitle(doc!, { ...p, seo: {} })} onChange={title => put({ title }, 'st')} />{count(name.length, 60)}</Row>}
+      {(!solo || solo === 'description') && <Row label="Descrizione" stack><Txt label="Descrizione SEO" area value={p.seo.description ?? ''} onChange={description => put({ description }, 'sd')} />{count(show(p.seo.description ?? '').length, 160)}</Row>}
       {c && <p className="help">Vale per tutte le voci. Metti un campo tra graffe: {hold(['$name', ...c.fields.filter(f => !['image', 'video', 'body', 'link', 'gallery'].includes(f.type)).map(f => f.key)])}</p>}
-      {c && c.fields.some(f => f.type === 'image') && <Row label="Immagine della voce" stack><Sel label="Immagine della voce" value={p.seo.imageField ?? ''} onChange={v => put({ imageField: v }, 'sf')} options={[{ value: '', label: 'Nessuna' }, ...c.fields.filter(f => f.type === 'image').map(f => ({ value: f.key, label: f.label }))]} /></Row>}
-      <Row label="Immagine di condivisione" stack help="1200 × 630 px, JPG o PNG."><FilePick kind="image" value={p.seo.image ?? ''} onPick={image => put({ image }, 'si')} /></Row>
+      {c && (!solo || solo === 'image') && c.fields.some(f => f.type === 'image') && <Row label="Immagine della voce" stack><Sel label="Immagine della voce" value={p.seo.imageField ?? ''} onChange={v => put({ imageField: v }, 'sf')} options={[{ value: '', label: 'Nessuna' }, ...c.fields.filter(f => f.type === 'image').map(f => ({ value: f.key, label: f.label }))]} /></Row>}
+      {(!solo || solo === 'image') && <Row label="Immagine di condivisione" stack help="1200 × 630 px, JPG o PNG."><FilePick kind="image" value={p.seo.image ?? ''} onPick={image => put({ image }, 'si')} /></Row>}
       {!c && !breve && <Row label="URL canonico" stack><Txt label="URL canonico" commit placeholder="Vuoto = questa pagina" value={p.seo.canonical ?? ''} onChange={canonical => put({ canonical }, 'sc')} /></Row>}
-      <Check label="Nascondi ai motori di ricerca" value={!!p.seo.noindex} onChange={v => put({ noindex: v || (null as any) }, 'sn')} />
+      {!solo && <Check label="Nascondi ai motori di ricerca" value={!!p.seo.noindex} onChange={v => put({ noindex: v || (null as any) }, 'sn')} />}
       {!p.seo.noindex && !breve && <Check label="Lascia fuori dalla sitemap" value={!!p.seo.nositemap} onChange={v => put({ nositemap: v || (null as any) }, 'sx')} />}
-      {breve && <button className="btn" onClick={() => studio.set({ panel: 'seo' })}>Altre impostazioni SEO</button>}</div>
+      {breve && !solo && <button className="btn" onClick={() => studio.set({ panel: 'seo' })}>Altre impostazioni SEO</button>}</div>
     {!breve && <>
     <PageOnGoogle p={p} />
     {!lock && <div className="sec"><button className="btn" onClick={() => openSettings('track')}>{site.track?.google || site.track?.ga || site.track?.pixel ? 'Google e Pixel del sito' : 'Collega Google e Pixel'}</button></div>}
@@ -80,7 +90,7 @@ function Ai({ lock, go }: { lock: boolean; go: (t: Tab) => void }) {
   const put = (x: Partial<Entity>, k: string) => { const n = { ...e, ...x }; for (const [q, v] of Object.entries(n)) if (!v || (Array.isArray(v) && !v.length)) delete (n as any)[q]; studio.run([{ op: 'site.update', site: { entity: Object.keys(n).length ? n : undefined } }], 'ent' + k) }
   const T = (k: keyof Entity, label: string, ph = '', area = false) => <Row label={label} stack><Txt label={label} area={area} placeholder={ph} value={(e[k] as string) ?? ''} onChange={v => put({ [k]: v }, k)} /></Row>, person = e.type === 'Person'
   return <>
-    <div className="sec"><p className="help">Come il sito si presenta a ChatGPT, Claude, Gemini e Perplexity (GEO).</p><List l={l} run={c => c.do === 'domain' ? !lock && studio.set({ panel: 'settings' }) : document.getElementById(`geo-${c.do}`)?.scrollIntoView({ behavior: 'smooth' })} /></div>
+    <div className="sec"><p className="help">Come il sito si presenta a ChatGPT, Claude, Gemini e Perplexity (GEO).</p><List l={l} run={c => c.do === 'domain' ? !lock && openSettings('site') : document.getElementById(`geo-${c.do}`)?.scrollIntoView({ behavior: 'smooth' })} /></div>
     {!lock && <>
       <div className="sec" id="geo-entity"><h3>Chi c'è dietro al sito</h3>
         <Row label="Che cosa siete" stack><Sel label="Che cosa siete" value={e.type ?? ''} onChange={type => put({ type: (type || undefined) as Entity['type'] }, 't')} options={TYPES} /></Row>

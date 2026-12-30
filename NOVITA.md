@@ -2,6 +2,17 @@
 
 La versione installata in un sito è in `cms/versione.json`. Per aggiornarlo: `/patchwork aggiorna` in Claude Code.
 
+## 0.5.0
+
+- **A sinistra scegli, a destra lavori.** Vale per ogni pannello: la barra a sinistra resta ferma con il suo elenco, la colonna di destra mostra ciò che hai scelto e tutto quello che ci puoi fare. Se clicchi un elemento nella pagina, la destra segue quello.
+- **Controllo sistema i problemi sul posto.** Scegli un avviso e a destra compare solo il campo che lo risolve, poi passi al prossimo. Segnala anche gli indirizzi provvisori o difficili da leggere.
+- **Indirizzi delle pagine.** Ogni pagina mostra i suoi vecchi indirizzi e puoi aggiungerne a mano, utile quando arrivi da un altro sito. L'elenco completo è in Pagine, Vecchi indirizzi.
+- **Nuova pagina, duplica, elimina** e le pagine di utilità si gestiscono dalla colonna di destra.
+- **SEO**: a sinistra le pagine con ciò che manca, a destra i campi. A parte, le voci per tutto il sito.
+- **Link**: scegli una destinazione, vedi dove compare e la cambi ovunque in un colpo.
+- **Versioni**: prima di ripristinare vedi che cosa cambia, che cosa ritorna e che cosa sparisce.
+- Colori, stili di testo, contatti, componenti e file dicono dove sono usati.
+
 ## 0.4.2
 
 - **Collezioni in due colonne.** A sinistra resta fissa la barra con le collezioni. A destra c'è quella scelta: voci, ricerca, scheda, campi e impostazioni. La voce che apri si vede anche nella pagina.

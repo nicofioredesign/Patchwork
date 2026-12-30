@@ -34,6 +34,12 @@ const shape = (c: Collection, shared: Set<string>) => [c.name, c.singular, c.slu
 /** Solo le immagini che ci sono da entrambe le parti: una nuova porta già con sé il suo punto. */
 const focuses = (d: CmsDoc, o: CmsDoc) => d.assets.filter(a => o.assets.some(x => x.id === a.id)).map(a => [a.id, a.focus ?? 0, a.deco ? 0 : a.alt ?? '']).sort((a, b) => a[0] < b[0] ? -1 : 1)
 /** Cosa è diverso tra il sito online e la bozza, una riga per parte. */
+/** I reindirizzamenti aggiunti o tolti a mano. Quelli nati spostando una pagina la seguono da soli e non contano. */
+function aMano(online: CmsDoc, draft: CmsDoc) {
+  const di = (d: CmsDoc) => [d.site.lang, ...(d.site.locales ?? []).map(l => l.code)].map(c => [c, addresses(d, c)] as const), A = di(online), B = new Map(di(draft)), era = new Set(A.flatMap(([, m]) => [...m.values()])), qui = new Set([...B.values()].flatMap(m => [...m.values()]))
+  const a = new Map(online.redirects.map(r => [r.from, r.to])), b = new Set(draft.redirects.map(r => r.from)), mossa = (x: string, y: string) => A.some(([c, m]) => [...m].some(([id, s]) => s === x && B.get(c)?.get(id) === y))
+  return { messi: draft.redirects.filter(r => !era.has(r.from) && a.get(r.from) !== r.to && !(a.has(r.from) && mossa(a.get(r.from)!, r.to))), tolti: online.redirects.filter(r => !b.has(r.from) && !qui.has(r.from) && qui.has(r.to)) }
+}
 export function changes(online: CmsDoc, draft: CmsDoc): Change[] {
   const out: Change[] = [], langs = new Set([...onLangs(online)].filter(c => onLangs(draft).has(c))), ta = translated(online, langs), tb = translated(draft, langs)
   const diff = <T extends { id: string }>(pre: string, group: Group, a: T[], b: T[], name: (x: T) => string, kind: (x: T) => string, sig: (x: T) => unknown) => {
@@ -58,6 +64,7 @@ export function changes(online: CmsDoc, draft: CmsDoc): Change[] {
   one('langs', 'Lingue', 'Quali lingue sono online', [online.site.locales ?? []].map(l => l.filter(x => x.on)), [draft.site.locales ?? []].map(l => l.filter(x => x.on)))
   one('focus', 'Immagini', 'Testi alternativi e punto focale', [focuses(online, draft), ta('focus')], [focuses(draft, online), tb('focus')])
   one('plugins', 'Plugin', 'Accesi, spenti e opzioni', online.plugins, draft.plugins)
+  const mano = aMano(online, draft); one('redirects', 'Vecchi indirizzi', 'Reindirizzamenti scritti a mano', [], [...mano.messi, ...mano.tolti])
   return out
 }
 
@@ -124,7 +131,8 @@ export function compose(online: CmsDoc, draft: CmsDoc, wanted: Iterable<string> 
   const seen = new Map<string, string>(); for (const p of out.pages) { const o = seen.get(p.slug); if (o) throw new CmsError(`"${o}" e "${p.title}" avrebbero lo stesso indirizzo: pubblicale insieme.`); seen.set(p.slug, p.title) }
   if (!seen.has('/')) throw new CmsError('Manca la home.')
   const live = new Set([out.site.lang, ...(out.site.locales ?? []).filter(l => l.on).map(l => l.code)].flatMap(c => [...addresses(out, c).values()])), red = new Map<string, string>()
-  for (const r of [...draft.redirects, ...online.redirects]) if (!live.has(r.from) && (live.has(r.to) || !red.has(r.from)) && !(red.has(r.from) && live.has(red.get(r.from)!))) red.set(r.from, r.to)
+  const mano = aMano(online, draft), via = new Set((on('redirects') ? mano.tolti : mano.messi).map(r => r.from)), si = on('redirects')
+  for (const r of [...draft.redirects.filter(r => si || !via.has(r.from)), ...online.redirects.filter(r => !si || !via.has(r.from))]) if (!live.has(r.from) && (live.has(r.to) || !red.has(r.from)) && !(red.has(r.from) && live.has(red.get(r.from)!))) red.set(r.from, r.to)
   out.redirects = [...red].filter(([f, t]) => f !== t && live.has(t)).map(([f, t]) => ({ from: f, to: t }))
   // resta qualcosa da pubblicare: la revisione online non avanza
   out.rev = online.rev

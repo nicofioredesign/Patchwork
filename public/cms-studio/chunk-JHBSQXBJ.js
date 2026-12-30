@@ -1,0 +1,1 @@
+import{a,b,c,d,e,f,g,h,i,j,k}from"./chunk-JCF4PI6W.js";import"./chunk-YXAMAC3W.js";import"./chunk-SIVGHF34.js";import"./chunk-KBKVXAJH.js";import"./chunk-X3E5JI7W.js";import"./chunk-SQE76S5B.js";export{j as BodyInput,h as Campo,b as Collections,i as ItemEditor,c as NewCollection,e as Riga,k as Setup,g as VoceEditor,a as createCollection,d as mini,f as vuotoDi};
