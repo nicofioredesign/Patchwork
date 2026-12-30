@@ -2,6 +2,12 @@
 
 La versione installata in un sito è in `cms/versione.json`. Per aggiornarlo: `/patchwork aggiorna` in Claude Code.
 
+## 0.4.1
+
+- **La pagina nella colonna di destra.** Apri una pagina e a destra trovi nome, indirizzo, anteprima di Google, titolo, descrizione e immagine di condivisione. Se la pagina mostra anche dei progetti, l'elenco è nella scheda accanto.
+- **Le pagine di collezione** aprono a destra l'elenco delle voci, con "+" in alto.
+- **Campi a tutta larghezza** nella colonna di destra, con il nome sopra.
+
 ## 0.4.0
 
 - **Aggiungere è veloce.** Scrivi il nome e la scheda si apre. Con più foto nasce una voce per foto; un elenco incollato diventa tante voci.

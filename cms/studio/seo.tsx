@@ -25,7 +25,8 @@ export function SeoPanel() {
 }
 
 const KINDS: { value: PageSchema | ''; label: string }[] = [{ value: '', label: 'Automatico' }, { value: 'page', label: 'Pagina normale' }, { value: 'about', label: 'Chi siamo' }, { value: 'contact', label: 'Contatti' }, { value: 'article', label: 'Articolo' }, { value: 'service', label: 'Servizio' }, { value: 'product', label: 'Prodotto' }]
-function Page() {
+/** breve = nella colonna di destra: anteprima, titolo, descrizione, immagine e se si trova su Google. Il resto sta nel pannello SEO. */
+export function Page({ breve }: { breve?: boolean }) {
   const { doc, schema, lock } = useStudio(), p = studio.page, site = doc!.site
   if (!p) return <div className="sec"><p className="help">Apri una pagina per vederne la SEO.</p></div>
   const put = (seo: CmsPage['seo'], k: string) => studio.run([{ op: 'page.update', id: p.id, seo }], p.id + k)
@@ -33,22 +34,24 @@ function Page() {
   const count = (n: number, max: number) => <small className={n > max ? 'bad' : ''}>{n} di {max}</small>, hold = (l: string[]) => l.map(k => <code key={k}>{`{${k}}`}</code>), ld = jsonLd(doc!, schema, p, ref)
   return <>
     <div className="sec"><div className="serp"><small>{site.url.replace(/^https?:\/\//, '').replace(/\/$/, '')}{path === '/' ? '' : ' › ' + path.slice(1).replaceAll('/', ' › ')}</small><strong>{name}</strong><p>{show(p.seo.description ?? '') || site.description || 'Senza descrizione Google sceglie da sola un pezzo di pagina.'}</p></div></div>
-    <div className="sec"><h3>{p.title}</h3>
+    <div className="sec">{!breve && <h3>{p.title}</h3>}
       <Row label="Titolo" stack><Txt label="Titolo SEO" value={p.seo.title ?? ''} placeholder={c ? '{$name}' : seoTitle(doc!, { ...p, seo: {} })} onChange={title => put({ title }, 'st')} />{count(name.length, 60)}</Row>
       <Row label="Descrizione" stack><Txt label="Descrizione SEO" area value={p.seo.description ?? ''} onChange={description => put({ description }, 'sd')} />{count(show(p.seo.description ?? '').length, 160)}</Row>
       {c && <p className="help">Vale per tutte le voci. Metti un campo tra graffe: {hold(['$name', ...c.fields.filter(f => !['image', 'video', 'body', 'link', 'gallery'].includes(f.type)).map(f => f.key)])}</p>}
       {c && c.fields.some(f => f.type === 'image') && <Row label="Immagine della voce" stack><Sel label="Immagine della voce" value={p.seo.imageField ?? ''} onChange={v => put({ imageField: v }, 'sf')} options={[{ value: '', label: 'Nessuna' }, ...c.fields.filter(f => f.type === 'image').map(f => ({ value: f.key, label: f.label }))]} /></Row>}
       <Row label="Immagine di condivisione" stack help="1200 × 630 px, JPG o PNG."><FilePick kind="image" value={p.seo.image ?? ''} onPick={image => put({ image }, 'si')} /></Row>
-      {!c && <Row label="URL canonico" stack><Txt label="URL canonico" commit placeholder="Vuoto = questa pagina" value={p.seo.canonical ?? ''} onChange={canonical => put({ canonical }, 'sc')} /></Row>}
+      {!c && !breve && <Row label="URL canonico" stack><Txt label="URL canonico" commit placeholder="Vuoto = questa pagina" value={p.seo.canonical ?? ''} onChange={canonical => put({ canonical }, 'sc')} /></Row>}
       <Check label="Nascondi ai motori di ricerca" value={!!p.seo.noindex} onChange={v => put({ noindex: v || (null as any) }, 'sn')} />
-      {!p.seo.noindex && <Check label="Lascia fuori dalla sitemap" value={!!p.seo.nositemap} onChange={v => put({ nositemap: v || (null as any) }, 'sx')} />}</div>
+      {!p.seo.noindex && !breve && <Check label="Lascia fuori dalla sitemap" value={!!p.seo.nositemap} onChange={v => put({ nositemap: v || (null as any) }, 'sx')} />}
+      {breve && <button className="btn" onClick={() => studio.set({ panel: 'seo' })}>Altre impostazioni SEO</button>}</div>
+    {!breve && <>
     <PageOnGoogle p={p} />
     {!lock && <div className="sec"><button className="btn" onClick={() => openSettings('track')}>{site.track?.google || site.track?.ga || site.track?.pixel ? 'Google e Pixel del sito' : 'Collega Google e Pixel'}</button></div>}
     {!p.utility && <div className="sec"><h3>Dati strutturati</h3>
       <Row label="Di cosa parla" stack help={p.seo.schema ? undefined : c?.fields.some(f => f.type === 'date') ? 'Ha una data e un testo: è un articolo.' : 'Pagina normale, con percorso, domande e autore del sito.'}><Sel label="Di cosa parla la pagina" value={p.seo.schema ?? ''} onChange={schema => put({ schema: schema as PageSchema }, 'sk')} options={KINDS} /></Row>
       {(p.seo.schema === 'service' || p.seo.schema === 'product') && <Row label="Prezzo" stack help={c ? 'Un numero, oppure un campo tra graffe.' : 'Solo se è scritto anche nella pagina.'}><div className="inline"><Txt label="Prezzo" value={p.seo.price ?? ''} onChange={price => put({ price }, 'sp')} /><Sel label="Valuta" value={p.seo.currency || 'EUR'} onChange={currency => put({ currency }, 'sv')} options={['EUR', 'USD', 'GBP', 'CHF'].map(v => ({ value: v, label: v }))} /></div></Row>}
       {ld ? <details><summary>Vedi il codice</summary><pre>{JSON.stringify(ld, null, 1)}</pre><button className="btn" onClick={() => copy(JSON.stringify(ld, null, 1))}><Copy size={13} />Copia</button></details> : <p className="help">Compaiono quando in Impostazioni c'è un dominio che inizia con https://.</p>}</div>}
-    {!lock && <div className="sec"><p className="help">Nome, dominio e valori di riserva per tutto il sito stanno in Impostazioni.</p></div>}
+    {!lock && <div className="sec"><p className="help">Nome, dominio e valori di riserva per tutto il sito stanno in Impostazioni.</p></div>}</>}
   </>
 }
 

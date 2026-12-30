@@ -119,7 +119,7 @@ function Pages() {
         {!lock && p && <button className="ic" title="Impostazioni pagina" aria-label={`Impostazioni di ${p.title}`} aria-expanded={open === p.id} onClick={() => { setOpen(open === p.id ? '' : p.id); setAdd(null) }}><SlidersHorizontal size={13} /></button>}
         {!lock && !home && p && <Grip />}
       </div>
-      {!lock && p && open === p.id && <PageSettings key={p.id + p.slug} p={p} origin={origin} copy={e => copyPage(p, e)} sub={home ? undefined : () => { setAdd({ parent: p.id }); setOpen(''); opened(n.path) }} />}
+      {!lock && p && open === p.id && <PageSettings key={p.id + p.slug} p={p} copy={e => copyPage(p, e)} sub={home ? undefined : () => { setAdd({ parent: p.id }); setOpen(''); opened(n.path) }} />}
       {!closed && c > 0 && <div role="group">{n.children.map((k, i) => line(k, depth + 1, [...more, i < c - 1 || sub]))}</div>}
       {add?.parent === p?.id && add && p ? <NewPage parent={p.id} origin={origin} close={() => setAdd(null)} />
         : sub && <button className="pg pg-new" style={{ paddingLeft: pageIn(depth + 1) }} aria-label={`Aggiungi una sottopagina a ${p!.title}`} onClick={() => { setAdd({ parent: p!.id }); setOpen('') }}>{lines([...more, false], true)}<i className="tw" /><Plus size={13} />Sottopagina</button>}
@@ -169,15 +169,22 @@ function NewPage({ parent, origin, close }: { parent: string; origin: string; cl
     <p className="url">{origin}{base}/<b>{s || '…'}</b></p>{taken && <p className="bad" role="alert">C'è già una pagina a questo indirizzo.</p>}
     <div className="btns"><button type="button" className="btn" onClick={close}>Annulla</button><button className="btn pri" disabled={!title.trim() || !s || taken}>Crea</button></div></form>
 }
-function PageSettings({ p, origin, copy, sub }: { p: CmsPage; origin: string; sub?: () => void; copy: (empty?: boolean) => void }) {
-  const doc = useStudio().doc!, kids = descendants(doc, p), [ask, setAsk] = useState(false), home = p.slug === '/', base = parentPath(p.slug) ?? '', n = `${kids.length} ${kids.length === 1 ? 'sottopagina' : 'sottopagine'}`
-  const del = () => { const at = parentOf(doc, p)?.id ?? doc.pages[0].id; if (studio.run([{ op: 'page.delete', id: p.id, deep: true }])) studio.open({ kind: 'page', id: at }) }
-  return <div className="newpg">
+/** Nome, posizione e indirizzo di una pagina: gli stessi campi nell'elenco delle pagine e nella colonna di destra. */
+export function PageAddress({ p }: { p: CmsPage }) {
+  const doc = useStudio().doc!, origin = doc.site.url.replace(/^https?:\/\/|\/$/g, ''), kids = descendants(doc, p), home = p.slug === '/', base = parentPath(p.slug) ?? '', n = `${kids.length} ${kids.length === 1 ? 'sottopagina' : 'sottopagine'}`
+  return <>
     <Row label="Nome" stack><Txt label="Nome della pagina" value={p.title} onChange={title => studio.run([{ op: 'page.update', id: p.id, title }], p.id + 't')} /></Row>
     {home ? <p className="help">È la pagina iniziale: il suo indirizzo è {origin}.</p> : <>
       <Row label="Dove sta" stack><Sel label="Dove sta" value={parentOf(doc, p)?.id ?? ''} onChange={v => studio.run([{ op: 'page.nest', id: p.id, parentId: v || null }])} options={placeOptions(doc, p)} /></Row>
       <Row label="Indirizzo" stack><Txt label="Indirizzo" commit value={segment(p.slug)} onChange={v => { const s = slugOf(v); if (s) studio.run([{ op: 'page.update', id: p.id, slug: `${base}/${s}` }]) }} /></Row><p className="url">{origin}{base}/<b>{segment(p.slug)}</b></p>
       {kids.length > 0 && <p className="help">Se cambi indirizzo o posizione, {kids.length === 1 ? 'la sottopagina la segue' : `le ${n} la seguono`}.</p>}</>}
+  </>
+}
+function PageSettings({ p, copy, sub }: { p: CmsPage; sub?: () => void; copy: (empty?: boolean) => void }) {
+  const doc = useStudio().doc!, kids = descendants(doc, p), [ask, setAsk] = useState(false), home = p.slug === '/', n = `${kids.length} ${kids.length === 1 ? 'sottopagina' : 'sottopagine'}`
+  const del = () => { const at = parentOf(doc, p)?.id ?? doc.pages[0].id; if (studio.run([{ op: 'page.delete', id: p.id, deep: true }])) studio.open({ kind: 'page', id: at }) }
+  return <div className="newpg">
+    <PageAddress p={p} />
     <div className="btns">{sub && <button className="btn" onClick={sub}><Plus size={13} />Sottopagina</button>}<button className="btn" onClick={() => { studio.open({ kind: 'page', id: p.id }); studio.set({ panel: 'seo' }) }}><Search size={13} />SEO</button><button className="btn" onClick={() => copy()}><Copy size={13} />Duplica</button>{picsIn(studio.s.doc!, studio.s.schema, p.root).some(x => x.src) && <button className="btn" title="Stesse sezioni e colonne, con i segnaposto al posto delle foto" onClick={() => copy(true)}><Images size={13} />Duplica senza foto</button>}{!home && <button className="btn" onClick={() => setAsk(true)}><Trash2 size={13} />Elimina</button>}</div>
     {ask && <div className="ask"><p>Eliminare {p.title}?{kids.length > 0 && ` Se ne ${kids.length === 1 ? 'va anche' : 'vanno anche'} ${n}: per tenerle, spostale prima.`} Puoi sempre annullare.</p><div className="btns"><button className="btn" onClick={() => setAsk(false)}>Annulla</button><button className="btn pri" onClick={del}>{kids.length ? 'Elimina tutto' : 'Elimina'}</button></div></div>}
   </div>

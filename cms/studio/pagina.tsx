@@ -1,0 +1,15 @@
+import type { ReactNode } from 'react'
+import type { CmsPage } from '../core/types.ts'
+import { PageAddress } from './left.tsx'
+import { Page as Seo } from './seo.tsx'
+import { studio, useStudio } from './state.ts'
+
+/** La colonna di destra quando non hai scelto niente: la pagina stessa. Nome, indirizzo e come appare su Google. */
+export function PaginaQui({ p, testa, resto }: { p: CmsPage; testa?: ReactNode; /** i testi della pagina, sezione per sezione */ resto?: ReactNode }) {
+  const { doc, lock } = useStudio(), c = p.kind === 'collection' ? doc!.collections?.find(x => x.id === p.collection) : undefined
+  return <aside className="right qui pag"><div className="scroll" key={p.id}>{testa}<header className="sel-h"><strong>{c?.name ?? p.title}</strong><small>{c ? `${c.slug}/…` : p.utility ? '' : p.slug}</small></header>
+    {c ? <div className="sec"><p className="help">Ogni voce ha il suo indirizzo: entra nella voce per cambiarlo.</p></div> : p.utility ? null : lock ? <div className="sec"><p className="help">Nome e indirizzo li cambia chi ha l'accesso completo.</p></div> : <div className="sec pag-a" key={p.slug}><PageAddress p={p} /></div>}
+    {p.utility !== 'notfound' && p.utility !== 'closed' && <><h4 className="prop-h">Su Google{c && ', per tutte le voci'}</h4><Seo breve /></>}
+    {resto && <details className="fgroup vq-x"><summary>Testi della pagina</summary>{resto}</details>}
+    <div className="sec"><p className="help">Per cambiare un testo, cliccalo nella pagina.{studio.s.lock ? '' : ' Per lo stile, sceglilo e apri Stile.'}</p></div></div></aside>
+}

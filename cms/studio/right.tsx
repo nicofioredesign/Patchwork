@@ -23,11 +23,12 @@ import { studio, useStudio } from './state.ts'
 import { fonti, scelta } from './vicine.ts'
 
 const Qui = lazy(() => import('./qui.tsx').then(m => ({ default: m.QuiVoci })))
+const PaginaQui = lazy(() => import('./pagina.tsx').then(m => ({ default: m.PaginaQui })))
 const FileInspector = lazy(() => import('./files.tsx').then(m => ({ default: m.FileInspector })))
 const NOMI = { content: 'Contenuto', style: 'Stile', motion: 'Interazioni' }
 const Schede = ({ list, tab }: { list: (keyof typeof NOMI)[]; tab: keyof typeof NOMI }) => <Tabs id="prop" label="Proprietà" value={tab} onChange={tab => studio.set({ tab })} list={list.map(t => [t, NOMI[t]] as const)} />
 export function Inspector() {
-  const s = useStudio(), hit = studio.selected()
+  const s = useStudio(), hit = studio.selected(), [lato, setLato] = useState<{ view: unknown; sel: string | null; v: 'content' | 'page' } | null>(null)
   // in Contenuto si va dritti al campo della parte scelta
   useEffect(() => { if (s.tab === 'content') document.querySelector('.right [data-cur]')?.scrollIntoView({ block: 'nearest' }) }, [s.sel, s.inner, s.path, s.tab])
   if (s.panel === 'files' && s.files?.some(id => s.doc!.assets.some(a => a.id === id))) return <Suspense fallback={<aside className="right" />}><FileInspector /></Suspense>
@@ -35,17 +36,20 @@ export function Inspector() {
   // la pagina mostra dei progetti: senza niente di scelto si vede l'elenco, con un loro testo o una loro foto scelta quel progetto
   const pagina = studio.page, ref = studio.itemRef(), presa = scelta(s.doc!, s.schema, s.sel, s.path, ref), l = pagina && !s.locale && s.mode === 'edit' ? fonti(s.doc!, s.schema, pagina, s.ordine, ref) : [], libera = !hit || (!s.path && !!studio.block(hit.node.type)?.intero)
   // con Collezioni aperto l'elenco è già lì
-  if (l.length && ((libera && s.panel !== 'collections') || (presa && s.tab === 'content' && l.some(x => x.id === presa.fonte)))) {
-    let tutta: CmsNode | undefined = hit && libera ? hit.node : undefined; if (!tutta) walk(pagina!.root, n => { if (!tutta && studio.block(n.type)?.intero) tutta = n })
-    return <Suspense fallback={<aside className="right" />}><Qui l={l} presa={presa} tabs={!libera && !s.lock ? <Schede list={['content', 'style', ...(allowed(s.doc!, 'motion') && studio.block(hit!.node.type)?.area !== 'shell' ? ['motion' as const] : [])]} tab="content" /> : undefined} resto={tutta && studio.block(tutta.type) && Object.keys(s.lock ? content(studio.block(tutta.type)!.fields) : studio.block(tutta.type)!.fields).some(k => k !== 'cmsSlug') ? <Content node={tutta} canComponent={false} /> : undefined} /></Suspense>
-  }
+  const nudo = libera ? hit?.node : undefined, elenco = l.length > 0 && libera && s.panel !== 'collections', suLato = (v: 'content' | 'page', sel = s.sel) => setLato({ view: s.view, sel, v }), /* la pagina di una collezione apre le sue voci, le altre indirizzo e SEO; un clic nella pagina porta al contenuto */ suPagina = (lato && lato.view === s.view && lato.sel === s.sel ? lato.v : hit || pagina?.kind === 'collection' ? 'content' : 'page') === 'page'
+  let tutta: CmsNode | undefined = nudo; if (!tutta && pagina) walk(pagina.root, n => { if (!tutta && studio.block(n.type)?.intero) tutta = n })
+  const campi = tutta && studio.block(tutta.type)?.fields, resto = campi && Object.keys(s.lock ? content(campi) : campi).some(k => k !== 'cmsSlug') ? <Content node={tutta!} canComponent={false} /> : undefined
+  // la pagina ha un posto suo, accanto al suo contenuto. Con SEO aperto gli stessi campi sono già a sinistra
+  const conPagina = !!pagina && !s.locale && s.mode === 'edit' && s.panel !== 'seo', testa = conPagina && (elenco || nudo) ? <Tabs id="lato" label="Che cosa vedi" value={suPagina ? 'page' : 'content'} onChange={t => suLato(t)} list={[['content', elenco && l.length === 1 ? l[0].c?.name ?? l[0].e!.label : 'Contenuto'], ['page', 'Pagina']] as const} /> : undefined
+  if (conPagina && (testa ? suPagina && !s.dentro : !hit)) return <Suspense fallback={<aside className="right" />}><PaginaQui p={pagina!} testa={testa} resto={testa ? undefined : resto} /></Suspense>
+  if (elenco || (l.length && presa && s.tab === 'content' && l.some(x => x.id === presa.fonte))) return <Suspense fallback={<aside className="right" />}><Qui l={l} presa={presa} testa={testa} indietro={() => suLato('content', null)} tabs={!libera && !s.lock ? <Schede list={['content', 'style', ...(allowed(s.doc!, 'motion') && studio.block(hit!.node.type)?.area !== 'shell' ? ['motion' as const] : [])]} tab="content" /> : undefined} resto={resto} /></Suspense>
   if (!hit) return <aside className="right"><div className="empty"><p>Clicca un elemento nella pagina per modificarlo.</p><p>Su un testo il cursore entra subito: scrivi e premi Invio.</p></div></aside>
   const { node, parent } = hit, comp = node.type === 'component', count = (studio.target()?.node.motion ?? node.motion)?.length
   // una pagina importata intera non ha un riquadro da vestire: lo stile si dà ai suoi testi. Quelli del layout non hanno interazioni
   const def = studio.block(node.type), nude = !!def?.intero && !s.path, tab = nude || (def?.area === 'shell' && s.tab === 'motion') ? 'content' : s.tab
   if (s.locale) return <Translation node={node} />
-  if (s.lock) return <aside className="right"><header className="sel-h"><strong>{studio.label(node)}</strong></header><div className="scroll" key={node.id}>{comp ? <InstanceFields node={node} /> : <Content node={node} canComponent={false} />}</div></aside>
-  return <aside className="right">
+  if (s.lock) return <aside className="right">{testa}<header className="sel-h"><strong>{studio.label(node)}</strong></header><div className="scroll" key={node.id}>{comp ? <InstanceFields node={node} /> : <Content node={node} canComponent={false} />}</div></aside>
+  return <aside className="right">{testa}
     <header className="sel-h">
       <Txt label="Nome dell'elemento" commit value={studio.label(node)} onChange={name => studio.run([{ op: 'node.update', id: node.id, name }])} />
       <button className="ic" title="Sposta prima (Alt ↑)" aria-label="Sposta prima" disabled={!parent || !hit.index} onClick={() => studio.shift(-1)}><ArrowUp size={14} /></button>
@@ -54,7 +58,7 @@ export function Inspector() {
       <button className="ic" title="Elimina (Canc)" aria-label="Elimina" disabled={!parent} onClick={() => studio.remove()}><Trash2 size={14} /></button>
     </header>
     <PartPick node={node} />
-    <Tabs id="prop" label="Proprietà" value={tab} onChange={tab => studio.set({ tab })} list={([['content', 'Contenuto'], ['style', 'Stile'], ['motion', `Interazioni${count ? ` ${count}` : ''}`]] as const).filter(([t]) => t === 'content' || (!nude && (t !== 'motion' || (allowed(s.doc!, 'motion') && def?.area !== 'shell'))))} />
+    {!(nude && testa) && <Tabs id="prop" label="Proprietà" value={tab} onChange={tab => studio.set({ tab })} list={([['content', 'Contenuto'], ['style', 'Stile'], ['motion', `Interazioni${count ? ` ${count}` : ''}`]] as const).filter(([t]) => t === 'content' || (!nude && (t !== 'motion' || (allowed(s.doc!, 'motion') && def?.area !== 'shell'))))} />}
     <div className="scroll" key={node.id} {...panelOf('prop', tab)}>{nude && <p className="help" style={{ padding: '10px 14px 0' }}>Per cambiare lo stile, clicca un testo nella pagina.</p>}
       {tab === 'content' && <><Arrange key={'a' + node.id} node={node} />{comp ? <InstanceFields node={node} /> : <Content node={node} canComponent={!!parent && allowed(s.doc!, 'components')} />}<ElementSettings node={node} /></>}
       {(tab === 'style' || (tab === 'motion' && !allowed(s.doc!, 'motion'))) && <><Columns node={node} /><StyleTab node={node} /></>}
