@@ -1,7 +1,7 @@
 import { doppioni } from '../core/typography.ts'
 import { elenchi } from '../core/elenchi.ts'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Fingerprint, ChevronDown, Bot, LayoutDashboard, Contact, Blocks, SquareSplitHorizontal, Languages as LanguagesIcon, Database, Moon, Sun, UsersRound, ArrowLeft, Lock, LockOpen, Minus, Component as ComponentIcon, FileText, Images, FolderOpen, History as HistoryIcon, ListTree, Palette as PaletteIcon, Play, Plus, Puzzle, Redo2, Search, Settings, PanelRightClose, PanelRightOpen, Square, ShieldCheck, Undo2, type LucideIcon , LogOut } from 'lucide-react'
+import { ChevronDown, Bot, LayoutDashboard, Contact, Blocks, SquareSplitHorizontal, Languages as LanguagesIcon, Database, Moon, Sun, UsersRound, ArrowLeft, Lock, LockOpen, Minus, Component as ComponentIcon, FileText, Images, FolderOpen, History as HistoryIcon, ListTree, Palette as PaletteIcon, Play, Plus, Puzzle, Redo2, Search, Settings, PanelRightClose, PanelRightOpen, Square, ShieldCheck, Undo2, type LucideIcon , LogOut } from 'lucide-react'
 import { BREAKPOINTS } from '../core/types.ts'
 import { find } from '../core/ops.ts'
 import { openSettings, until } from './common.ts'
@@ -19,8 +19,7 @@ import { LeftPanel, TITLES } from './left.tsx'
 import { Inspector } from './right.tsx'
 import { DEVICES, vaiSu } from './common.ts'
 import { Percorso } from './percorso.tsx'
-import { Lingua } from './lingua.tsx'
-import { entra, siPuo } from './passkey.tsx'
+import { GOOGLE, Invito, Login, NuovaPassword, Porta, Riquadro } from './porta.tsx'
 import { ACCANTO, apre, disegna, peerColor, scrive, UNITI, unione, studio, useStudio, type S, type Panel } from './state.ts'
 
 const HeatBar = lazy(() => import('./stats.tsx').then(m => ({ default: m.HeatBar })))
@@ -32,10 +31,14 @@ const ultima: Partial<Record<Panel, Panel>> = {}
 const BOTTOM: [Panel, LucideIcon][] = [['history', HistoryIcon], ['access', UsersRound], ['settings', Settings]]
 
 export function App() {
-  const s = useStudio(), [invite, setInvite] = useState(() => location.hash.match(/^#invito=([\w-]+)$/)?.[1] ?? ''), [mail, setMail] = useState<string | null>(null), [reset, setReset] = useState(() => location.hash.match(/^#nuova-password=([\w-]+\.[\w-]+)$/)?.[1] ?? '')
+  const s = useStudio(), [invite, setInvite] = useState(() => location.hash.match(/^#invito=([\w-]+)$/)?.[1] ?? ''), [daCapo, setDaCapo] = useState(false), [reset, setReset] = useState(() => location.hash.match(/^#(nuova-password|crea-accesso)=([\w-]+\.[\w-]+)$/)), [google] = useState(() => location.hash.match(/^#(google|codice)=([\w:.-]+)$/))
   useEffect(() => {
     if (innerWidth < 1100) studio.set({ inspector: false, panel: null, device: innerWidth < 700 ? 'mobile' : 'base' })
-    studio.load()
+    // un link incollato nella scheda dello studio già aperta cambia solo il #: si riparte da quello
+    const dopo = () => { if (/^#(invito|nuova-password|crea-accesso)=/.test(location.hash)) location.reload() }; addEventListener('hashchange', dopo)
+    if (google) history.replaceState(null, '', location.pathname)
+    // chi torna da Google per collegare l'account è già dentro: l'esito è un avviso, non una pagina
+    studio.load().then(() => { if (google?.[1] === 'google' && studio.s.doc && !studio.s.login) { if (google[2] === 'ok') studio.toast('Account Google collegato. Da ora puoi entrare con Google.'); else if (GOOGLE[google[2]]) studio.toast(GOOGLE[google[2]], true) } })
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && (t as HTMLInputElement).type !== 'checkbox') return
@@ -47,14 +50,14 @@ export function App() {
     const stop = (e: DragEvent) => { e.preventDefault() }
     const drop = (e: DragEvent) => { e.preventDefault(); if (e.dataTransfer?.files.length && scrive(studio.s)) { studio.upload([...e.dataTransfer.files]); studio.set({ panel: 'files' }) } }
     addEventListener('keydown', key); addEventListener('dragover', stop); addEventListener('drop', drop)
-    return () => { removeEventListener('keydown', key); removeEventListener('dragover', stop); removeEventListener('drop', drop) }
+    return () => { removeEventListener('hashchange', dopo); removeEventListener('keydown', key); removeEventListener('dragover', stop); removeEventListener('drop', drop) }
   }, [])
-  const door = invite && studio.api.enter ? <Invite code={invite} done={() => setInvite('')} />
-    : reset && studio.api.reset ? <NewPassword code={reset} done={m => { setMail(m ?? ''); setReset('') }} />
-    : /* con una password appena scelta si entra con quella, anche se nel browser è aperto un link temporaneo */ s.login || mail !== null ? <Login mail={mail ?? ''} fresco={mail !== null} />
-    : s.fatal ? <div className="gate"><h1>Lo studio non si apre</h1><p>{s.fatal}</p><button className="btn pri" onClick={() => studio.load()}>Riprova</button></div>
-    : !s.doc ? <div className="gate"><p>Apro il sito…</p></div> : null
-  if (door || !s.doc) return <main className="door">{door}{!!door && <Lingua door />}</main>
+  const door = invite && studio.api.enter ? <Invito code={invite} done={() => setInvite('')} />
+    : reset && studio.api.reset ? <NuovaPassword code={reset[2]} primo={reset[1] === 'crea-accesso'} done={() => { setDaCapo(true); setReset(null) }} />
+    : /* con una password appena scelta si entra con quella, anche se nel browser è aperto un link temporaneo */ s.login || daCapo ? <Login fresco={daCapo} avviso={google?.[1] === 'google' ? GOOGLE[google[2]] ?? '' : ''} codice={google?.[1] === 'codice' ? google[2] : ''} />
+    : s.fatal ? <Riquadro titolo="Lo studio non si apre"><p>{s.fatal}</p><button className="btn pri" onClick={() => studio.load()}>Riprova</button></Riquadro>
+    : !s.doc ? <Riquadro sotto="Apro il sito…" /> : null
+  if (door || !s.doc) return <Porta>{door}</Porta>
   // i font del sito servono anche qui, per le anteprime nei pannelli
   const fonts = fontsCss(s.doc)
   const doppi = doppioni(s.doc.type).length
@@ -142,44 +145,4 @@ function Peers() {
   const { peers, doc } = useStudio(), where = (p: Peer) => { const [k, id] = p.view.split(':'); return (k === 'page' ? doc!.pages.find(x => x.id === id)?.title : doc!.components.find(x => x.id === id)?.name) ?? '' }
   if (!peers.length) return null
   return <div className="peers" role="group" aria-label="Persone nello studio">{peers.slice(0, 5).map(p => <button key={p.name + p.tab} style={{ background: peerColor(p) }} aria-label={`${p.name}: vai dove sta lavorando`} data-tip={`${p.me ? 'Tu, in un\'altra finestra' : p.name}${where(p) ? `, ${where(p)}` : ''}${p.writing ? ', sta scrivendo' : ''}`} onClick={() => studio.follow(p)}>{p.name.replace(/[^\p{L}\s]/gu, '').trim().split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase()}{p.writing && <i />}</button>)}{peers.length > 5 && <span>+{peers.length - 5}</span>}</div>
-}
-
-function Login({ mail, fresco }: { /** appena scelta la password: l'email c'è già, manca solo quella */ mail: string; /** si riparte da capo: ruolo e blocchi di chi c'era prima non restano */ fresco: boolean }) {
-  const [email, setEmail] = useState(mail), [pw, setPw] = useState(''), [ticket, setTicket] = useState(''), [code, setCode] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [lost, setLost] = useState(false), [sent, setSent] = useState(false)
-  const inside = async () => { if (fresco) return location.reload(); studio.set({ login: false }); if (studio.s.doc) { await studio.flush(); await studio.load() } else await studio.load() }
-  const back = () => { setLost(false); setSent(false); setErr('') }
-  if (sent) return <div className="gate"><h1>Controlla la posta</h1><p>Se {email} è di un account, tra poco arriva un'email con il link per scegliere una nuova password. Vale 30 minuti.</p><p className="help">Non la trovi? Guarda nello spam.</p><button className="btn" onClick={back}>Torna all'accesso</button></div>
-  return <form className="gate" onSubmit={async e => {
-    e.preventDefault(); setBusy(true); setErr('')
-    try {
-      if (lost) { await studio.api.forgot!(email); setSent(true) }
-      else if (ticket) { await studio.api.code!(ticket, code); await inside() }
-      else { const r = await studio.api.login!(email, pw); setPw(''); if (r.ticket) setTicket(r.ticket); else await inside() }
-    } catch (x: any) { setErr(x.message); if (x.status === 410) setTicket('') }
-    setBusy(false)
-  }}>
-    <h1>{lost ? 'Password dimenticata' : 'Patchwork'}</h1>
-    {ticket ? <><label htmlFor="code">Codice dall'app di autenticazione</label><input id="code" key="code" inputMode="numeric" autoComplete="one-time-code" autoFocus required value={code} onChange={e => setCode(e.target.value)} /><p className="help">Senza telefono puoi usare uno dei codici di riserva.</p></>
-      : <>{lost && <p>Ti mandiamo un link per sceglierne una nuova.</p>}<label htmlFor="email">Email</label><input id="email" type="email" autoComplete="username" spellCheck={false} autoFocus={!mail || lost} required value={email} onChange={e => setEmail(e.target.value)} />{!lost && <><label htmlFor="pw">Password</label><input id="pw" type="password" autoComplete="current-password" autoFocus={!!mail} required value={pw} onChange={e => setPw(e.target.value)} /></>}</>}
-    <button className="btn pri" disabled={busy}>{busy ? 'Un momento…' : lost ? 'Manda il link' : ticket ? 'Conferma' : 'Entra'}</button>{err && <p className="bad" role="alert">{err}</p>}
-    {!ticket && !lost && studio.api.passkey && siPuo() && <button type="button" className="btn" disabled={busy} onClick={async () => { setBusy(true); setErr(''); try { if (await entra()) await inside() } catch (x: any) { setErr(x.message) } setBusy(false) }}><Fingerprint size={14} />Entra con una passkey</button>}
-    {!ticket && studio.api.forgot && <button type="button" className="link" onClick={() => { lost ? back() : (setLost(true), setErr('')) }}>{lost ? 'Torna all\'accesso' : 'Password dimenticata?'}</button>}</form>
-}
-/** Chi arriva dal link nell'email. Il codice sta dopo il #: non passa dai log del server. */
-function NewPassword({ code, done }: { code: string; done: (email?: string) => void }) {
-  const [pw, setPw] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [ok, setOk] = useState<{ email: string; twoFactor: boolean } | null>(null)
-  // il codice non deve restare nella cronologia né nella barra degli indirizzi
-  useEffect(() => { history.replaceState(null, '', location.pathname) }, [])
-  if (ok) return <div className="gate"><h1>Password cambiata</h1><p>Ora entra con {ok.email} e la nuova password{ok.twoFactor ? ', poi con il codice dal telefono' : ''}. Le altre sessioni sono state chiuse.</p><button className="btn pri" onClick={() => done(ok.email)}>Vai all'accesso</button></div>
-  return <form className="gate" onSubmit={async e => { e.preventDefault(); setBusy(true); setErr(''); try { setOk(await studio.api.reset!(code, pw)) } catch (x: any) { setErr(x.message) } setBusy(false) }}>
-    <h1>Nuova password</h1><label htmlFor="npw">Almeno 12 caratteri</label><input id="npw" type="password" autoComplete="new-password" autoFocus required minLength={12} value={pw} onChange={e => setPw(e.target.value)} />
-    <button className="btn pri" disabled={busy}>{busy ? 'Un momento…' : 'Salva'}</button>{err && <><p className="bad" role="alert">{err}</p><button type="button" className="link" onClick={() => done()}>Torna all'accesso</button></>}</form>
-}
-/** Chi arriva con un link temporaneo. Serve un clic: così le anteprime automatiche delle chat non consumano il link. */
-function Invite({ code, done }: { code: string; done: () => void }) {
-  const [err, setErr] = useState(''), [busy, setBusy] = useState(false)
-  const leave = () => { history.replaceState(null, '', location.pathname); done() }
-  return <div className="gate"><h1>Sei stato invitato</h1><p>Entri nello studio per un tempo limitato, senza creare un account.</p>
-    <button className="btn pri" disabled={busy} onClick={async () => { setBusy(true); setErr(''); try { await studio.api.enter!(code); leave(); studio.set({ login: false }); await studio.load() } catch (e: any) { setErr(e.message) } setBusy(false) }}>{busy ? 'Un momento…' : 'Entra'}</button>
-    {err && <><p className="bad" role="alert">{err}</p><button className="btn" onClick={leave}>Ho un account</button></>}</div>
 }

@@ -90,7 +90,16 @@ In **Immagini** ci sono tutte le foto con il loro testo. Dopo l'importazione dim
 3. Chiedimi il sì per `npm run cms:importa -- --attiva`. Poi rifai gli screenshot del passo 2 e confrontali: differenze visibili vanno corrette, non spiegate.
 4. Apri `/studio`. Ogni pagina deve vedersi per intero, non solo il menu, a 1280 e a 390 px. Poi prova: cambia un titolo cliccandolo (anche uno animato), clicca un pezzo nel Navigator (o in Parti della pagina, se il Navigator è nascosto) e guarda che la pagina ci arrivi, cambia una foto, un contatto e un colore della palette. Poi annulla tutto.
 
-## 9. Dimmi com'è andata
+## 9. L'accesso allo studio online
+In locale si entra senza account. Per lo studio online chiedimi due cose: l'email dell'Admin e l'indirizzo dello studio (`https://cms.nomedominio.it`, oppure `https://nomedominio.it/studio`). Se il dominio non c'è ancora, salta questo passo e dimmelo.
+
+1. `npm run cms:accesso -- --email … --studio …`. Le righe con ✗ dicono cosa manca.
+2. Se mancano le chiavi di Resend o Google, spiegami i passaggi uno alla volta e dimmi quale file aprire (`~/.patchwork/accesso.env`). **Le chiavi le incollo io nel file**: non chiedermele in chat, non leggere quel file né `.cms/variabili.env`, non stamparli. Gli account li creo io. Si fa una volta sola: per i siti dopo ci sono già. Google è facoltativo.
+3. Se c'è Google, dammi l'indirizzo da aggiungere tra gli URI di reindirizzamento, così come lo stampa il comando.
+4. Chiedimi il sì, poi rilancia con `--prova`: arriva un'email all'Admin. Aspetta che ti dica se è arrivata.
+5. Dimmi come portare `.cms/variabili.env` sull'hosting. Lo fai tu solo col mio sì. Poi l'Admin apre lo studio, scrive la sua email e sceglie la password dal link, oppure entra con Google.
+
+## 10. Dimmi com'è andata
 Breve, in quest'ordine: pagine e sezioni gestibili; cosa resta nel codice e perché; colori e stili di testo trovati; link senza destinazione; cosa devo decidere io. Se il sito nasce da una clonazione, ricordami testi, foto, loghi e marchi non miei da sostituire prima di metterlo online.
 
 ## Aggiornare

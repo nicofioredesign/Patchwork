@@ -213,7 +213,6 @@ Serve `withCms()` in `next.config.ts` (lo aggiunge l'installer). Usa solo rewrit
 
 - **Password dimenticata**: il link nell'email vale 30 minuti e una volta sola. La pagina risponde sempre allo stesso modo, così nessuno scopre quali email hanno un account. Cambiare password chiude tutte le sessioni e non salta la verifica in due passaggi.
 
-L'accesso con Google c'è solo con Cloudflare Access.
 
 ### Passkey
 
@@ -221,9 +220,30 @@ In Account e accessi, **Il mio accesso**, aggiungi una passkey: da quel momento 
 
 La password resta, per le azioni delicate e come riserva. Chi la reimposta via email, o la riceve da un Admin, riparte senza passkey: così nessuno mantiene un accesso aggiunto di nascosto.
 
-### Recupero della password via email
+### Primo accesso, email e Google
 
-Basta una casella che hai già. Imposta due variabili:
+Il modo più comodo è un comando solo, dalla cartella del sito:
+
+```
+npm run cms:accesso -- --email tu@esempio.it --studio https://cms.esempio.it
+```
+
+La prima volta crea `~/.patchwork/accesso.env`, con i passaggi per Resend e Google scritti dentro: incolli lì le chiavi, una volta sola per tutti i tuoi siti. Poi rilancialo: prepara `.cms/variabili.env` (fuori da git) con tutto ciò che serve a questo sito, `CMS_SECRET` compresa, e dice come portarlo sul tuo hosting. `--prova` manda un'email di prova all'Admin. `--aggiorna` riprende le chiavi comuni se le hai cambiate. Se consegni il sito a un cliente, conviene che usi chiavi sue.
+
+L'email serve per il primo accesso del titolare, per gli inviti e per chi dimentica la password. Con email o Google `CMS_PASSWORD` non serve.
+
+### Entra con Google
+
+Un progetto Google basta per tutti i siti. In [Google Cloud, Client](https://console.cloud.google.com/auth/clients) crea un client "Applicazione web", poi per ogni sito aggiungi tra gli URI di reindirizzamento `https://<indirizzo dello studio>/api/cms/login-google`. Se lo studio sta su `/studio`, l'indirizzo è quello del sito: `https://esempio.it/api/cms/login-google`. Le variabili sono `CMS_GOOGLE_ID` e `CMS_GOOGLE_SECRET`. Quando hai finito, in Pubblico pubblica l'app: si leggono solo nome ed email.
+
+- Entra solo chi è già in Account e accessi. Il ruolo lo decidi lì.
+- La prima volta conta l'email, se è Gmail o di un dominio gestito con Google. Poi conta l'account, anche se cambia email. Per gli altri indirizzi si entra la prima volta con la password o con il link, e si collega Google da Il mio accesso.
+- La verifica in due passaggi dello studio, se attiva, si chiede comunque.
+- Chi non ha una password conferma le azioni delicate rientrando con Google: vale 15 minuti.
+
+### Con una casella che hai già
+
+Imposta due variabili:
 
 ```
 CMS_MAIL_USER=tu@gmail.com

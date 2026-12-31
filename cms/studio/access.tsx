@@ -9,7 +9,7 @@ import { copy, until } from './common.ts'
 import { Assistenti } from './assistenti.tsx'
 import { Destra } from './destra.tsx'
 import { Lingua } from './lingua.tsx'
-import { Email, Passkey } from './passkey.tsx'
+import { Email, Google, Passkey, usePorte } from './passkey.tsx'
 import { studio, useStudio } from './state.ts'
 
 type Tab = 'people' | 'links' | 'me' | 'ai' | 'log'
@@ -38,20 +38,20 @@ type Atto = { what: 'user-reset' | 'user-remove' | 'user-role'; p?: Permesso; pw
 const NESSUNO = { email: '', name: '', role: 'content' as Persona, publish: true, testi: false, current: '' }
 /** L'elenco degli account; cliccandone uno, la sua scheda. */
 function People({ chi, vai }: { chi: Chi; vai: (c: Chi) => void }) {
-  const { me, access: ext } = useStudio(), access = ext || !!studio.api.demo, [list, setList] = useState<Me[] | null>(null), [n, setN] = useState(NESSUNO), [busy, go] = useBusy(), [q, setQ] = useState('')
+  const { me, access: ext, tecnica } = useStudio(), access = ext || !!studio.api.demo, posta = !access && !!tecnica?.email, [list, setList] = useState<Me[] | null>(null), [n, setN] = useState(NESSUNO), [busy, go] = useBusy(), [q, setQ] = useState('')
   const [temp, setTemp] = useState<{ email: string; password: string } | null>(null), [act, setAct] = useState<Atto | null>(null), [log, setLog] = useState<{ at: string; who: string; what: string }[]>([])
   const load = async () => { const l = await studio.api.users?.().catch(() => null); if (l) setList(l); return l ?? [] }
   useEffect(() => { if (me) load() }, [me])
   useEffect(() => { setAct(null); if (chi && chi !== NUOVA) studio.api.log?.().then(setLog, () => {}) }, [chi?.id])
   if (!me) return <Local what="non ci sono ancora persone da gestire." />
-  if (chi === NUOVA) return <Form on={() => go(async () => { const email = n.email.trim().toLowerCase(), r = await studio.api.account!('user-add', n); if (r.password) setTemp({ email, password: r.password }); setN(NESSUNO); const u = (await load()).find(x => x.email === email); vai(u ?? null) })}>
+  if (chi === NUOVA) return <Form on={() => go(async () => { const email = n.email.trim().toLowerCase(), r = await studio.api.account!('user-add', n); if (r.password) setTemp({ email, password: r.password }); if (r.inviata) studio.toast(`Invito inviato a ${email}.`); if (r.perche) studio.toast(r.perche, true); setN(NESSUNO); const u = (await load()).find(x => x.email === email); vai(u ?? null) })}>
     <label><span className="lab">Nome</span><input autoFocus value={n.name} onChange={e => setN({ ...n, name: e.target.value })} /></label><label><span className="lab">Email</span><input type="email" required value={n.email} onChange={e => setN({ ...n, email: e.target.value })} /></label>
     <div><span className="lab">Cosa può fare</span><Permessi v={n} on={p => setN({ ...n, ...p })} from={PERSONE} /></div>
-    {access ? !studio.api.demo && <p className="help">Aggiungi la stessa email anche nella regola di Cloudflare Access: lì si decide chi arriva alla porta, qui cosa può fare.</p> : <Pw label="La tua password, per conferma" v={n.current} set={current => setN({ ...n, current })} />}<div className="btns"><button type="button" className="btn" onClick={() => vai(null)}>Annulla</button><button className="btn pri" disabled={busy}>Aggiungi</button></div><p className="help">Per qualcuno che entra una volta sola, o per poco, usa un link temporaneo.</p></Form>
+    {access ? !studio.api.demo && <p className="help">Aggiungi la stessa email anche nella regola di Cloudflare Access: lì si decide chi arriva alla porta, qui cosa può fare.</p> : <Pw label="La tua password, per conferma" v={n.current} set={current => setN({ ...n, current })} />}<div className="btns"><button type="button" className="btn" onClick={() => vai(null)}>Annulla</button><button className="btn pri" disabled={busy}>{posta ? 'Manda l\'invito' : 'Aggiungi'}</button></div>{posta && <p className="help">Riceve un&apos;email con il link per scegliere la password. Vale 3 giorni.</p>}<p className="help">Per qualcuno che entra una volta sola, o per poco, usa un link temporaneo.</p></Form>
   const u = chi && list?.find(x => x.id === chi.id)
   if (u) {
     const io = u.id === me.id, fixed = u.owner || io, suoi = log.filter(e => e.who === u.email).slice(0, 6)
-    const run = (a: Atto) => go(async () => { const r = await studio.api.account!(a.what, { id: u.id, current: a.pw, ...a.p }); setAct(null); if (a.what === 'user-remove') { studio.toast(`${u.name} non può più entrare.`); vai(null) } else if (r.password) setTemp({ email: u.email, password: r.password }); else studio.toast('Permessi cambiati.'); await load() })
+    const run = (a: Atto) => go(async () => { const r = await studio.api.account!(a.what, { id: u.id, current: a.pw, ...a.p }); setAct(null); if (a.what === 'user-remove') { studio.toast(`${u.name} non può più entrare.`); vai(null) } else if (r.password) { setTemp({ email: u.email, password: r.password }); if (r.perche) studio.toast(r.perche, true) } else studio.toast(r.inviata ? `Link inviato a ${u.email}.` : 'Permessi cambiati.'); await load() })
     const conferma = (what: Atto['what'], testo: string, si: string) => act?.what === what && <form className="ask" onSubmit={e => { e.preventDefault(); run(act) }}><p>{testo}</p>{!access && <Pw label="La tua password, per conferma" v={act.pw} set={pw => setAct({ ...act, pw })} />}<div className="btns"><button type="button" className="btn" onClick={() => setAct(null)}>Annulla</button><button className="btn pri" disabled={busy}>{si}</button></div></form>
     return <>
       {temp?.email === u.email && <div className="sec form"><p className="ok">Password provvisoria</p><div className="made"><input readOnly aria-label="Password provvisoria" value={temp.password} onFocus={e => e.currentTarget.select()} /><button className="btn pri" onClick={() => copy(temp.password)}><Copy size={13} />Copia</button></div><p className="help">Mandagliela su un canale diverso dall&apos;email e chiedigli di cambiarla al primo accesso. Non la vedrai più.</p><div className="btns"><button className="btn" onClick={() => setTemp(null)}>Fatto</button></div></div>}
@@ -60,8 +60,8 @@ function People({ chi, vai }: { chi: Chi; vai: (c: Chi) => void }) {
       <div className="sec form"><h3>Cosa può fare</h3>{fixed ? <p className="help">{u.owner ? 'È il titolare: è sempre Admin.' : `${detto(u)}. I tuoi permessi li cambia un altro Admin.`}</p> : <><Permessi v={act?.p ?? u} on={p => detto(p) === detto(u) ? setAct(null) : setAct({ what: 'user-role', p, pw: act?.pw ?? '' })} from={PERSONE} />{act?.p && conferma('user-role', `Nuovi permessi per ${u.name}: ${detto(act.p)}.`, 'Cambia')}</>}</div>
       {io ? <div className="sec"><div className="btns"><button className="btn" onClick={() => { vai(null); studio.scegli('me') }}><ShieldCheck size={13} />Password e verifica in due passaggi</button></div></div>
         : !access && <div className="sec form"><h3>Sicurezza<em className={`tag ${u.twoFactor ? '' : 'vuoto'}`}>{u.twoFactor ? '2 passaggi attivi' : 'senza 2 passaggi'}</em></h3>{fixed ? <p className="help">Password e dispositivi li gestisce il titolare.</p> : <>
-          <div className="btns"><button className="btn" disabled={busy} onClick={() => go(async () => { await studio.api.account!('user-sessions', { id: u.id }); studio.toast(`${u.name} è fuori da tutti i dispositivi. Può rientrare con la sua password.`) })}><LogOut size={13} />Disconnetti i dispositivi</button><button className="btn" onClick={() => setAct({ what: 'user-reset', pw: '' })}><KeyRound size={13} />Nuova password</button></div>
-          {conferma('user-reset', `Nuova password per ${u.name}? Verrà disconnesso, e la verifica in due passaggi riparte da capo.`, 'Crea password')}</>}</div>}
+          <div className="btns"><button className="btn" disabled={busy} onClick={() => go(async () => { await studio.api.account!('user-sessions', { id: u.id }); studio.toast(`${u.name} è fuori da tutti i dispositivi. Può rientrare con la sua password.`) })}><LogOut size={13} />Disconnetti i dispositivi</button><button className="btn" onClick={() => setAct({ what: 'user-reset', pw: '' })}><KeyRound size={13} />{posta ? 'Manda link di accesso' : 'Nuova password'}</button></div>
+          {conferma('user-reset', posta ? `Mandare a ${u.name} un link per scegliere una nuova password? Verrà disconnesso, e la verifica in due passaggi riparte da capo.` : `Nuova password per ${u.name}? Verrà disconnesso, e la verifica in due passaggi riparte da capo.`, posta ? 'Manda il link' : 'Crea password')}</>}</div>}
       {suoi.length > 0 && <div className="sec"><h3>Ultime attività</h3><ul className="atti">{suoi.map((e, i) => <li key={i}>{e.what}<small>{when(e.at)}</small></li>)}</ul></div>}
       {!fixed && <div className="sec form">{act?.what === 'user-remove' ? conferma('user-remove', `Togliere l'accesso a ${u.name}? Esce subito da tutti i dispositivi, e i suoi link temporanei si spengono.`, 'Togli l\'accesso') : <div className="btns"><button className="btn" onClick={() => setAct({ what: 'user-remove', pw: '' })}><Trash2 size={13} />Togli l&apos;accesso</button></div>}</div>}
     </>
@@ -102,12 +102,13 @@ function Links() {
 }
 
 function useBusy() { const [busy, set] = useState(false); return [busy, async (f: () => Promise<void>) => { set(true); try { await f() } catch (e: any) { studio.toast(e.message, true) } set(false) }] as const }
-const Pw = ({ v, set, label, auto = 'current-password' }: { v: string; set: (s: string) => void; label: string; auto?: string }) => <label className="pw"><span className="lab">{label}</span><input type="password" autoComplete={auto} value={v} onChange={e => set(e.target.value)} required /></label>
+/** Chi entra solo con Google non ha una password da ripetere: il server guarda da quanto è entrato. */
+const Pw = ({ v, set, label, auto = 'current-password' }: { v: string; set: (s: string) => void; label: string; auto?: string }) => auto === 'current-password' && studio.s.me?.pw === false ? null : <label className="pw"><span className="lab">{label}</span><input type="password" autoComplete={auto} value={v} onChange={e => set(e.target.value)} required /></label>
 const Form = ({ children, on }: { children: ReactNode; on: () => void }) => <form className="sec form" onSubmit={(e: FormEvent) => { e.preventDefault(); on() }}>{children}</form>
 
 function Account() { return <><Lingua /><Mio /></> }
 function Mio() {
-  const { me, access } = useStudio(), [cur, setCur] = useState(''), [next, setNext] = useState(''), [busy, go] = useBusy()
+  const { me, access } = useStudio(), porte = usePorte(), [cur, setCur] = useState(''), [next, setNext] = useState(''), [busy, go] = useBusy()
   const [fa, setFa] = useState<{ secret: string; pending: string; uri: string } | null>(null), [code, setCode] = useState(''), [codes, setCodes] = useState<string[]>([]), [off, setOff] = useState('')
   const qr = useMemo(() => fa ? `data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(fa.uri, { border: 2 }))}` : '', [fa])
   if (!me) return <div className="sec"><p className="help">In locale, senza password, non c'è un account. Per attivarlo imposta <code>CMS_OWNER_EMAIL</code> e <code>CMS_PASSWORD</code> nel file .env.local.</p></div>
@@ -117,13 +118,13 @@ function Mio() {
   return <>
     <div className="sec form"><div className="who"><UserRound size={18} /><div><strong>{me.name}</strong><small>{me.email}, {minuscolo(ROLES[me.role][0])}</small></div></div>
       <div className="btns"><button className="btn" onClick={() => go(async () => { await studio.flush(); await studio.api.logout!(); location.reload() })}><LogOut size={13} />Esci</button><button className="btn" disabled={busy} onClick={() => go(async () => { await acc('sessions'); studio.toast('Le altre sessioni sono chiuse.') })}>Esci dagli altri dispositivi</button></div></div>
-    <Passkey />
+    <Google /><Passkey />
     <div className="sec form"><h3>Verifica in due passaggi<em className={`tag ${me.twoFactor ? '' : 'vuoto'}`}>{me.twoFactor ? 'attiva' : 'non attiva'}</em></h3>
       {codes.length > 0 ? <><p className="ok">Attivata.</p><p className="help">Salva questi codici in un posto sicuro. Ognuno vale una volta, se perdi il telefono. Non li vedrai più.</p><pre>{codes.join('\n')}</pre><div className="btns"><button className="btn" onClick={() => copy(codes.join('\n'))}><Copy size={13} />Copia</button><button className="btn pri" onClick={() => { setCodes([]); studio.load() }}>Li ho salvati</button></div></>
         : me.twoFactor ? <form className="form" onSubmit={e => { e.preventDefault(); go(async () => { await acc('2fa-off', { current: off }); setOff(''); await studio.load() }) }}><Pw label="Password, per disattivarla" v={off} set={setOff} /><button className="btn" disabled={busy}>Disattiva</button></form>
         : fa ? <form className="form" onSubmit={e => { e.preventDefault(); go(async () => { const r = await acc('2fa-confirm', { pending: fa.pending, code }); setCodes(r.codes); setFa(null) }) }}><p className="help">Inquadra il codice con la tua app di autenticazione, poi scrivi le 6 cifre.</p><img className="qr" src={qr} alt="Codice QR per l'app di autenticazione" /><p className="help mono">{fa.secret.match(/.{4}/g)!.join(' ')}</p><input aria-label="Codice a 6 cifre" inputMode="numeric" autoComplete="one-time-code" placeholder="000000" value={code} onChange={e => setCode(e.target.value)} /><button className="btn pri" disabled={busy}>Conferma</button></form>
         : <><p className="help">Oltre alla password serve un codice dal telefono. È la protezione che conta di più.</p><Pw label="La tua password" v={off} set={setOff} /><button className="btn pri" disabled={busy} onClick={() => go(async () => { setFa(await acc('2fa-start', { current: off })); setOff('') })}>Attiva</button></>}</div>
-    <Form on={() => go(async () => { await acc('password', { current: cur, next }); setCur(''); setNext(''); studio.toast('Password cambiata. Le altre sessioni sono chiuse.') })}><h3>Cambia password</h3><Pw label="Password attuale" v={cur} set={setCur} /><Pw label="Nuova password, almeno 12 caratteri" v={next} set={setNext} auto="new-password" /><button className="btn pri" disabled={busy}>Cambia</button></Form>
+    <Form on={() => go(async () => { await acc('password', { current: cur, next }); setCur(''); setNext(''); studio.toast('Password cambiata. Le altre sessioni sono chiuse.') })}><h3>{me.pw === false ? 'Scegli una password' : 'Cambia password'}</h3><Pw label="Password attuale" v={cur} set={setCur} /><Pw label="Nuova password, almeno 12 caratteri" v={next} set={setNext} auto="new-password" /><div className="btns"><button className="btn pri" disabled={busy}>{me.pw === false ? 'Salva' : 'Cambia'}</button>{me.pw !== false && porte?.mail && <button type="button" className="btn" disabled={busy} onClick={() => go(async () => { await studio.api.forgot!(me.email); studio.toast(`Link inviato a ${me.email}.`) })}>Non la ricordo</button>}</div></Form>
     {me.role === 'full' && <Email />}
   </>
 }

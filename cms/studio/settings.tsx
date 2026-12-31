@@ -56,7 +56,7 @@ function Media() {
     {m.webm && <><Check label="Tieni anche l'MP4 di riserva" value={m.keepMp4} onChange={keepMp4 => put({ keepMp4 })} /><p className="help">Consigliato: gli iPhone meno aggiornati non aprono i WebM. Il browser scarica solo uno dei due.</p></>}</div></>
 }
 function Hosting() {
-  const { host, hosting, storage, access, doc } = useStudio(), root = doc!.site.url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0], want = `cms.${root}`
+  const { host, hosting, storage, access, doc, tecnica } = useStudio(), root = doc!.site.url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0], want = `cms.${root}`
   const readonly = storage === 'file' && ['vercel', 'netlify'].includes(hosting)
   const dom = { cloudflare: 'Nel Worker: Settings, Domains & Routes, Add, Custom Domain.', vercel: 'Nel progetto: Settings, Domains.' }[hosting] ?? "Nel pannello del tuo hosting."
   return <>
@@ -67,7 +67,7 @@ function Hosting() {
           : <p className="ok">Puoi modificare il sito direttamente online.</p>}</>}</div>
     <div className="sec form"><h3>Sottodominio</h3>{host ? <p className="ok">Lo studio risponde solo su {host}. Sul dominio pubblico non esiste.</p> : <><p className="help">Adesso lo studio è su /studio. Con un sottodominio dedicato sparisce dal sito pubblico, e il cookie di accesso resta separato dal resto.</p>
       <ol className="steps"><li>Scrivi <code>CMS_HOST={want}</code> nel file <code>.env.production</code>.</li><li>Nel progetto del sito aggiungi il dominio <code>{want}</code>. {dom}</li><li>Ripubblica e apri <code>https://{want}</code>.</li></ol><button className="btn" onClick={() => copy(`CMS_HOST=${want}`)}><Copy size={13} />Copia la variabile</button></>}</div>
-    {!studio.api.demo && <div className="sec form"><h3>Come si entra</h3><p>{access ? 'Con Cloudflare Access: Google, codice via email o quello che hai scelto lì.' : 'Con email e password.'}</p>{!access && hosting === 'cloudflare' && <p className="help">Sul piano gratuito di Cloudflare conviene Access: il controllo della password supera il limite di calcolo per richiesta. I passaggi sono in CMS.md.</p>}</div>}
+    {!studio.api.demo && <div className="sec form"><h3>Come si entra</h3><p>{access ? 'Con Cloudflare Access: Google, codice via email o quello che hai scelto lì.' : tecnica?.google ? 'Con Google, oppure con email e password.' : 'Con email e password.'}</p>{!access && hosting === 'cloudflare' && <p className="help">Sul piano gratuito di Cloudflare conviene Access: il controllo della password supera il limite di calcolo per richiesta. I passaggi sono in CMS.md.</p>}</div>}
   </>
 }
 

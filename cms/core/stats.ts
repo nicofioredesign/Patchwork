@@ -6,7 +6,8 @@ import { valuesOf } from './entries.ts'
 /* Statistiche: cosa arriva dalla pagina, come si somma, come si racconta. Qui non c'è mai nulla che riconosca una persona. */
 
 export type Dev = 'd' | 't' | 'm'
-export const DEV: Record<Dev, string> = { d: 'Computer', t: 'Tablet', m: 'Telefono' }
+// ['t']: scritta così perché una chiave t semplice per testi.mjs è un identificativo, e il nome non verrebbe tradotto
+export const DEV: Record<Dev, string> = { d: 'Computer', ['t']: 'Tablet', m: 'Telefono' }
 /** Un contatore: pagina, cosa, su quale elemento, da quale dispositivo. n = volte, s = secondi. */
 export interface Row { p: string; k: Kind; e: string; d: Dev; n: number; s: number }
 /** view pagina vista, arr arrivo da fuori (e = da dove), exit uscita, sec sezione raggiunta, clk clic, out contatto o sito esterno, rage clic ripetuti, dead clic a vuoto, fs fi fo fk modulo visto, iniziato, inviato, riuscito */

@@ -20,6 +20,8 @@ const mittente = () => { const m = from().match(/^(.*)<([^>]+)>$/); return m ? {
 const servizio = () => key().startsWith('xkeysib-') ? 'Brevo' : key().startsWith('SG.') ? 'SendGrid' : 'Resend'
 /** Chi le invia, per nome. Vuoto se non c'è ancora nessuno. */
 export const mailer = async () => !from() ? '' : own() ? okUrl(own()) ? 'Servizio email tuo' : '' : key() ? servizio() : posta() ? posta()!.host : await binding() ? 'Cloudflare Email' : ''
+/** Senza aspettare il collegamento di Cloudflare: basta a sapere se la posta è prevista. */
+export const mailOn = () => !!from() && (!!own() || !!key() || !!posta() || hosting() === 'cloudflare')
 export const mailReady = async () => !!(await mailer())
 
 const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)

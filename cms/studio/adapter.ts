@@ -6,7 +6,7 @@ import type { Report } from '../core/stats.ts'
 import type { Result } from '../core/translate.ts'
 import type { Scritti, Vista } from '../core/images.ts'
 
-export interface Me { id: string; email: string; name: string; role: Persona; publish: boolean; testi: boolean; owner: boolean; twoFactor: boolean; lastLogin?: string; /** assistenti AI collegati */ apps?: { id: string; name: string; at: number; last: number }[]; keys?: { id: string; name: string; at: number; last: number; rp: string }[] }
+export interface Me { id: string; email: string; name: string; role: Persona; publish: boolean; testi: boolean; owner: boolean; twoFactor: boolean; lastLogin?: string; /** ha una password, oltre a Google */ pw?: boolean; /** account Google collegato */ google?: string; /** assistenti AI collegati */ apps?: { id: string; name: string; at: number; last: number }[]; keys?: { id: string; name: string; at: number; last: number; rp: string }[] }
 export interface GuestLink { id: string; name: string; role: Persona; publish: boolean; testi?: boolean; exp: number; once: boolean; by: string; at: string; uses: number; lastUse?: string }
 /** Un'altra finestra aperta sullo stesso sito. me = sei tu, da un'altra scheda. */
 export interface Peer { tab: string; name: string; at: number; view: string; sel: string; inner: string; path: string; writing: boolean; me?: boolean }
@@ -42,6 +42,8 @@ export interface Adapter {
   backupDone?(): Promise<unknown>
   /** solo demo: come salvare un file quando il browser non lo permette da sé */
   save?(name: string, b: Blob): Promise<void>
+  /** che cosa offre la pagina d'accesso */ porte?(): Promise<{ google: boolean; mail: boolean; nuovo: boolean }>
+  /** l'indirizzo di Google a cui andare */ google?(): Promise<{ url: string }>
   forgot?(email: string): Promise<unknown>
   reset?(code: string, password: string): Promise<{ email: string; twoFactor: boolean }>
   history(): Promise<Version[]>
@@ -90,7 +92,7 @@ export function httpAdapter(base = '/api/cms'): Adapter {
       throw new Error('Mi sono fermato dopo 40 passi. Dimmi se devo continuare.')
     },
     publish: (o = {}) => call('publish', o), online: () => call('online'), mine: on => call('mine', { on }), stats: (days, dev) => call(`stats?days=${days}&device=${dev}`), statsMap: (days, dev, page) => call(`stats-map?days=${days}&device=${dev}&page=${encodeURIComponent(page)}`), plans: () => call('plans'), unplan: id => call('unplan', { id }), backupDone: () => call('backup-done', {}),
-    forgot: email => call('login-forgot', { email }), reset: (code, password) => call('login-reset', { code, password }), restore: id => call('restore', { id }),
+    porte: () => call('login-porte', {}), google: () => call('login-google', {}), forgot: email => call('login-forgot', { email }), reset: (code, password) => call('login-reset', { code, password }), restore: id => call('restore', { id }),
     login: (email, password) => call('login', { email, password }), code: (ticket, code) => call('login-code', { ticket, code }),
     account: (action, data) => call('account', { action, ...data }), users: () => call('users'), links: () => call('links'), enter: code => call('login-link', { code }), passkey: f => call(f ? 'login-passkey' : 'login-passkey-start', f ?? {}), log: () => call('log').then((l: { at: string; who: string; what: string }[]) => l.map(e => ({ ...e, what: tr(e.what), cosa: e.what }))), logout: () => call('logout', {}),
     async upload(f, onProgress) {

@@ -103,7 +103,7 @@ Le parti, dalla barra a sinistra:
 - **Design**, con le schede Palette, Tipografia e Griglia: cambi un colore o uno stile una volta e cambia dappertutto.
 - **Collezioni**: progetti, articoli, prodotti, ognuno con la sua pagina. Per aggiungerne uno premi **+** in alto a destra: nasce in fondo, in bozza e con i segnaposto da sostituire; quando è pronto, accendi *Sul sito* e poi *Pubblica*. In fondo all'elenco puoi trascinare più foto, e nasce una voce per ognuna, o incollare un elenco. Sotto *Nelle pagine* trovi gli elenchi che stanno dentro una sezione: si gestiscono allo stesso modo, ma non hanno bozze né una pagina propria.
 - **Lingue**: il sito in altre lingue, con indirizzi propri. Lo studio è in italiano, inglese, francese, spagnolo o tedesco, secondo la lingua del sito. Se il sito ne ha più di una, l'installazione chiede qual è la principale.
-- **Accesso**: password, passkey, verifica in due passaggi, ruoli e link temporanei.
+- **Accesso**: Google, password, passkey, inviti e recupero via email, verifica in due passaggi, ruoli e link temporanei.
 - **Contatti e link**: telefono, email e social scritti una volta sola, e tutte le destinazioni del sito. Ne cambi una e cambia in ogni punto.
 - **SEO, AEO e GEO**: titoli, descrizioni e immagini di condivisione, pagina per pagina.
 - **Controllo**: l'elenco di ciò che non va. Scegli un avviso e a destra trovi solo il campo che lo sistema. Controlla anche l'accessibilità della pagina aperta: contrasto, nomi, etichette, tastiera, titoli.
@@ -144,7 +144,8 @@ Online servono almeno queste variabili. L'elenco completo e spiegato è in `.env
 
 | Variabile | A cosa serve |
 |---|---|
-| `CMS_OWNER_EMAIL`, `CMS_PASSWORD` | il tuo primo accesso |
+| `CMS_OWNER_EMAIL` | l'email dell'Admin. `npm run cms:accesso` prepara questa e le altre per l'accesso |
+| `CMS_PASSWORD` | solo senza email né Google: la password del primo accesso |
 | `CMS_SECRET` | firma le sessioni: `openssl rand -hex 32` |
 | `CMS_HOST` | lo studio su un suo indirizzo, es. `cms.nomedominio.it`. Vuota = `/studio` |
 

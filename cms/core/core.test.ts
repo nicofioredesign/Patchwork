@@ -758,8 +758,10 @@ test('lingua: dizionario, testi composti, lingua del sito e di chi usa lo studio
   const { tr, linguaDi, lingueDi, linguaStudio, LINGUE } = await import('./lingua.ts'), { readFileSync } = await import('node:fs'), { nomeIn } = await import('../scripts/lingua.mjs' as string)
   const leggi = (l: string) => JSON.parse(readFileSync(new URL(`../lingue/${l}.json`, import.meta.url), 'utf8')) as Record<string, string>, chiavi = Object.keys(leggi('en')).sort(), seg = (s: string) => [...s.matchAll(/\{\d\}/g)].map(m => m[0]).sort().join()
   for (const l of Object.keys(LINGUE).filter(l => l !== 'it')) { const D = leggi(l); assert.deepEqual(Object.keys(D).sort(), chiavi, `${l}: stesse chiavi`); assert.deepEqual(Object.entries(D).filter(([k, v]) => !v || seg(k) !== seg(v)).map(([k]) => k), [], `${l}: stessi segnaposto`) }
-  const mail = JSON.parse(readFileSync(new URL('../server/mail.json', import.meta.url), 'utf8')), frasi = readFileSync(new URL('../server/auth.ts', import.meta.url), 'utf8').split('\n').filter(r => /await sendMail\(|=> sendMail\(/.test(r)).flatMap(r => [...r.slice(r.indexOf('sendMail('), r.search(/\)\.catch|, await sito\(\)\)/)).matchAll(/'([A-Z][^']+ [^']+)'|`([A-Z][^`]+ [^`]+)`/g)].map(m => (m[1] ?? m[2]).replace(/\$\{[^}]+\}/g, '{0}')))
-  assert.ok(frasi.length >= 9); for (const l of ['en', 'fr', 'es', 'de']) for (const f of frasi) assert.ok(mail[l][f], `email in ${l}: ${f}`)
+  const mail = JSON.parse(readFileSync(new URL('../server/mail.json', import.meta.url), 'utf8')), auth = readFileSync(new URL('../server/auth.ts', import.meta.url), 'utf8').split('\n').filter(r => /sendMail\(|const vale = /.test(r) && !/^import/.test(r)).join('\n').replace(/throw new AuthError\([^\n]*|console\.error\([^\n]*/g, '')
+  // ogni segnaposto ha il suo numero, come fa la traduzione
+  const frasi = [...auth.matchAll(/'([A-Z][^'\n]+ [^'\n]+)'|`([A-Z][^`\n]+ [^`\n]+)`/g)].map(m => { let i = 0; return (m[1] ?? m[2]).replace(/\$\{[^}]+\}/g, () => `{${i++}}`) })
+  assert.ok(frasi.length >= 16, String(frasi.length)); for (const l of ['en', 'fr', 'es', 'de']) for (const f of frasi) assert.ok(mail[l][f], `email in ${l}: ${f}`)
   const d = { Testo: 'Text', 'Collegato {0}': 'Connected {0}' }
   assert.equal(tr('Testo 2', d), 'Text 2'); assert.equal(tr('Collegato ChatGPT', d), 'Connected ChatGPT'); assert.equal(tr('Mai visto', d), 'Mai visto'); assert.equal(tr('Testo'), 'Testo')
   assert.equal(linguaDi(['We design brands and products for people who care', 'All of our work is on this site, with more to come from the studio']), 'en')

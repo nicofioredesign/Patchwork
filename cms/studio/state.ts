@@ -77,7 +77,7 @@ export const apre = (s: Chi, p: Panel) => { const l = APRE[s.role]; return l ? l
 export type Found = { device: Device; tags: { tag: string; n: number; css: Record<string, string> }[] }[]
 /** Con cosa è fatto il sito, letto dal codice quando si installa Patchwork o con npm run cms:stack. */
 export interface Stack { list: { group: string; name: string; version: string; note?: string; /** cms = la usa solo Patchwork, no = nessuno */ uso?: string }[]; /** servizi esterni trovati nel codice */ servizi?: { group: string; name: string; dati: boolean; note?: string }[]; notes: string[] }
-export interface Tecnica { node: string; rete: string; email: string }
+export interface Tecnica { node: string; rete: string; email: string; google?: boolean }
 export interface Did { say: string; n: number; id?: string; page?: string }
 export interface Turn { who: 'you' | 'ai'; text: string; did?: Did[]; bad?: boolean }
 export interface Chat { log: Turn[]; busy: boolean; now: string; /** l'ultima modifica fatta dall'assistente: finché è in cima si annulla tutta insieme */ mark: unknown }

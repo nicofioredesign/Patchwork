@@ -5,11 +5,12 @@ import type { Cms } from '../runtime/define.ts'
 import { applyOps, CmsError, uid, type Op } from '../core/ops.ts'
 import { problem } from '../core/check.ts'
 import { guard, unsafeSvg, type Role } from '../core/guard.ts'
-import { account, AuthError, enterLink, guestHost, forgot, hostAllowed, isOpen, linksReady, login, logout, mine, passkeyLogin, passkeyStart, publicLink, publicUser, resetPassword, sameOrigin, second, setupProblem, whoIs, type Who } from './auth.ts'
+import { account, AuthError, enterLink, guestHost, forgot, googleBack, googleStart, hostAllowed, isOpen, linksReady, login, logout, mine, passkeyLogin, passkeyStart, porte, publicLink, publicUser, resetPassword, sameOrigin, second, setupProblem, whoIs, type Who } from './auth.ts'
 import { chiMcp, nuovoIndirizzo } from './mcp.ts'
 import { rispondi, strumenti } from '../core/mcp.ts'
 import { accessOn } from './access.ts'
 import { hosting, rete } from './hosting.ts'
+import { googleOn } from './google.ts'
 import { mailer } from './mail.ts'
 import { extras, getStore, storage, type User } from './store.ts'
 import { collect, stats, statsMap } from './stats.ts'
@@ -151,11 +152,14 @@ export function createCmsApi(cms: Cms) {
       if (!hostAllowed(host)) return json({ error: 'Non trovato.' }, 404)
       if (path === 'mcp' || /^mcp\/[^/]+$/.test(path)) return await mcp(req, host, path.slice(4))
       if (accessOn() && path.startsWith('login') && path !== 'login-link') return json({ error: 'Qui si entra con Cloudflare Access.' }, 403)
-      if (['POST login', 'POST login-code', 'POST login-link', 'POST login-forgot', 'POST login-reset', 'POST login-passkey', 'POST login-passkey-start'].includes(key)) {
+      if (key === 'GET login-google') return guestHost(host) ? json({ error: 'Non trovato.' }, 404) : new Response(null, { status: 303, headers: { Location: await googleBack(req, host), 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } })
+      if (['POST login-porte', 'POST login-google', 'POST login', 'POST login-code', 'POST login-link', 'POST login-forgot', 'POST login-reset', 'POST login-passkey', 'POST login-passkey-start'].includes(key)) {
         if (!sameOrigin(req, host)) return json({ error: 'Richiesta non valida.' }, 403)
         const b = await read(req)
         if (key === 'POST login-link') { await enterLink(String(b.code ?? '')); return json({ ok: true }) }
         if (guestHost(host)) return json({ error: 'Non trovato.' }, 404)
+        if (key === 'POST login-porte') return json(await porte(host))
+        if (key === 'POST login-google') return json(await googleStart(host))
         if (key === 'POST login-forgot') return json(await forgot(String(b.email ?? ''), host))
         if (key === 'POST login-reset') return json(await resetPassword(String(b.code ?? ''), String(b.password ?? '')))
         if (key === 'POST login-passkey-start') return json(await passkeyStart(host))
@@ -182,7 +186,7 @@ export function createCmsApi(cms: Cms) {
         case 'GET stats-map': if ((role !== 'full' && role !== 'seo') || who.guest) return json({ error: 'Non consentito.' }, 403); return json(await statsMap(new URL(req.url).searchParams))
         case 'POST mine': if (role === 'ai') return json({ error: 'Non consentito.' }, 403); return json({ mine: await mine((await read(req)).on !== false) })
         case 'POST logout': await logout(who); return json({ ok: true })
-        case 'GET doc': { const doc = await store.draft(), tecnico = !who.guest && (role === 'full' || role === 'design'); return json({ doc, publishedRev: await store.publishedRev(), role, testi: !!who.testi, me: who.user ? publicUser(who.user) : null, host: process.env.CMS_HOST || null, hosting: hosting(), stack: tecnico ? stack : null, tecnica: tecnico ? { node: process.versions?.node ?? '', rete: rete(req), email: await mailer() } : null, storage: await storage(), access: accessOn(), canPublish: publish, mine: role === 'ai' ? false : await mine(), guest: who.guest ? { name: who.name, exp: who.guest.exp } : null, links: linksReady(), ai: aiReady() && !who.guest && role !== 'view' ? aiModel() : '' }) }
+        case 'GET doc': { const doc = await store.draft(), tecnico = !who.guest && (role === 'full' || role === 'design'); return json({ doc, publishedRev: await store.publishedRev(), role, testi: !!who.testi, me: who.user ? publicUser(who.user) : null, host: process.env.CMS_HOST || null, hosting: hosting(), stack: tecnico ? stack : null, tecnica: tecnico ? { node: process.versions?.node ?? '', rete: rete(req), email: await mailer(), google: googleOn() } : null, storage: await storage(), access: accessOn(), canPublish: publish, mine: role === 'ai' ? false : await mine(), guest: who.guest ? { name: who.name, exp: who.guest.exp } : null, links: linksReady(), ai: aiReady() && !who.guest && role !== 'view' ? aiModel() : '' }) }
         case 'GET rev': { const rev = await store.rev(); return json({ rev, source: last.rev === rev ? last.source : '' }) }
         case 'POST here': {
           // chi sei lo dice il server, dalla sessione: dal browser arriva solo cosa stai guardando
@@ -195,7 +199,7 @@ export function createCmsApi(cms: Cms) {
         case 'GET users': if (role !== 'full') return json({ error: 'Non consentito.' }, 403); return json((await store.users()).map(publicUser))
         case 'GET links': if (role !== 'full') return json({ error: 'Non consentito.' }, 403); return json((await store.links()).sort((a, b) => b.at.localeCompare(a.at)).map(publicLink))
         case 'GET log': if (role !== 'full') return json({ error: 'Non consentito.' }, 403); return json(await store.logs())
-        case 'POST account': { if (role === 'ai') return json({ error: 'Non consentito.' }, 403); if (who.guest) return json({ error: 'Con un link temporaneo non c\'è un account da gestire.' }, 403); const b = await read(req); if (b.action === 'app-add' && who.user && !accessOn()) return json(await nuovoIndirizzo(who.user, b.name, host)); return json(await account(who.user, String(b.action), b, host)) }
+        case 'POST account': { if (role === 'ai') return json({ error: 'Non consentito.' }, 403); if (who.guest) return json({ error: 'Con un link temporaneo non c\'è un account da gestire.' }, 403); const b = await read(req); if (b.action === 'app-add' && who.user && !accessOn()) return json(await nuovoIndirizzo(who.user, b.name, host)); return json(await account(who.user, String(b.action), b, host, who.iat)) }
         case 'POST upload-url': {
           const n = fileName(String((await read(req)).name ?? ''))
           if (!n.type || !BIG.test(n.safe)) return json({ direct: null })

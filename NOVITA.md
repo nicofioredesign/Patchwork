@@ -2,6 +2,14 @@
 
 La versione installata in un sito è in `cms/versione.json`. Per aggiornarlo: `/patchwork aggiorna` in Claude Code.
 
+## 0.12.0
+
+- **Entra con Google**: un clic, senza password. Entrano solo le persone già in Account e accessi. Chi usa un indirizzo Google diverso lo collega da Il mio accesso.
+- **Primo accesso e inviti via email.** Il titolare scrive la sua email e riceve il link per scegliere la password: `CMS_PASSWORD` non serve più. Aggiungi una persona e l'invito parte da solo, senza password provvisorie da copiare. Se la posta non funziona resta la password provvisoria.
+- **Recupero più corto**: scelta la password nuova sei già dentro. Da Il mio accesso, "Non la ricordo" manda il link anche a chi è entrato.
+- **`npm run cms:accesso`** collega Resend e Google una volta sola, per tutti i tuoi siti, e prepara le variabili di ognuno. Con `/patchwork` ti guida Claude. Le chiavi restano sul tuo computer.
+- **Pagina d'accesso rifatta** con la barra, i campi e i pulsanti dello studio.
+
 ## 0.11.0
 
 - **Patchwork anche in francese, spagnolo e tedesco**, oltre a italiano e inglese: menu, messaggi, email e nomi dati ai colori. Segue la lingua del sito e ognuno può cambiarla per sé.
